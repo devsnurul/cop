@@ -2,7 +2,7 @@
 
 import {
   approvalListSchema, createdSchema, delegationSchema, doneSchema, memberSchema, OPERATIONS, policyListSchema, roleSchema,
-  type ApprovalRequest, type Operation, type Role, type Tiers,
+  formatTaka, parseTaka, type ApprovalRequest, type Operation, type Role, type Tiers,
 } from "@cop/contracts";
 import { useState } from "react";
 import { z } from "zod";
@@ -17,13 +17,24 @@ const NAMES: Record<Operation, string> = {
   organization_security: "Change the 2FA rule",
   membership_application: "Accept a new member",
   shareholder_registration: "Register a shareholder",
+  journal_entry: "Post an accounting entry",
+  journal_reversal: "Reverse an accounting entry",
+  period_reopen: "Reopen an accounting period",
+  share_change: "Change share ownership",
 };
 const STATUS: Record<ApprovalRequest["status"], string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected", cancelled: "Withdrawn" };
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
 function describeTiers(tiers: Tiers, roles: Role[]) {
   return tiers
-    .flatMap((tier) => tier.steps)
+    .map((tier) => {
+      const limit = tier.upTo ? `Up to ৳${formatTaka(tier.upTo)}: ` : tiers.length > 1 ? "Above that: " : "";
+      return limit + describeSteps(tier.steps, roles);
+    })
+    .join(" ");
+}
+function describeSteps(steps: Tiers[number]["steps"], roles: Role[]) {
+  return steps
     .map((step, i) => {
       const who = step.roleId ? `with the role ${roles.find((r) => r.id === step.roleId)?.name ?? "chosen for this step"}` : "allowed to approve it";
       const deadline = step.deadlineHours ? `, within ${step.deadlineHours} hours` : "";
@@ -40,6 +51,19 @@ function describe({ operation, payload }: ApprovalRequest, roles: Role[]): strin
       return `${asText(payload.legalName)} (${payload.kind === "entity" ? "company or group" : "person"})`;
     case "organization_security":
       return payload.requireMfa ? "Require 2FA for every member" : "Stop requiring 2FA for every member";
+    case "journal_entry": {
+      const lines = payload.lines as { account: string; debit: string | null; credit: string | null }[];
+      return `${asText(payload.date)}, ${asText(payload.description)}. ${lines.map((l) => `${l.account}: ${l.debit ? "debit" : "credit"} ৳${formatTaka(l.debit ?? l.credit ?? "0")}`).join("; ")}`;
+    }
+    case "journal_reversal":
+      return `Reverse entry ${String(payload.entryNo)} (${asText(payload.description)}) on ${asText(payload.date)}. Reason: ${asText(payload.reason)}`;
+    case "period_reopen":
+      return `Reopen ${asText(payload.startDate)} to ${asText(payload.endDate)}. Reason: ${asText(payload.reason)}`;
+    case "share_change": {
+      const [who, to, count] = [asText(payload.shareholder), asText(payload.toShareholder), `${asText(payload.shares)} ${asText(payload.shareClass)} shares`];
+      const what = payload.kind === "issue" ? `Issue ${count} to ${who}` : payload.kind === "transfer" ? `Transfer ${count} from ${who} to ${to}` : `Cancel ${count} held by ${who}`;
+      return `${what}, from ${asText(payload.effectiveDate)}. Reason: ${asText(payload.reason)}`;
+    }
     case "approval_policy":
       return `New rule for "${NAMES[payload.operation as Operation]}". ${describeTiers(payload.tiers as Tiers, roles)}`;
   }
@@ -133,22 +157,67 @@ function Policies({ roles }: { roles: Role[] }) {
 }
 
 type Draft = { roleId: string; requiredCount: string; deadlineHours: string };
+type DraftTier = { upTo: string; steps: Draft[] };
 const BOX = "bg-background h-9 rounded-md border px-2";
+const LINK = "text-sm underline underline-offset-4";
+const EMPTY: Draft = { roleId: "", requiredCount: "1", deadlineHours: "" };
+const HAS_AMOUNT: Operation[] = ["journal_entry", "journal_reversal"];
 
-// None of today's operations has an amount, so one list of steps is enough. Phase 5 adds amounts.
-function ChangePolicy({ operation, tiers, roles }: { operation: Operation; tiers: Tiers; roles: Role[] }) {
+function ChangePolicy({ operation, tiers: current, roles }: { operation: Operation; tiers: Tiers; roles: Role[] }) {
   const { organization } = useOrganization();
-  const [steps, setSteps] = useState<Draft[]>(
-    (tiers.at(-1)?.steps ?? []).map((s) => ({ roleId: s.roleId ?? "", requiredCount: String(s.requiredCount), deadlineHours: s.deadlineHours ? String(s.deadlineHours) : "" })),
+  const [tiers, setTiers] = useState<DraftTier[]>(
+    current.map((t) => ({
+      upTo: t.upTo ? formatTaka(t.upTo) : "",
+      steps: t.steps.map((s) => ({ roleId: s.roleId ?? "", requiredCount: String(s.requiredCount), deadlineHours: s.deadlineHours ? String(s.deadlineHours) : "" })),
+    })),
   );
-  const change = (index: number, values: Partial<Draft>) => setSteps(steps.map((s, i) => (i === index ? { ...s, ...values } : s)));
+  const change = (index: number, values: Partial<DraftTier>) => setTiers(tiers.map((t, i) => (i === index ? { ...t, ...values } : t)));
   const send = () =>
     callApi("POST", `/organizations/${organization.id}/approvals/policies`, createdSchema, {
       operation,
-      tiers: [{ upTo: null, steps: steps.map((s) => ({ roleId: s.roleId || null, requiredCount: Number(s.requiredCount), deadlineHours: s.deadlineHours ? Number(s.deadlineHours) : null })) }],
+      tiers: tiers.map((t, i) => ({
+        // The last one has no limit. An amount that can't be read is sent as it is, so the API refuses it.
+        upTo: i === tiers.length - 1 ? null : (parseTaka(t.upTo) ?? t.upTo),
+        steps: t.steps.map((s) => ({ roleId: s.roleId || null, requiredCount: Number(s.requiredCount), deadlineHours: s.deadlineHours ? Number(s.deadlineHours) : null })),
+      })),
     });
   return (
     <Disclosure label="Change this rule">
+      {tiers.map((tier, i) => (
+        <div key={i} className="space-y-3">
+          {tiers.length > 1 &&
+            (i < tiers.length - 1 ? (
+              <div className="flex flex-wrap items-end gap-3 text-sm">
+                <label className="grid gap-1">
+                  For amounts up to (BDT)
+                  <input inputMode="decimal" className={`${BOX} w-40`} value={tier.upTo} onChange={(e) => change(i, { upTo: e.target.value })} />
+                </label>
+                <button type="button" className={`${LINK} h-9`} onClick={() => setTiers(tiers.filter((_, at) => at !== i))}>
+                  Remove limit {i + 1}
+                </button>
+              </div>
+            ) : (
+              <p className="text-sm">For larger amounts</p>
+            ))}
+          <Steps steps={tier.steps} roles={roles} onChange={(steps) => change(i, { steps })} />
+        </div>
+      ))}
+      {HAS_AMOUNT.includes(operation) && tiers.length < 10 && (
+        <p>
+          <button type="button" className={LINK} onClick={() => setTiers([...tiers.slice(0, -1), { upTo: "", steps: [EMPTY] }, ...tiers.slice(-1)])}>
+            Add an amount limit
+          </button>
+        </p>
+      )}
+      <ActionButton label="Send for approval" confirm="Someone else must approve this under the current rule. Send it?" run={send} />
+    </Disclosure>
+  );
+}
+
+function Steps({ steps, roles, onChange }: { steps: Draft[]; roles: Role[]; onChange: (steps: Draft[]) => void }) {
+  const change = (index: number, values: Partial<Draft>) => onChange(steps.map((s, i) => (i === index ? { ...s, ...values } : s)));
+  return (
+    <>
       {steps.map((step, i) => (
         <fieldset key={i} className="flex flex-wrap items-end gap-3 text-sm">
           <legend className="font-medium">Step {i + 1}</legend>
@@ -172,19 +241,18 @@ function ChangePolicy({ operation, tiers, roles }: { operation: Operation; tiers
             <input type="number" min={1} max={720} placeholder="None" className={`${BOX} w-28`} value={step.deadlineHours} onChange={(e) => change(i, { deadlineHours: e.target.value })} />
           </label>
           {steps.length > 1 && (
-            <button type="button" className="h-9 underline underline-offset-4" onClick={() => setSteps(steps.filter((_, at) => at !== i))}>
+            <button type="button" className="h-9 underline underline-offset-4" onClick={() => onChange(steps.filter((_, at) => at !== i))}>
               Remove step {i + 1}
             </button>
           )}
         </fieldset>
       ))}
       {steps.length < 5 && (
-        <button type="button" className="text-sm underline underline-offset-4" onClick={() => setSteps([...steps, { roleId: "", requiredCount: "1", deadlineHours: "" }])}>
+        <button type="button" className="text-sm underline underline-offset-4" onClick={() => onChange([...steps, EMPTY])}>
           Add a step
         </button>
       )}
-      <ActionButton label="Send for approval" confirm="Someone else must approve this under the current rule. Send it?" run={send} />
-    </Disclosure>
+    </>
   );
 }
 

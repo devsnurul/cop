@@ -74,7 +74,7 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/membership-applications` | list, request information. Approve or reject under `/approvals`. |
 | `/memberships` | list, change status. Roles are under `/permissions`. |
 | `/shareholders` | list, register, read, representatives, agreements. Approve under `/approvals`. Statement in Phase 6. |
-| `/ownership` | share classes, issue, transfer, holdings on a date, history, dilution preview |
+| `/ownership` | share classes, `changes` (ask to issue, transfer or cancel), holdings on a date, history. Approve under `/approvals`. The screen works out dilution. |
 | `/funds` | pooled funds: create, holdings, performance |
 | `/investments` | create, allocate, value, record income and expense, exit, participants |
 | `/capital-calls`, `/commitments` | create, list, cancel |
@@ -82,7 +82,7 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/withdrawals` | request, cancel, pay |
 | `/payment-connections` | add, replace credentials, disable |
 | `/transactions` | payments: initiate, upload evidence, verify, refund |
-| `/accounting` | accounts, journal entries, post, reverse, ledger, periods, close, reopen, reconciliation |
+| `/accounting` | set up, accounts, entries (ask to post or reverse, list by account), trial balance, periods, close, ask to reopen. Approve under `/approvals`. Reconciliation is planned (5e). |
 | `/distributions` | calculate, submit, schedule, pay, statements |
 | `/approvals` | list, decide, cancel, `policies`, `security` (the 2FA rule), `delegations` |
 | `/analytics` | organization, investment, shareholder |

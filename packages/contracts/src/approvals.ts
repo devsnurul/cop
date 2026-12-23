@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 /** What can need approval. Phase 5 adds money movements. */
-export const OPERATIONS = ["approval_policy", "organization_security", "membership_application", "shareholder_registration"] as const;
+export const OPERATIONS = ["approval_policy", "organization_security", "membership_application", "shareholder_registration", "journal_entry", "journal_reversal", "period_reopen", "share_change"] as const;
 export const operationSchema = z.enum(OPERATIONS);
 export type Operation = z.infer<typeof operationSchema>;
 
-const amount = z.string().regex(/^\d{1,18}$/, "Enter a whole number of poisha.");
+const amount = z.string().regex(/^\d{1,18}$/, { error: "Enter a whole number of poisha.", abort: true });
 export const approvalStepSchema = z.object({
   /** Null means anyone who has the operation's approve permission. A role narrows that further. */
   roleId: z.string().max(64).nullable(),

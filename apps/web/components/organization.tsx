@@ -41,6 +41,8 @@ const PAGES: { path: string; label: string; needs: Permission | null }[] = [
   { path: "/approvals", label: "Approvals", needs: null },
   { path: "/members", label: "Members", needs: "member.read" },
   { path: "/shareholders", label: "Shareholders", needs: "shareholder.read" },
+  { path: "/ownership", label: "Ownership", needs: "ownership.read" },
+  { path: "/accounting", label: "Accounting", needs: "journal_entry.read" },
   { path: "/documents", label: "Documents", needs: null },
   { path: "/roles", label: "Roles", needs: "role.read" },
 ];

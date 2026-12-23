@@ -2,7 +2,7 @@
 
 A multi-tenant platform for organizations that pool money, invest it, and share the results. It covers membership, shareholding, pooled and individual investments, double-entry accounting, approvals, profit distribution and reporting. The base currency is BDT.
 
-**Status: Phase 4, organizations, members, shareholders, documents and approvals built. There are no financial features yet.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+**Status: Phase 5 in progress. Accounts, sign-in, organizations, members, documents, approvals, the accounting ledger and organization shares are built. Funds, investments, contributions and payments are not.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Documents
 

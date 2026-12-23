@@ -1,8 +1,10 @@
 import type { Operation, Permission, Tiers } from "@cop/contracts";
 import { closeApplication, type ApplicationPayload } from "../membership/applications";
+import { postManualEntry, postReversal, reopenPeriod } from "../accounting/service";
+import { applyShareChange } from "../ownership/service";
 import { closeRegistration } from "../shareholders/service";
 
-export type ApprovedRequest = { orgId: string; id: string; payload: unknown };
+export type ApprovedRequest = { orgId: string; id: string; payload: unknown; createdBy: string };
 type Definition = {
   permission: Permission;
   /** Runs in the same batch as the final approval, so both happen or neither does. */
@@ -36,6 +38,10 @@ export const OPERATION_DEFINITIONS: Record<Operation, Definition> = {
     onApprove: (db, { orgId, payload }) => closeRegistration(db, orgId, payload, "active"),
     onReject: (db, { orgId, payload }) => closeRegistration(db, orgId, payload, "rejected"),
   },
+  journal_entry: { permission: "journal_entry.approve", onApprove: postManualEntry },
+  journal_reversal: { permission: "journal_entry.approve", onApprove: postReversal },
+  period_reopen: { permission: "period.reopen", onApprove: reopenPeriod },
+  share_change: { permission: "ownership.approve", onApprove: applyShareChange },
   organization_security: {
     permission: "approval_policy.approve",
     onApprove: (db, { orgId, payload }) => [

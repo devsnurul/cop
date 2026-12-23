@@ -1,6 +1,6 @@
 # ADR-0005: One pool model for funds and individual investments
 
-Status: proposed, 2026-12-23. The unit price rules depend on SRS Q1, Q8 and Q9.
+Status: accepted, 2026-12-23. The owner confirmed SRS Q1, Q7, Q8, Q9 and Q10.
 
 **Decision:** Shareholders hold units in a pool. A pooled fund is a pool with many investments. An individual investment is a pool with one. Each investment belongs to exactly one pool, so its value never has to be split (SRS Q10). Organization shares are a separate model.
 

@@ -20,3 +20,28 @@ export function errorBody(
 ): ApiError {
   return { error: { code, message, fields }, meta: { requestId } };
 }
+
+const RULES: Record<string, string> = {
+  "ledger: period closed or date outside period": "This date is in a closed period.",
+  "ledger: periods overlap": "This period overlaps another one.",
+  "ledger: only a posted entry can be reversed": "Only a posted entry can be reversed.",
+  "ledger: posted entry already exists": "This was already posted.",
+  "holdings: not enough shares": "The shareholder does not have that many shares.",
+  "holdings: not enough units": "The shareholder does not have that many units.",
+  "holdings: shareholder is not active": "This shareholder is not approved yet.",
+  "holdings: a later change exists": "A later change exists for this shareholder. Use a later date.",
+  "holdings: more than the authorized shares": "This is more than the authorized number of shares.",
+  "holdings: date is already settled": "This date is in a closed period, or before a distribution that was approved.",
+  "holdings: frozen by a pending distribution": "Holdings can't change while a distribution is waiting for approval.",
+  "NOT NULL constraint failed: journal_entries.period_id": "No accounting period covers this date.",
+  "UNIQUE constraint failed: journal_entries.org_id, journal_entries.reversal_of": "This entry was already reversed.",
+  "UNIQUE constraint failed: accounts.org_id, accounts.code": "Another account uses this code.",
+  "UNIQUE constraint failed: share_classes.org_id, share_classes.name": "Another share class uses this name.",
+};
+
+/** Turns a rule the database enforced into an answer the user can act on. Anything unknown stays an internal error. */
+export function brokenRule(error: unknown): AppError | null {
+  const text = error instanceof Error ? error.message : "";
+  const rule = Object.keys(RULES).find((key) => text.includes(key));
+  return rule ? new AppError(409, "RULE_BROKEN", RULES[rule] ?? "") : null;
+}

@@ -524,3 +524,203 @@ export const agreements = sqliteTable(
     foreignKey({ columns: [t.orgId, t.documentId, t.documentVersion], foreignColumns: [documentVersions.orgId, documentVersions.documentId, documentVersions.version] }),
   ],
 );
+
+// ---- Ledger and ownership. The triggers in migration 0007 come from design-checks/ledger.sql, which has its own test. ----
+
+const wholeNumber = (name: string, column: string, rule: string) => check(name, sql.raw(`typeof(${column}) = 'integer' AND ${column} ${rule}`));
+
+export const financialPeriods = sqliteTable(
+  "financial_periods",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    status: text("status", { enum: ["open", "closed"] }).notNull().default("open"),
+    reopenApprovalId: text("reopen_approval_id"),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.id] }), check("financial_periods_dates", sql`start_date <= end_date`)],
+);
+
+export const accounts = sqliteTable(
+  "accounts",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    type: text("type", { enum: ["asset", "liability", "equity", "income", "expense"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.id] }), uniqueIndex("accounts_code").on(t.orgId, t.code)],
+);
+
+/** Which account each business event posts to. */
+export const accountMappings = sqliteTable(
+  "account_mappings",
+  { orgId: orgId(), eventKey: text("event_key").notNull(), accountId: text("account_id").notNull() },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.eventKey] }),
+    foreignKey({ columns: [t.orgId, t.accountId], foreignColumns: [accounts.orgId, accounts.id] }),
+  ],
+);
+
+export const pools = sqliteTable(
+  "pools",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ["fund", "direct"] }).notNull(),
+    ownershipMode: text("ownership_mode", { enum: ["fixed", "dynamic"] }).notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.id] })],
+);
+
+export const journalEntries = sqliteTable(
+  "journal_entries",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    entryNo: integer("entry_no").notNull(),
+    periodId: text("period_id").notNull(),
+    entryDate: text("entry_date").notNull(),
+    status: text("status", { enum: ["draft", "posted"] }).notNull().default("draft"),
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    reversalOf: text("reversal_of"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    description: text("description").notNull(),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    uniqueIndex("journal_entries_no").on(t.orgId, t.entryNo),
+    uniqueIndex("journal_entries_key").on(t.orgId, t.idempotencyKey),
+    uniqueIndex("journal_entries_reversal").on(t.orgId, t.reversalOf),
+    foreignKey({ columns: [t.orgId, t.periodId], foreignColumns: [financialPeriods.orgId, financialPeriods.id] }),
+    foreignKey({ columns: [t.orgId, t.reversalOf], foreignColumns: [t.orgId, t.id] }),
+  ],
+);
+
+export const journalLines = sqliteTable(
+  "journal_lines",
+  {
+    orgId: text("org_id").notNull(),
+    entryId: text("entry_id").notNull(),
+    lineNo: integer("line_no").notNull(),
+    accountId: text("account_id").notNull(),
+    poolId: text("pool_id"),
+    investmentId: text("investment_id"),
+    shareholderId: text("shareholder_id"),
+    debit: integer("debit").notNull().default(0),
+    credit: integer("credit").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.entryId, t.lineNo] }),
+    index("journal_lines_account").on(t.orgId, t.accountId),
+    foreignKey({ columns: [t.orgId, t.entryId], foreignColumns: [journalEntries.orgId, journalEntries.id] }),
+    foreignKey({ columns: [t.orgId, t.accountId], foreignColumns: [accounts.orgId, accounts.id] }),
+    foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    wholeNumber("journal_lines_debit", "debit", ">= 0"),
+    wholeNumber("journal_lines_credit", "credit", ">= 0"),
+    check("journal_lines_one_side", sql`(debit > 0) <> (credit > 0)`),
+  ],
+);
+
+/** Phase 6 adds the calculation columns. The holdings triggers already depend on the ones here. */
+export const distributions = sqliteTable(
+  "distributions",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    targetType: text("target_type", { enum: ["pool", "share_class"] }).notNull(),
+    targetId: text("target_id").notNull(),
+    recordDate: text("record_date").notNull(),
+    declared: integer("declared").notNull(),
+    status: text("status", { enum: ["draft", "pending", "approved", "rejected", "cancelled"] }).notNull().default("draft"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("distributions_target").on(t.orgId, t.targetType, t.targetId, t.status),
+    wholeNumber("distributions_declared", "declared", "> 0"),
+  ],
+);
+
+export const poolUnitTransactions = sqliteTable(
+  "pool_unit_transactions",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    poolId: text("pool_id").notNull(),
+    shareholderId: text("shareholder_id").notNull(),
+    deltaUnits: integer("delta_units").notNull(),
+    kind: text("kind", { enum: ["issue", "redeem", "transfer", "adjust"] }).notNull(),
+    effectiveDate: text("effective_date").notNull(),
+    sourceId: text("source_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("pool_units_holder").on(t.orgId, t.poolId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    wholeNumber("pool_units_delta", "delta_units", "<> 0"),
+  ],
+);
+
+export const shareClasses = sqliteTable(
+  "share_classes",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    authorizedShares: integer("authorized_shares").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    uniqueIndex("share_classes_name").on(t.orgId, t.name),
+    wholeNumber("share_classes_authorized", "authorized_shares", "> 0"),
+  ],
+);
+
+export const shareTransactions = sqliteTable(
+  "share_transactions",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    shareClassId: text("share_class_id").notNull(),
+    shareholderId: text("shareholder_id").notNull(),
+    deltaShares: integer("delta_shares").notNull(),
+    kind: text("kind", { enum: ["issue", "transfer", "cancel"] }).notNull(),
+    effectiveDate: text("effective_date").notNull(),
+    // Both sides of a transfer have the same approval.
+    approvalId: text("approval_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("shares_holder").on(t.orgId, t.shareClassId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.shareClassId], foreignColumns: [shareClasses.orgId, shareClasses.id] }),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    foreignKey({ columns: [t.orgId, t.approvalId], foreignColumns: [approvalRequests.orgId, approvalRequests.id] }),
+    wholeNumber("shares_delta", "delta_shares", "<> 0"),
+  ],
+);
+
+/** Saved in the same batch as the effect, so a command sent twice acts once. */
+export const idempotencyKeys = sqliteTable(
+  "idempotency_keys",
+  {
+    orgId: orgId(),
+    actorId: text("actor_id").notNull().references(() => users.id),
+    key: text("key").notNull(),
+    requestHash: text("request_hash").notNull(),
+    responseJson: text("response_json").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.actorId, t.key] })],
+);

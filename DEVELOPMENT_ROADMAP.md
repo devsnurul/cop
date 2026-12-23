@@ -4,11 +4,11 @@ This is the project's progress tracker. A box is ticked only when the work exist
 
 | Phase | State |
 |---|---|
-| 1. Discovery and architecture | Approved 2026-12-23. Q1 and Q7 to Q10 still open. |
+| 1. Discovery and architecture | Approved 2026-12-23. Q1 and Q7 to Q10 answered the same day. |
 | 2. Foundation | Built. Deployment waits for a Cloudflare account. |
 | 3. Authentication and access | Built. Real Google sign-in and email delivery need accounts. |
 | 4. Organizations and membership | Built and tested locally. Not deployed. |
-| 5. Financial core | Not started |
+| 5. Financial core | In progress: 5a and 5b built and tested locally |
 | 6. Financial intelligence | Not started |
 | 7. Completion | Not started |
 
@@ -73,9 +73,9 @@ This is the project's progress tracker. A box is ticked only when the work exist
 
 Built in this order, because each step depends on the one before.
 
-- [ ] Move `design-checks/` into the API's migrations and tests
-- [ ] 5a. Money package, accounts, journal, periods
-- [ ] 5b. Organization shares
+- [x] Install the tested rules in the API (migration 0007), with a test that both copies are identical
+- [x] 5a. Money, accounts, journal, periods, trial balance, repeat-safe commands
+- [x] 5b. Organization shares: classes, issue, transfer, cancel, history
 - [ ] 5c. Pools, units, investments, valuations
 - [ ] 5d. Commitments, contributions, withdrawals
 - [ ] 5e. Manual payments and reconciliation
@@ -83,6 +83,8 @@ Built in this order, because each step depends on the one before.
 - [ ] 5g. First real payment provider (needs a merchant account)
 
 **Done when:** rules FIN-1 to FIN-6 and FIN-10 to FIN-15 and FIN-18 have passing tests, including simultaneous and repeated requests, and a trial balance is zero after a randomized sequence of operations.
+
+**Left for later:** choosing a fund on an entry made by hand (the API accepts it, the screen waits for 5c), and importing opening balances.
 
 ## Phase 6: Financial intelligence
 

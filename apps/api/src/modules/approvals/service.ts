@@ -190,8 +190,8 @@ export async function decideRequest(
               notifyInsert(db, { orgId: access.orgId, requestId: id, overdue: false }),
             ]
           : []),
-      ...(status === "approved" ? onApprove(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json) }) : []),
-      ...(status === "rejected" ? (onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json) }, input.reason) ?? []) : []),
+      ...(status === "approved" ? onApprove(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by }) : []),
+      ...(status === "rejected" ? (onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by }, input.reason) ?? []) : []),
       auditInsert(db, ctx, {
         action: `approval.${input.decision === "approve" ? "approved" : "rejected"}`,
         actorId: access.userId, orgId: access.orgId, resourceType: "approval_request", resourceId: id,
@@ -209,7 +209,7 @@ export async function cancelRequest(db: D1Database, ctx: AuditContext, access: A
   const saved = await runGuarded(db, [
     guard(db, "EXISTS (SELECT 1 FROM approval_requests WHERE org_id = ? AND id = ? AND status = 'pending')", access.orgId, id),
     db.prepare("UPDATE approval_requests SET status = 'cancelled' WHERE org_id = ? AND id = ?").bind(access.orgId, id),
-    ...(OPERATION_DEFINITIONS[request.operation].onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json) }, "Withdrawn") ?? []),
+    ...(OPERATION_DEFINITIONS[request.operation].onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by }, "Withdrawn") ?? []),
     auditInsert(db, ctx, { action: "approval.cancelled", actorId: access.userId, orgId: access.orgId, resourceType: "approval_request", resourceId: id }),
   ]);
   if (!saved) throw new AppError(409, "ALREADY_DECIDED", "This request is already closed.");

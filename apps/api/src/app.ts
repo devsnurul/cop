@@ -15,7 +15,9 @@ import { shareholders } from "./modules/shareholders/routes";
 import { authentication } from "./modules/authentication/routes";
 import type { CurrentSession } from "./modules/authentication/session";
 import { platformAdministration } from "./modules/platform-administration/routes";
-import { AppError, errorBody } from "./platform/errors";
+import { accounting } from "./modules/accounting/routes";
+import { ownership } from "./modules/ownership/routes";
+import { AppError, brokenRule, errorBody } from "./platform/errors";
 import { errorFields, log } from "./platform/log";
 import { defaultHook } from "./platform/validation";
 
@@ -57,8 +59,9 @@ export function createApp() {
 
   app.notFound((c) => c.json(errorBody(c.get("requestId"), "NOT_FOUND", "Not found."), 404));
 
-  app.onError((error, c) => {
+  app.onError((thrown, c) => {
     const id = c.get("requestId");
+    const error = brokenRule(thrown) ?? thrown;
     if (error instanceof AppError) {
       return c.json(errorBody(id, error.code, error.message, error.fields), error.status);
     }
@@ -77,6 +80,8 @@ export function createApp() {
   app.route("/api/v1", membership);
   app.route("/api/v1", shareholders);
   app.route("/api/v1", documents);
+  app.route("/api/v1", accounting);
+  app.route("/api/v1", ownership);
   app.route("/api/v1", platformAdministration);
   app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "CoP API", version: "1" } });
   return app;

@@ -95,15 +95,15 @@ Shareholders hold **units** in a pool. A pool is either a fund that makes many i
 
 There is no required equal deposit. In a dynamic pool, units are issued only for money received and verified: someone who commits 50,000 BDT and pays 20,000 gets units for 20,000, and 30,000 stays outstanding.
 
-In a fixed pool, the agreed share does not change when a payment is late or partial. This is a proposed default (Q7).
+In a fixed pool, the agreed share does not change when a payment is late or partial. Confirmed 2026-12-23 (Q7).
 
-### Price of new units (needs confirmation, Q1)
+### Price of new units (confirmed 2026-12-23, Q1)
 
-Proposed for dynamic pools: units are issued at the pool's current value per unit, not at the original price.
+In dynamic pools, units are issued at the pool's current value per unit, not at the original price.
 
 **Current value per unit** = the pool's net assets in the ledger ÷ total units. Net assets include approved valuations and exclude profit already declared for distribution.
 
-- Every investment in the pool must have a valuation no older than the organization's limit (proposed: 90 days, Q9). Otherwise no units are issued or redeemed until it is revalued.
+- Every investment in the pool must have a valuation no older than the organization's limit (90 days by default, Q9). Otherwise no units are issued or redeemed until it is revalued.
 - The figures used are saved with the unit issue. A guard checks that net assets have not changed since the calculation, so a valuation approved at the same moment causes a recalculation.
 - Money that arrives while units cannot be issued is recorded as a liability to the shareholder. Units are issued later, at the value on that later date.
 
@@ -111,12 +111,12 @@ Example: a fund has 1,000 units bought at 100 BDT. Its value grows to 120,000 BD
 
 | Method | New shareholder's share | Value of that share after joining |
 |---|---|---|
-| Current value (proposed) | 500 of 1,500 units = 33.33% | 60,000 |
+| Current value (chosen) | 500 of 1,500 units = 33.33% | 60,000 |
 | Capital contributed | 60,000 of 160,000 = 37.5% | 67,500 |
 
 With the second method, 7,500 BDT of gain earned by existing shareholders moves to the new one on the day they join.
 
-### Withdrawals (proposed, Q8)
+### Withdrawals (confirmed 2026-12-23, Q8)
 
 A withdrawal pays realized value only. Paper gains stay in the pool, which keeps FIN-8 true. Paper losses do reduce the payment, so a leaver cannot pass them to the others.
 
@@ -199,17 +199,17 @@ An approved distribution may have a later payment date.
 
 ## 7. Open questions
 
-Q1 and Q7 to Q9 change how money is calculated, so they need an answer before Phase 5. The others have a working default.
+Q1, Q2 and Q7 to Q10 are answered. The others have a working default.
 
 | ID | Question | Proposed answer |
 |---|---|---|
-| Q1 | When someone joins a dynamic pool after it has gained or lost value, at what price do they buy in? | Current value per unit |
+| Q1 | When someone joins a dynamic pool after it has gained or lost value, at what price do they buy in? | **Answered 2026-12-23: current value per unit.** |
 | Q2 | May a one-person organization approve its own transactions? | **Answered 2026-12-23: no.** Such an organization needs a second authorized person before it can approve anything. |
 | Q3 | Is member capital equity, or a liability if members can demand it back? | Equity, with configurable accounts. **An accountant should confirm.** |
 | Q4 | Which payment provider comes first? | Manual payments first. Then the first provider you hold a merchant account with. |
 | Q5 | Does collecting and investing members' money require a licence or registration in Bangladesh? | **A lawyer must confirm before launch.** The software cannot settle this. |
 | Q6 | How long must identity and financial documents be kept? | Keep everything until legal advice sets a period |
-| Q7 | In a fixed pool, does a shareholder who has paid only part still receive their full agreed share of profit? | Yes, with the unpaid amount shown as outstanding |
-| Q8 | When a member withdraws, are they paid their share of gains that exist only on paper? | No, realized value only. **An accountant should confirm the entries.** |
-| Q9 | How old may a valuation be when units are bought or redeemed? | 90 days, adjustable by the organization |
-| Q10 | Can two pools share one investment? | No. One investment belongs to one pool. |
+| Q7 | In a fixed pool, does a shareholder who has paid only part still receive their full agreed share of profit? | **Answered 2026-12-23: yes,** with the unpaid amount shown as outstanding |
+| Q8 | When a member withdraws, are they paid their share of gains that exist only on paper? | **Answered 2026-12-23: no, realized value only.** An accountant should still confirm the entries. |
+| Q9 | How old may a valuation be when units are bought or redeemed? | **Answered 2026-12-23: 90 days,** adjustable by the organization |
+| Q10 | Can two pools share one investment? | **Answered 2026-12-23: no.** One investment belongs to one pool. |

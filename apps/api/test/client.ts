@@ -35,6 +35,7 @@ export class Client {
         redirect: "manual",
         headers: {
           origin: env.APP_URL,
+          "idempotency-key": crypto.randomUUID(),
           ...(body === undefined || body instanceof FormData ? {} : { "content-type": "application/json" }),
           ...(this.cookies.size ? { cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") } : {}),
           ...headers,

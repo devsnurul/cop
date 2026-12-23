@@ -99,9 +99,9 @@ Unsigned or unmatched webhooks never reach these tables. They are logged as secu
 
 | Table | Main columns |
 |---|---|
-| `accounts` (org) | code, name, type (asset/liability/equity/income/expense), subtype, parent_id, archived_at |
+| `accounts` (org) | code, name, type (asset/liability/equity/income/expense) |
 | `account_mappings` (org) | event_key, account_id (which account each business event posts to) |
-| `financial_periods` (org) | start_date, end_date, status (`open`/`closed`), closed_by, reopen_approval_id |
+| `financial_periods` (org) | start_date, end_date, status (`open`/`closed`), reopen_approval_id. The audit log holds who closed it. |
 | `journal_entries` (org) | see section 3 |
 | `journal_lines` (org) | see section 3 |
 | `bank_accounts` (org) | account_id, bank_name, masked_number |
@@ -152,7 +152,7 @@ One commitment can have many contributions. Its outstanding amount is calculated
 
 The API checks these rules first so it can return good errors. The database enforces them again, so an API bug cannot corrupt the records.
 
-The SQL is in [design-checks/ledger.sql](design-checks/ledger.sql), and [design-checks/ledger.test.mjs](design-checks/ledger.test.mjs) tests it. Both move into the API in Phase 5.
+The SQL is in [design-checks/ledger.sql](design-checks/ledger.sql), and [design-checks/ledger.test.mjs](design-checks/ledger.test.mjs) tests it. Migration `0007_ledger.sql` installs the same triggers, and an API test fails if the two copies ever differ. Seven more triggers there refuse overlapping periods, shares above the authorized number, holders who are not approved, and changes dated before a holder's latest one.
 
 | Area | Enforced |
 |---|---|
@@ -208,6 +208,8 @@ Other guards needed, in the same form:
 - **Holdings:** no guard needed. A trigger rejects any movement that would go below zero.
 
 Guard rows are deleted at the end of the same batch.
+
+`idempotency_keys` (actor, key, request_hash, response_json) works the same way. The key is saved in the batch it belongs to, so a command sent twice acts once, and the repeat gets the first answer. Keys are deleted after 30 days.
 
 Lists such as distribution lines are passed as one JSON parameter and expanded with `json_each`. This avoids the limit of 100 bound parameters per query.
 

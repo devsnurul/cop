@@ -18,6 +18,9 @@ export class ApiFailure extends Error {
   }
 }
 
+/** Commands whose result is unknown. Sending one again uses the same key, so the API never acts on it twice. */
+const unanswered = new Map<string, string>();
+
 const UNREACHABLE = "The server can't be reached. Check your connection and try again.";
 
 export async function callApi<T extends ZodType>(
@@ -26,6 +29,9 @@ export async function callApi<T extends ZodType>(
   schema: T,
   body?: unknown,
 ): Promise<z.output<T>> {
+  const command = method === "POST" && !(body instanceof FormData) ? `${path} ${JSON.stringify(body)}` : null;
+  const key = command === null ? null : (unanswered.get(command) ?? crypto.randomUUID());
+  if (command !== null && key !== null) unanswered.set(command, key);
   let json: unknown;
   let ok: boolean;
   try {
@@ -35,10 +41,15 @@ export async function callApi<T extends ZodType>(
         ? {}
         : body instanceof FormData
           ? { body }
-          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+          : { body: JSON.stringify(body) }),
+      headers: {
+        ...(body === undefined || body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(key === null ? {} : { "Idempotency-Key": key }),
+      },
     });
     ok = res.ok;
     json = await res.json();
+    if (command !== null && res.status < 500) unanswered.delete(command);
   } catch {
     throw new ApiFailure("UNREACHABLE", UNREACHABLE);
   }
