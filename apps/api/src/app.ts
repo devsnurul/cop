@@ -4,22 +4,20 @@ import { HTTPException } from "hono/http-exception";
 import { requestId, type RequestIdVariables } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 import { health } from "./health";
+import type { Access } from "./modules/authorization/access";
+import { authorization } from "./modules/authorization/routes";
+import { authentication } from "./modules/authentication/routes";
+import type { CurrentSession } from "./modules/authentication/session";
 import { AppError, errorBody } from "./platform/errors";
 import { errorFields, log } from "./platform/log";
+import { defaultHook } from "./platform/validation";
 
-export type AppEnv = { Bindings: Env; Variables: RequestIdVariables };
+export type AppEnv = { Bindings: Env; Variables: RequestIdVariables & { session: CurrentSession; access: Access } };
 
 const MAX_JSON_BYTES = 1024 * 1024;
 
 export function createApp() {
-  const app = new OpenAPIHono<AppEnv>({
-    defaultHook: (result, c) => {
-      if (result.success) return;
-      const fields: Record<string, string[]> = {};
-      for (const issue of result.error.issues) (fields[issue.path.join(".")] ??= []).push(issue.message);
-      return c.json(errorBody(c.get("requestId"), "INVALID_INPUT", "Some fields are not valid.", fields), 400);
-    },
-  });
+  const app = new OpenAPIHono<AppEnv>({ defaultHook });
 
   // Hono replaces a caller's ID if it is longer than 64 characters or has unusual characters.
   app.use(requestId({ limitLength: 64 }));
@@ -43,6 +41,14 @@ export function createApp() {
     }),
   );
 
+  // Browsers send Origin on every state-changing request, so a missing one is refused too.
+  app.use(async (c, next) => {
+    if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("origin") !== c.env.APP_URL) {
+      throw new AppError(403, "ORIGIN_NOT_ALLOWED", "This request did not come from the CoP website.");
+    }
+    await next();
+  });
+
   app.notFound((c) => c.json(errorBody(c.get("requestId"), "NOT_FOUND", "Not found."), 404));
 
   app.onError((error, c) => {
@@ -58,6 +64,8 @@ export function createApp() {
   });
 
   app.route("/api/v1", health);
+  app.route("/api/v1", authentication);
+  app.route("/api/v1", authorization);
   app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "CoP API", version: "1" } });
   return app;
 }

@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const outbox = sqliteTable(
   "outbox",
@@ -11,4 +11,229 @@ export const outbox = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (t) => [index("outbox_status_available").on(t.status, t.availableAt)],
+);
+
+const time = (name: string) => integer(name, { mode: "timestamp_ms" });
+
+// Property names in the next four tables are the ones Better Auth expects.
+
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  image: text("image"),
+  status: text("status", { enum: ["active", "deactivated"] }).notNull().default("active"),
+  createdAt: time("created_at").notNull(),
+  updatedAt: time("updated_at").notNull(),
+});
+
+export const authAccounts = sqliteTable(
+  "auth_accounts",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    providerId: text("provider").notNull(),
+    accountId: text("provider_subject").notNull(),
+    password: text("password_hash"),
+    // Provider tokens are never needed after sign-in, so they are always stored as null.
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: time("access_token_expires_at"),
+    refreshTokenExpiresAt: time("refresh_token_expires_at"),
+    scope: text("scope"),
+    createdAt: time("created_at").notNull(),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("auth_accounts_identity").on(t.providerId, t.accountId), index("auth_accounts_user").on(t.userId)],
+);
+
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    token: text("token_hash").notNull().unique(),
+    expiresAt: time("expires_at").notNull(),
+    mfaVerifiedAt: time("mfa_verified_at"),
+    // Last password or 2FA check in this session. Sensitive actions need a recent one.
+    verifiedAt: time("verified_at"),
+    ipAddress: text("ip"),
+    userAgent: text("user_agent"),
+    createdAt: time("created_at").notNull(),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (t) => [index("sessions_user").on(t.userId)],
+);
+
+export const verifications = sqliteTable(
+  "verifications",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier_hash").notNull(),
+    value: text("value").notNull(),
+    expiresAt: time("expires_at").notNull(),
+    createdAt: time("created_at").notNull(),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (t) => [index("verifications_identifier").on(t.identifier)],
+);
+
+export const totpCredentials = sqliteTable("totp_credentials", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  secretCiphertext: text("secret_ciphertext").notNull(),
+  confirmedAt: integer("confirmed_at"),
+  lastUsedStep: integer("last_used_step"),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const recoveryCodes = sqliteTable(
+  "recovery_codes",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    usedAt: integer("used_at"),
+  },
+  (t) => [index("recovery_codes_user").on(t.userId)],
+);
+
+export const attemptLocks = sqliteTable("attempt_locks", {
+  key: text("key").primaryKey(),
+  failedCount: integer("failed_count").notNull(),
+  lockedUntil: integer("locked_until"),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const loginAttempts = sqliteTable(
+  "login_attempts",
+  {
+    id: text("id").primaryKey(),
+    emailHash: text("email_hash").notNull(),
+    ip: text("ip"),
+    outcome: text("outcome", { enum: ["success", "failed", "locked", "unverified"] }).notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("login_attempts_created").on(t.createdAt)],
+);
+
+export const auditEvents = sqliteTable(
+  "audit_events",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id"),
+    actorId: text("actor_id"),
+    action: text("action").notNull(),
+    resourceType: text("resource_type"),
+    resourceId: text("resource_id"),
+    result: text("result", { enum: ["ok", "denied"] }).notNull(),
+    requestId: text("request_id"),
+    ip: text("ip"),
+    metadataJson: text("metadata_json").notNull().default("{}"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("audit_events_org").on(t.orgId, t.createdAt), index("audit_events_actor").on(t.actorId, t.createdAt)],
+);
+
+export const organizations = sqliteTable("organizations", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  status: text("status", { enum: ["active", "suspended"] }).notNull().default("active"),
+  timezone: text("timezone").notNull().default("Asia/Dhaka"),
+  requireMfa: integer("require_mfa", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+});
+
+const orgId = () => text("org_id").notNull().references(() => organizations.id);
+const scopeColumns = {
+  scopeType: text("scope_type", { enum: ["organization", "pool", "investment", "resource"] }).notNull(),
+  scopeId: text("scope_id"),
+};
+
+export const memberships = sqliteTable(
+  "memberships",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    userId: text("user_id").notNull().references(() => users.id),
+    status: text("status", { enum: ["active", "suspended", "ended"] }).notNull(),
+    department: text("department"),
+    joinedAt: integer("joined_at").notNull(),
+    endedAt: integer("ended_at"),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.id] }), uniqueIndex("memberships_org_user").on(t.orgId, t.userId), index("memberships_user").on(t.userId)],
+);
+
+export const roles = sqliteTable(
+  "roles",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    // Built-in roles have a key. Their permissions are defined in code, so an update reaches every organization.
+    systemKey: text("system_key"),
+    parentRoleId: text("parent_role_id"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    uniqueIndex("roles_org_name").on(t.orgId, t.name),
+    uniqueIndex("roles_org_system_key").on(t.orgId, t.systemKey),
+    foreignKey({ columns: [t.orgId, t.parentRoleId], foreignColumns: [t.orgId, t.id] }),
+  ],
+);
+
+export const rolePermissions = sqliteTable(
+  "role_permissions",
+  {
+    orgId: text("org_id").notNull(),
+    roleId: text("role_id").notNull(),
+    permission: text("permission").notNull(),
+    effect: text("effect", { enum: ["allow", "deny"] }).notNull(),
+    conditionsJson: text("conditions_json").notNull().default("{}"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.roleId, t.permission, t.effect] }),
+    foreignKey({ columns: [t.orgId, t.roleId], foreignColumns: [roles.orgId, roles.id] }).onDelete("cascade"),
+  ],
+);
+
+export const membershipRoles = sqliteTable(
+  "membership_roles",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    membershipId: text("membership_id").notNull(),
+    roleId: text("role_id").notNull(),
+    ...scopeColumns,
+    expiresAt: integer("expires_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("membership_roles_member").on(t.orgId, t.membershipId),
+    foreignKey({ columns: [t.orgId, t.membershipId], foreignColumns: [memberships.orgId, memberships.id] }),
+    foreignKey({ columns: [t.orgId, t.roleId], foreignColumns: [roles.orgId, roles.id] }),
+  ],
+);
+
+export const permissionGrants = sqliteTable(
+  "permission_grants",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    membershipId: text("membership_id").notNull(),
+    permission: text("permission").notNull(),
+    effect: text("effect", { enum: ["allow", "deny"] }).notNull(),
+    ...scopeColumns,
+    conditionsJson: text("conditions_json").notNull().default("{}"),
+    expiresAt: integer("expires_at"),
+    grantedBy: text("granted_by").notNull().references(() => users.id),
+    reason: text("reason").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("permission_grants_member").on(t.orgId, t.membershipId),
+    foreignKey({ columns: [t.orgId, t.membershipId], foreignColumns: [memberships.orgId, memberships.id] }),
+  ],
 );

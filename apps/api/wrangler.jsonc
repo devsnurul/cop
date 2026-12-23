@@ -5,7 +5,11 @@
   "compatibility_date": "2026-05-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "APP_URL": "http://localhost:3000", "EMAIL_FROM": "no-reply@localhost.test", "GOOGLE_CLIENT_ID": "" },
+  "secrets": { "required": ["AUTH_SECRET", "TOTP_ENCRYPTION_KEYS"] },
+  "send_email": [{ "name": "EMAIL" }],
+  "ratelimits": [{ "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "triggers": { "crons": ["* * * * *", "0 20 * * *"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "cop-local", "database_id": "local", "migrations_dir": "migrations" }
   ],
@@ -18,10 +22,15 @@
   },
   // The API has no public address. The web Worker reaches it through a service binding.
   "env": {
+    // APP_URL and EMAIL_FROM are set by the deploy workflow.
     "staging": {
+      "vars": { "APP_URL": "", "EMAIL_FROM": "", "GOOGLE_CLIENT_ID": "" },
+      "secrets": { "required": ["AUTH_SECRET", "TOTP_ENCRYPTION_KEYS"] },
+      "send_email": [{ "name": "EMAIL" }],
+      "ratelimits": [{ "name": "AUTH_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }],
       "workers_dev": false,
       "preview_urls": false,
-      "triggers": { "crons": ["* * * * *"] },
+      "triggers": { "crons": ["* * * * *", "0 20 * * *"] },
       "d1_databases": [
         { "binding": "DB", "database_name": "cop-staging", "database_id": "REPLACE_WITH_STAGING_ID", "migrations_dir": "migrations" }
       ],
@@ -34,9 +43,13 @@
       }
     },
     "production": {
+      "vars": { "APP_URL": "", "EMAIL_FROM": "", "GOOGLE_CLIENT_ID": "" },
+      "secrets": { "required": ["AUTH_SECRET", "TOTP_ENCRYPTION_KEYS"] },
+      "send_email": [{ "name": "EMAIL" }],
+      "ratelimits": [{ "name": "AUTH_LIMIT", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }],
       "workers_dev": false,
       "preview_urls": false,
-      "triggers": { "crons": ["* * * * *"] },
+      "triggers": { "crons": ["* * * * *", "0 20 * * *"] },
       "d1_databases": [
         { "binding": "DB", "database_name": "cop-production", "database_id": "REPLACE_WITH_PRODUCTION_ID", "migrations_dir": "migrations" }
       ],
