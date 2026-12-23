@@ -1,6 +1,6 @@
 "use client";
 
-import { doneSchema, meSchema, type Me } from "@cop/contracts";
+import { doneSchema, meSchema, notificationListSchema, type Me } from "@cop/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, type ReactNode } from "react";
@@ -43,6 +43,7 @@ export function SignedIn({ title, children }: { title?: string; children: (me: M
             <Link href="/security" className="hover:underline">
               My account
             </Link>
+            {me.data && <Notifications />}
           </nav>
           <SignOut />
         </div>
@@ -70,6 +71,17 @@ export function SignedIn({ title, children }: { title?: string; children: (me: M
         )}
       </main>
     </>
+  );
+}
+
+/** The same list as the notifications page, so opening that page needs no second request. */
+function Notifications() {
+  const list = useQuery({ queryKey: ["notifications"], queryFn: () => callApi("GET", "/notifications", notificationListSchema), refetchInterval: 120_000, retry: false });
+  const unread = list.data?.unread ?? 0;
+  return (
+    <Link href="/notifications" className="hover:underline">
+      Notifications{unread > 0 && ` (${unread})`}
+    </Link>
   );
 }
 

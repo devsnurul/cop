@@ -4,20 +4,15 @@ import { createdSchema, holdingsSchema, shareChangeSchema, shareClassInputSchema
 import { useState } from "react";
 import { z } from "zod";
 import { Disclosure, Loaded, SaveForm, Section } from "@/components/app-ui";
+import { BOX, percent } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { callApi } from "@/lib/api";
 import { formatDay, todayIn } from "@/lib/dates";
 
-const BOX = "bg-background h-9 rounded-md border px-2";
 const CELL = "py-2 pl-4 text-right tabular-nums whitespace-nowrap";
 const KINDS = { issue: "Issue new shares", transfer: "Transfer", cancel: "Cancel" } as const;
 const PAST = { issue: "Issued", transfer: "Transferred", cancel: "Cancelled" } as const;
 const count = (shares: string) => new Intl.NumberFormat("en-IN").format(BigInt(shares));
-/** Exact to two decimals, cut and not rounded, so shares never add up to more than 100%. */
-function percent(part: string, whole: bigint) {
-  const hundredths = whole === 0n ? 0n : (BigInt(part) * 10_000n) / whole;
-  return `${hundredths / 100n}.${String(hundredths % 100n).padStart(2, "0")}%`;
-}
 
 export default function Page() {
   const { organization, can } = useOrganization();

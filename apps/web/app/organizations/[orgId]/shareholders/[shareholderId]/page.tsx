@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ActionButton, Disclosure, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { DocumentList, UploadDocument, useDocuments } from "@/components/documents";
 import { useOrganization, useOrgQuery } from "@/components/organization";
+import { Statement } from "@/components/statement";
 import { callApi } from "@/lib/api";
 
 export default function Page() {
@@ -36,6 +37,7 @@ function Details({ shareholder: s }: { shareholder: ShareholderDetails }) {
           ))}
         </dl>
       </Section>
+      {s.status === "active" && can("ownership.read") && <Statement shareholderId={s.id} />}
       <Representatives shareholder={s} />
       <Agreements shareholder={s} />
       <Section title="Documents">

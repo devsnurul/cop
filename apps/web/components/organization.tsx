@@ -39,12 +39,20 @@ export function useOrgQuery<T extends ZodType>(path: string, schema: T, enabled 
 const PAGES: { path: string; label: string; needs: Permission | null }[] = [
   { path: "", label: "Overview", needs: null },
   { path: "/approvals", label: "Approvals", needs: null },
-  { path: "/members", label: "Members", needs: "member.read" },
+  { path: "/funds", label: "Funds", needs: "fund.read" },
+  { path: "/investments", label: "Investments", needs: "investment.read" },
+  { path: "/payments", label: "Payments", needs: "contribution.read" },
+  { path: "/distributions", label: "Profit sharing", needs: "distribution.read" },
+  { path: "/reports", label: "Reports", needs: "report.read" },
+  { path: "/accounting", label: "Accounting", needs: "journal_entry.read" },
+  { path: "/reconciliation", label: "Bank matching", needs: "payment.reconcile" },
   { path: "/shareholders", label: "Shareholders", needs: "shareholder.read" },
   { path: "/ownership", label: "Ownership", needs: "ownership.read" },
-  { path: "/accounting", label: "Accounting", needs: "journal_entry.read" },
+  { path: "/members", label: "Members", needs: "member.read" },
   { path: "/documents", label: "Documents", needs: null },
   { path: "/roles", label: "Roles", needs: "role.read" },
+  { path: "/audit", label: "Audit log", needs: "audit_log.read" },
+  { path: "/settings", label: "Settings", needs: null },
 ];
 
 export function OrganizationFrame({ children }: { children: ReactNode }) {

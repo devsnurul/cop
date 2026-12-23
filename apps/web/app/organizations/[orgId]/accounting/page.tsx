@@ -1,22 +1,21 @@
 "use client";
 
 import {
-  accountInputSchema, accountSchema, createdSchema, doneSchema, entrySchema, formatTaka, parseTaka, periodInputSchema, periodSchema, reasonSchema,
+  accountInputSchema, accountSchema, createdSchema, doneSchema, entrySchema, formatTaka, fundSchema, parseTaka, periodInputSchema, periodSchema, reasonSchema,
   reversalInputSchema, trialBalanceSchema, type Account, type Entry,
 } from "@cop/contracts";
 import { useState } from "react";
 import { z } from "zod";
 import { ActionButton, Disclosure, Loaded, SaveForm, Section } from "@/components/app-ui";
+import { BOX, SOURCES } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { callApi } from "@/lib/api";
 import { formatDay, todayIn } from "@/lib/dates";
 
-const BOX = "bg-background h-9 rounded-md border px-2";
 const AMOUNT = "py-2 pl-4 text-right tabular-nums whitespace-nowrap";
 const TYPES: Record<Account["type"], string> = { asset: "Asset", liability: "Liability", equity: "Equity", income: "Income", expense: "Expense" };
-const SOURCES: Record<string, string> = { manual: "By hand", reversal: "Reversal" };
 const show = (poisha: string) => (poisha === "0" ? "" : formatTaka(poisha));
 
 export default function Page() {
@@ -189,7 +188,9 @@ const EMPTY: Line = { accountId: "", debit: "", credit: "" };
 const sum = (lines: Line[], side: "debit" | "credit") => lines.reduce((total, l) => total + BigInt(parseTaka(l[side]) ?? "0"), 0n);
 
 function EntryForm({ accounts, base }: { accounts: Account[]; base: string }) {
-  const { organization } = useOrganization();
+  const { organization, can } = useOrganization();
+  const funds = useOrgQuery("/funds", z.array(fundSchema), can("fund.read"));
+  const [poolId, setPoolId] = useState("");
   const [lines, setLines] = useState<Line[]>([EMPTY, EMPTY]);
   const change = (index: number, values: Partial<Line>) => setLines(lines.map((l, i) => (i === index ? { ...l, ...values } : l)));
   const [debit, credit] = [sum(lines, "debit"), sum(lines, "credit")];
@@ -197,12 +198,21 @@ function EntryForm({ accounts, base }: { accounts: Account[]; base: string }) {
   const send = async (values: z.infer<typeof schema>) => {
     // Text that is not an amount is sent as it is, so the API refuses it instead of it being dropped here.
     const amount = (text: string) => (text.trim() === "" ? null : (parseTaka(text) ?? text));
-    await callApi("POST", `${base}/entries`, createdSchema, { ...values, lines: lines.map((l) => ({ accountId: l.accountId, debit: amount(l.debit), credit: amount(l.credit) })) });
+    await callApi("POST", `${base}/entries`, createdSchema, { ...values, lines: lines.map((l) => ({ accountId: l.accountId, poolId: poolId || null, debit: amount(l.debit), credit: amount(l.credit) })) });
     setLines([EMPTY, EMPTY]);
   };
   return (
     <>
       <p className="text-sm">Someone else must approve this before it is posted. Each line has a debit or a credit, in BDT.</p>
+      {(funds.data ?? []).length > 0 && (
+        <label className="grid gap-1 text-sm">
+          Belongs to
+          <select className={BOX} value={poolId} onChange={(e) => setPoolId(e.target.value)}>
+            <option value="">The organization itself</option>
+            {funds.data?.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </label>
+      )}
       {lines.map((line, i) => (
         <fieldset key={i} className="flex flex-wrap items-end gap-3 text-sm">
           <legend className="font-medium">Line {i + 1}</legend>

@@ -18,6 +18,8 @@
   --border: oklch(0.9 0.012 255);
   --input: var(--border);
   --ring: oklch(0.6 0.08 170);
+  --chart-1: #257de0;
+  --chart-2: #f47230;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,6 +36,8 @@
     --destructive: oklch(0.7 0.17 25);
     --border: oklch(1 0 0 / 12%);
     --ring: oklch(0.55 0.08 170);
+    --chart-1: #338ced;
+    --chart-2: #e76624;
   }
 }
 
@@ -61,5 +65,28 @@
 @layer base {
   * {
     border-color: var(--border);
+  }
+}
+
+/* "Save as PDF" keeps the report and leaves out the controls. */
+@media print {
+  :root {
+    color-scheme: light;
+    --background: white;
+    --foreground: black;
+    --card: white;
+    --muted-foreground: #444;
+    --border: #bbb;
+  }
+  header,
+  nav,
+  details,
+  button {
+    display: none !important;
+  }
+  [data-slot="card"] {
+    border: 0;
+    box-shadow: none;
+    break-inside: avoid;
   }
 }

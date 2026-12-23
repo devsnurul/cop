@@ -66,3 +66,19 @@ export const openPage = (path: string) => window.location.assign(path);
 export const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : undefined);
 export const messageOf = (error: unknown) =>
   error instanceof ApiFailure ? error.message : "Something went wrong. Please try again.";
+
+/** Saves a file from the API. A failure is read like any other, so it can ask for a recent check. */
+export async function downloadFile(path: string, fileName: string): Promise<void> {
+  const res = await fetch(`/api/v1${path}`).catch(() => null);
+  if (!res) throw new ApiFailure("UNREACHABLE", UNREACHABLE);
+  if (!res.ok) {
+    const failure = apiErrorSchema.safeParse(await res.json().catch(() => null));
+    throw failure.success ? new ApiFailure(failure.data.error.code, failure.data.error.message) : new ApiFailure("UNREACHABLE", UNREACHABLE);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
