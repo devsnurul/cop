@@ -1,0 +1,43 @@
+# Combination of Power (CoP)
+
+A multi-tenant platform for organizations that pool money, invest it, and share the results. It covers membership, shareholding, pooled and individual investments, double-entry accounting, approvals, profit distribution and reporting. The base currency is BDT.
+
+**Status: Phase 2, foundation built. There is no sign-in and there are no financial features yet.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+
+## Documents
+
+| Read this | For |
+|---|---|
+| [SRS.md](SRS.md) | What the system must do, the financial rules, and the open questions |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the system is built and why |
+| [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Tables, ledger rules and D1 limits |
+| [SECURITY.md](SECURITY.md) | Authentication, authorization, audit and threats |
+| [API_SPECIFICATION.md](API_SPECIFICATION.md) | API conventions and endpoints |
+| [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phases, acceptance criteria and progress |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Environments, releases, backups and costs |
+| [ADR/](ADR/) | Individual architecture decisions |
+| [design-checks/](design-checks/) | The database rules in SQL, and the test that proves them |
+
+## Requirements for development
+
+- Node.js 22.19 or later (required by Wrangler 4)
+- A Cloudflare account, for staging and production only. Local development uses Wrangler's local runtime.
+
+## Run it locally
+
+```
+npm ci
+npm run dev:api     # http://localhost:8787, also creates the local database
+npm run dev:web     # http://localhost:3000, in a second terminal
+```
+
+Open http://localhost:3000. The page shows whether the API reaches its database and storage. No Cloudflare account is needed.
+
+| Command | Does |
+|---|---|
+| `npm test` | API tests, on Cloudflare's local runtime |
+| `npm run test:rules` | Tries to break the financial database rules |
+| `npm run typecheck` | Types. Run once before `npm run lint`, which needs the generated types. |
+| `npm run lint` | Lint |
+| `npm run build` | Builds both apps |
+| `npm run db:generate -w @cop/api` | Creates a migration after a change to `schema.ts` |

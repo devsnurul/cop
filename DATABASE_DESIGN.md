@@ -1,0 +1,246 @@
+# Database Design
+
+Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrations become the source of truth, and this file explains the reasoning.
+
+## 1. Conventions
+
+| Topic | Rule |
+|---|---|
+| Engine | Cloudflare D1 (SQLite). One database per environment, shared by all organizations. |
+| IDs | `TEXT`, UUIDv7, generated in the API |
+| Tenant key | Every organization-owned table has `org_id NOT NULL` and primary key `(org_id, id)` |
+| Tenant links | Foreign keys between tenant tables are composite: `(org_id, x_id) → x(org_id, id)`. A row cannot point at another organization's row. |
+| Money | `INTEGER` minor units (poisha), with `CHECK(typeof(x) = 'integer')` |
+| Units and shares | `INTEGER`. Pool units are stored in millionths. |
+| Percentages | Never stored as the basis of a calculation. Derived from units or shares. Rates are integer basis points. |
+| Exchange rates | `INTEGER`, scaled by 10^8, stored on the row that used them |
+| Time | `INTEGER` Unix milliseconds, UTC. Accounting dates are `TEXT` `YYYY-MM-DD` in the organization's timezone. |
+| JSON | Only for metadata and policy conditions, validated by Zod. Never for amounts that are summed. |
+
+`*` marks an append-only table: `UPDATE` and `DELETE` are blocked by triggers.
+
+`(org)` means the table has the tenant key described above. `created_at` exists on every table and is not repeated.
+
+## 2. Tables
+
+### Identity (global, no tenant)
+
+| Table | Main columns |
+|---|---|
+| `users` | email (unique, normalized), name, email_verified, status, timezone, locale |
+| `auth_accounts` | user_id, provider, provider_subject, password_hash; unique (provider, provider_subject) |
+| `sessions` | user_id, token_hash, expires_at, mfa_verified_at, ip, user_agent, revoked_at |
+| `verifications` | purpose, identifier, value_hash, expires_at, consumed_at |
+| `totp_credentials` | user_id, secret_ciphertext, key_version, confirmed_at, last_used_step |
+| `recovery_codes` | user_id, code_hash, used_at |
+| `mfa_locks` | user_id, failed_count, locked_until |
+| `login_attempts` | email_hash, user_id, ip, outcome, method. Deleted after 90 days (proposed). |
+| `account_recoveries` | user_id, status, evidence_note, approved_by_1, approved_by_2, available_at, completed_at |
+| `login_locks` | email_hash, failed_count, locked_until |
+
+### Organizations and access
+
+| Table | Main columns |
+|---|---|
+| `organizations` | name, slug, legal_type, status, base_currency, timezone, fiscal_year_start |
+| `org_policies` (org) | key, value_json, version (2FA enforcement, retention, maximum valuation age) |
+| `memberships` (org) | user_id, status, department, joined_at, ended_at; unique (org_id, user_id) |
+| `membership_applications` (org) | user_id, status, form_json, reviewer_id, decision_reason |
+| `membership_events`* (org) | membership_id, from_status, to_status, actor_id, reason |
+| `roles` (org) | name, system_key, parent_role_id |
+| `role_permissions` (org) | role_id, permission, effect (`allow`/`deny`), conditions_json |
+| `membership_roles` (org) | membership_id, role_id, scope_type, scope_id, expires_at |
+| `permission_grants` (org) | membership_id, permission, effect, scope_type, scope_id, conditions_json, expires_at, granted_by, reason |
+| `platform_admins` | user_id, role, status |
+| `platform_access_grants` | platform_admin_id, org_id, scope, justification, approved_by, expires_at, revoked_at |
+
+### Shareholders and organization ownership
+
+| Table | Main columns |
+|---|---|
+| `shareholders` (org) | membership_id (nullable), kind (person/entity), legal_name, status, verified_at |
+| `shareholder_representatives` (org) | shareholder_id, kind (nominee/authorized), name, relation, share_bp, document_id |
+| `agreements` (org) | shareholder_id, kind, document_id, status, effective_from, signed_at |
+| `share_classes` (org) | name, authorized_shares, par_value, votes_per_share |
+| `share_transactions`* (org) | share_class_id, shareholder_id, delta_shares, kind (issue/transfer/cancel), effective_date, counterparty_tx_id, approval_id |
+
+Holdings on any date are `SUM(delta_shares) WHERE effective_date <= ?`. No "current ownership" column exists, so nothing can be overwritten.
+
+### Pools and investments
+
+A **pool** is anything a shareholder holds units in. See [ADR-0005](ADR/0005-pools-and-units.md).
+
+| Table | Main columns |
+|---|---|
+| `pools` (org) | name, kind (`fund`/`direct`), ownership_mode (`fixed`/`dynamic`), status, currency |
+| `pool_unit_transactions`* (org) | pool_id, shareholder_id, delta_units, kind (issue/redeem/transfer/adjust), pool_valuation_id, effective_date, source_id, approval_id |
+| `pool_valuations`* (org) | pool_id, as_of, net_assets, unrealized_gain, total_units, inputs_json (valuations used) |
+| `investment_categories` (org) | name, archived_at |
+| `investments` (org) | pool_id, category_id, name, manager_membership_id, status, start_date, expected_end_date |
+| `investment_allocations`* (org) | investment_id, amount, effective_date, journal_entry_id |
+| `investment_valuations`* (org) | investment_id, value, valued_on, method, evidence_document_id, approval_id |
+
+### Capital and payments
+
+| Table | Main columns |
+|---|---|
+| `capital_calls` (org) | target_type (`pool`/`share_class`), target_id, due_date, total, status |
+| `commitments` (org) | shareholder_id, capital_call_id (nullable), target_type, target_id, amount, due_date, status |
+| `contributions` (org) | shareholder_id, commitment_id, target_type, target_id, amount, status, payment_id, journal_entry_id |
+| `withdrawals` (org) | shareholder_id, pool_id, amount, capital_amount, profit_amount, status, approval_id, journal_entry_id |
+| `payment_connections` (org) | provider, credentials_ciphertext, key_version, status |
+| `payments` (org) | connection_id (nullable), direction, method, amount, currency, reference, status, provider, provider_payment_id, idempotency_key, verified_by |
+| `payment_events`* (org) | connection_id, payment_id, provider_event_id, kind, payload_hash; unique (org_id, connection_id, provider_event_id) |
+| `refunds` (org) | payment_id, amount, status, provider_refund_id, journal_entry_id |
+
+Unsigned or unmatched webhooks never reach these tables. They are logged as security events.
+
+### Accounting
+
+| Table | Main columns |
+|---|---|
+| `accounts` (org) | code, name, type (asset/liability/equity/income/expense), subtype, parent_id, archived_at |
+| `account_mappings` (org) | event_key, account_id (which account each business event posts to) |
+| `financial_periods` (org) | start_date, end_date, status (`open`/`closed`), closed_by, reopen_approval_id |
+| `journal_entries` (org) | see section 3 |
+| `journal_lines` (org) | see section 3 |
+| `bank_accounts` (org) | account_id, bank_name, masked_number |
+| `bank_statement_lines` (org) | bank_account_id, posted_on, amount, reference, import_hash; unique (bank_account_id, import_hash) |
+| `reconciliations` (org) | bank_statement_line_id, journal_entry_id, journal_line_no, matched_by |
+
+Receivables, payables, expenses and income are journal entries on mapped accounts, with `source_type` and `source_id` pointing at the business record. They are not separate ledgers.
+
+### Distributions
+
+| Table | Main columns |
+|---|---|
+| `distribution_policies` (org) | target_type, target_id, basis (`shares`/`units`/`manual`), reserve_bp, withholding_bp, version |
+| `distributions` (org) | target_type, target_id, period_start, period_end, record_date, basis, distributable, declared, calculation_json, content_hash, status, scheduled_for, approval_id, journal_entry_id |
+| `distribution_lines` (org) | distribution_id, shareholder_id, basis_quantity, gross, withholding, net, payment_id |
+
+### Approvals
+
+| Table | Main columns |
+|---|---|
+| `approval_policies` (org) | operation, conditions_json (such as amount range), priority, version |
+| `approval_policy_steps` (org) | policy_id, step_no, approver_role_id, required_count, deadline_hours |
+| `approval_requests` (org) | operation, resource_type, resource_id, content_hash, amount, policy_snapshot_json, status, current_step, step_started_at, created_by |
+| `approval_decisions`* (org) | request_id, step_no, actor_id, authority_id, decision, reason; unique (request_id, actor_id) and (request_id, authority_id) |
+| `approval_delegations` (org) | from_membership_id, to_membership_id, operation, starts_at, ends_at |
+
+### Documents, notifications, audit, operations
+
+| Table | Main columns |
+|---|---|
+| `documents` (org) | kind, owner_type, owner_id, current_version, retention_until, legal_hold |
+| `document_versions`* (org) | document_id, version, r2_key, sha256, mime, size, uploaded_by |
+| `document_scans`* (org) | document_id, version, scanner, result. No row means not scanned. |
+| `document_access_log`* (org) | document_id, version, actor_id, action |
+| `report_jobs` (org) | requested_by, kind, parameters_json, status, r2_key, expires_at, error |
+| `notifications` | user_id, org_id (nullable), event, payload_json, read_at |
+| `notification_preferences` | user_id, event, channel, enabled |
+| `audit_events`* | org_id (nullable), actor_type, actor_id, action, resource_type, resource_id, result, request_id, ip, metadata_json |
+| `outbox` | topic, payload_json, status, attempts, available_at |
+| `idempotency_keys` | actor_id, org_id, key, request_hash, response_json, expires_at; unique (actor_id, key) |
+| `platform_settings` | key, value_json |
+| `guard` | `ok INTEGER NOT NULL CHECK(ok = 1)`; see section 4 |
+
+`authority_id` is the person whose authority is used: the actor, or whoever delegated to them.
+
+One commitment can have many contributions. Its outstanding amount is calculated from verified contributions, not stored.
+
+## 3. Rules enforced by the database
+
+The API checks these rules first so it can return good errors. The database enforces them again, so an API bug cannot corrupt the records.
+
+The SQL is in [design-checks/ledger.sql](design-checks/ledger.sql), and [design-checks/ledger.test.mjs](design-checks/ledger.test.mjs) tests it. Both move into the API in Phase 5.
+
+| Area | Enforced |
+|---|---|
+| Entries | Start as drafts. Post only if they balance in total and per pool, have two or more lines, and fall inside an open period. |
+| Posted entries | Cannot be edited, deleted, replaced or added to. Entry keys never change, even on drafts. |
+| Reversals | Allowed once, only for a posted entry, and must cancel it exactly by account, pool, investment and shareholder |
+| Accounts | Type is locked once the account is used |
+| Periods | Dates are locked once used or closed. Reopening needs a new approval ID each time. |
+| Holdings | Append-only, never negative, never backdated into settled history |
+| Distributions | One pending per target. Content is locked after submission. Holdings are frozen while one is pending. |
+| Approvals | The creator can never decide, directly or through delegation. Each person counts once per request, across all steps. |
+
+Every entry balances **per pool** as well as in total, so each pool has its own correct balance sheet. Moving value between pools needs explicit due-to and due-from lines.
+
+Two SQLite behaviors shaped these triggers:
+
+- `INSERT OR REPLACE` and `UPDATE OR REPLACE` remove rows without running delete triggers. Append-only tables therefore also block an insert over an existing key, and key changes.
+- One `EXISTS` with several `OR` conditions read the whole ledger on every insert: 50,001 rows at 50,000 entries. Separate `EXISTS` checks each use an index.
+
+The other append-only tables use the same pattern: no `UPDATE`, no `DELETE`, and no insert over an existing key.
+
+**Limit of this protection:** someone with Cloudflare account access to D1 can drop a trigger. Restricting that access and exporting audit events outside the database are the controls for that case (see [SECURITY.md](SECURITY.md)).
+
+## 4. Transactions and concurrency
+
+D1 has no interactive transactions. Code cannot begin, read, decide and commit. What it has is `batch()`: a fixed list of statements that commits or rolls back as one unit.
+
+So every financial command works like this:
+
+1. Read what it needs and calculate in TypeScript.
+2. Build one batch: guards, business rows, journal entry, audit event, outbox message.
+3. Submit. Everything commits, or nothing does.
+
+Data can change between steps 1 and 2, so each batch re-checks its assumptions with a **guard**: an insert that violates a `CHECK` when the assumption is false.
+
+```sql
+-- "The pool still holds enough cash"
+INSERT INTO guard (ok)
+SELECT COALESCE(SUM(l.debit - l.credit), 0) >= ?
+FROM journal_lines l
+JOIN journal_entries e ON e.org_id = l.org_id AND e.id = l.entry_id AND e.status = 'posted'
+WHERE l.org_id = ? AND l.account_id = ? AND l.pool_id = ?;
+
+-- "I am the one who moved this request out of pending"
+UPDATE approval_requests SET status = 'approved' WHERE org_id = ? AND id = ? AND status = 'pending';
+INSERT INTO guard (ok) SELECT changes();
+```
+
+Other guards needed, in the same form:
+
+- **Unit price:** the pool's net assets still equal the figure used in the calculation.
+- **Distribution limit:** distributable profit, recalculated from the ledger, still covers the declared amount.
+- **Holdings:** no guard needed. A trigger rejects any movement that would go below zero.
+
+Guard rows are deleted at the end of the same batch.
+
+Lists such as distribution lines are passed as one JSON parameter and expanded with `json_each`. This avoids the limit of 100 bound parameters per query.
+
+## 5. What was tested
+
+`design-checks/ledger.test.mjs` ran on 2026-12-23 against D1's local runtime (Miniflare), not a deployed database. All 82 checks passed. Removing any one of the 34 triggers makes the test fail, so each rule is really covered. The test also includes:
+
+| Check | Result |
+|---|---|
+| A rejected batch leaves no partial rows | Pass |
+| Another organization's account, a fractional amount, or a repeated idempotency key | Rejected |
+| 10 simultaneous withdrawals of 30 from a balance of 100 | Exactly 3 succeed |
+| 2 simultaneous transfers of a full holding | Exactly 1 succeeds |
+| 2 simultaneous distribution submissions for one target | Exactly 1 succeeds |
+| 3 simultaneous final approvals of one request | Exactly 1 succeeds |
+| 500 lines inserted through one JSON parameter | Pass |
+| Posting an entry with 5,000 already in the ledger | 17 rows read |
+
+**Not tested yet:** the guards for the distribution limit and the pool's net assets. They need the full chart of accounts, so they belong to Phases 5 and 6.
+
+## 6. D1 limits that affect the design
+
+Checked against Cloudflare's documentation on 2026-12-23.
+
+| Limit | Paid | Free | Effect |
+|---|---|---|---|
+| Database size | 10 GB | 500 MB | Files go to R2. Monitor size and plan the PostgreSQL move well before 10 GB. |
+| Queries per Worker invocation | 1,000 | 50 | Batches use JSON inserts instead of one statement per row |
+| Bound parameters per query | 100 | 100 | Same |
+| Point-in-time recovery | 30 days | 7 days | Restores the **whole** database, so one organization cannot be restored alone |
+| Query duration | 30 s | 30 s | Large reports run by period, in a queue |
+
+## 7. Moving to PostgreSQL later
+
+Only repositories contain SQL, and services submit work as one atomic batch, which maps onto a PostgreSQL transaction. The triggers, guards and `json_each` queries would need rewriting. Expect a real migration project, not a configuration change.

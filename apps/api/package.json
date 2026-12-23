@@ -1,0 +1,28 @@
+{
+  "name": "@cop/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run db:migrate && wrangler dev --port 8787",
+    "typecheck": "npm run types && tsc",
+    "types": "wrangler types --env-interface Env",
+    "test": "vitest run",
+    "build": "wrangler deploy --dry-run --env=\"\" --outdir .wrangler/build",
+    "db:generate": "drizzle-kit generate",
+    "db:check": "drizzle-kit check",
+    "db:migrate": "wrangler d1 migrations apply DB --local"
+  },
+  "dependencies": {
+    "@cop/contracts": "*",
+    "@hono/zod-openapi": "^1.6.5",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.5"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "drizzle-kit": "^0.31.11",
+    "vitest": "~4.1.12",
+    "wrangler": "^4.177.0"
+  }
+}

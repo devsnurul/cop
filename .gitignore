@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+worker-configuration.d.ts
+.playwright-mcp/

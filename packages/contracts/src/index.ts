@@ -1,0 +1,24 @@
+import { z } from "zod";
+
+export const metaSchema = z.object({ requestId: z.string() });
+
+export const apiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    fields: z.record(z.string(), z.array(z.string())),
+  }),
+  meta: metaSchema,
+});
+export type ApiError = z.infer<typeof apiErrorSchema>;
+
+const checkSchema = z.enum(["ok", "failed"]);
+
+export const healthResponseSchema = z.object({
+  data: z.object({
+    status: checkSchema,
+    checks: z.object({ database: checkSchema, storage: checkSchema }),
+  }),
+  meta: metaSchema,
+});
+export type HealthResponse = z.infer<typeof healthResponseSchema>;

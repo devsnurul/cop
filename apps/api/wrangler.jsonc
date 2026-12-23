@@ -1,0 +1,52 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "cop-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "cop-local", "database_id": "local", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "DOCUMENTS", "bucket_name": "cop-documents-local" }],
+  "queues": {
+    "producers": [{ "binding": "OUTBOX_QUEUE", "queue": "cop-outbox-local" }],
+    "consumers": [
+      { "queue": "cop-outbox-local", "max_batch_size": 10, "max_retries": 5, "dead_letter_queue": "cop-outbox-dead-local" }
+    ]
+  },
+  // The API has no public address. The web Worker reaches it through a service binding.
+  "env": {
+    "staging": {
+      "workers_dev": false,
+      "preview_urls": false,
+      "triggers": { "crons": ["* * * * *"] },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "cop-staging", "database_id": "REPLACE_WITH_STAGING_ID", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "DOCUMENTS", "bucket_name": "cop-documents-staging" }],
+      "queues": {
+        "producers": [{ "binding": "OUTBOX_QUEUE", "queue": "cop-outbox-staging" }],
+        "consumers": [
+          { "queue": "cop-outbox-staging", "max_batch_size": 10, "max_retries": 5, "dead_letter_queue": "cop-outbox-dead-staging" }
+        ]
+      }
+    },
+    "production": {
+      "workers_dev": false,
+      "preview_urls": false,
+      "triggers": { "crons": ["* * * * *"] },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "cop-production", "database_id": "REPLACE_WITH_PRODUCTION_ID", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "DOCUMENTS", "bucket_name": "cop-documents-production" }],
+      "queues": {
+        "producers": [{ "binding": "OUTBOX_QUEUE", "queue": "cop-outbox-production" }],
+        "consumers": [
+          { "queue": "cop-outbox-production", "max_batch_size": 10, "max_retries": 5, "dead_letter_queue": "cop-outbox-dead-production" }
+        ]
+      }
+    }
+  }
+}

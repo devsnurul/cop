@@ -1,0 +1,138 @@
+# Security Design
+
+Status: proposed (Phase 1). Nothing here is implemented yet.
+
+## 1. Authentication
+
+| Area | Design |
+|---|---|
+| Library | Better Auth for passwords, sessions, email verification and OAuth. 2FA is a small module of our own on a vetted TOTP library. See [ADR-0004](ADR/0004-authentication.md). |
+| Password hashing | scrypt from the runtime's native `node:crypto`, N=16384, r=8, p=5. Workers does not support native Argon2. |
+| Sessions | Random token in a `__Host-` cookie: `HttpOnly`, `Secure`, `SameSite=Lax`. Only its hash is stored. Checked in D1 on each request, so revocation is immediate. |
+| Mobile, later | The same sessions through a bearer token |
+| Password lockout | Failure counts per account in D1 with increasing delays. Responses never reveal whether an account exists. |
+| Password reset | Single-use token, hashed, valid 30 minutes. Revokes all other sessions. Does not bypass 2FA. |
+| Email change | Needs a password or 2FA check from the last 5 minutes and a link sent to the new address. The old address is told at once and can cancel for 72 hours. Until then, password reset still goes to the old address. |
+
+### OAuth and OIDC
+
+- Authorization Code flow with PKCE, `state` and `nonce`, and an exact list of redirect addresses.
+- Accounts are identified by provider and provider subject, never by email.
+- If the email already belongs to an account, sign-in stops and asks the user to sign in to that account first, then link.
+- The last remaining sign-in method cannot be unlinked.
+
+### Two-factor authentication
+
+- 2FA state belongs to the **session** (`mfa_verified_at`), so password and OAuth users follow the same rules.
+- Until 2FA is complete, a session can reach only the 2FA and sign-out endpoints.
+- TOTP secrets are encrypted with AES-GCM using a versioned key from Worker secrets.
+- **Replay:** the last accepted time step is stored. A code is accepted only if its step is newer, in one conditional update, so a code works once even under simultaneous requests.
+- **Recovery codes:** ten codes of at least 128 bits, shown once, stored as hashes, used once.
+- **Guessing:** wrong TOTP and recovery codes are counted together, per user, in D1. Five failures lock 2FA for 15 minutes, doubling each time, and the user is emailed. A new session does not reset the count.
+- Disabling 2FA or regenerating codes requires fresh verification and sends an email.
+- Privileged roles cannot be used without 2FA.
+- **Step-up:** sensitive actions need 2FA within the last 5 minutes. These are approving money movement, changing ownership, changing roles, changing approval or security policies, reopening a period, exporting identity documents, and changing payout or payment provider details.
+
+### Lost phone and lost recovery codes
+
+Password reset does not help here, on purpose. Recovery is manual:
+
+1. The user asks support, which checks their identity against documents already on file.
+2. Two platform administrators approve. Neither can be the user.
+3. The user, and the other owners of their organizations, are emailed. A 72-hour wait starts, and any of them can stop it.
+4. 2FA is reset, all sessions end, and the user must enroll again before doing anything else.
+
+Every step is audited. Organizations are advised to have at least two owners.
+
+## 2. Authorization
+
+Permissions are named `resource.action`, such as `distribution.approve`. Everything is denied unless allowed. Each check runs in this order:
+
+1. Is the session valid, with 2FA where required?
+2. Is the membership in **this** organization active, and is the organization active?
+3. Does any explicit deny match? If so, refuse.
+4. Does any role or grant allow it, within its scope (organization, pool, investment or single resource) and before it expires?
+5. Do the conditions hold: amount limit, status, department, own records only, time?
+6. Separation of duties:
+   - The creator of a request can never approve it.
+   - Nobody can approve an action on **their own individual record**, such as their withdrawal, contribution or units.
+   - Actions that affect all holders by the same rule, such as a distribution, do not count as individual. Shareholders may approve those, unless they created them. A manual distribution does count, for anyone who receives money from it.
+7. Remove fields this person may not see.
+
+Checks run in API services. The web app hides buttons only for convenience.
+
+Denied access to another organization's record returns `404`, not `403`, so it does not confirm the record exists.
+
+### Default roles
+
+| Role | Can | Cannot |
+|---|---|---|
+| Owner | Everything in the organization | Approve their own requests, change their own holdings |
+| Administrator | Members, roles, settings | Approve money movement by default |
+| Finance manager | Approve money movement, close periods | Approve what they created |
+| Accountant | Post entries, verify payments, reconcile | Approve distributions |
+| Investment manager | Manage assigned investments | Post journal entries |
+| Compliance officer | Applications, identity documents, agreements | Move money |
+| Auditor | Read everything, including audit logs | Change anything |
+| Shareholder | Own records | Other shareholders' records |
+| Read-only | Summary reports | Personal or identity data |
+
+Nobody can grant a permission they do not hold.
+
+Changing an approval or security policy is itself a request. It needs approval under the policy **currently** in force, so one person cannot weaken a control.
+
+### Platform administrators
+
+They can see organization names, status and usage, but not financial records or documents. Support access requires a written justification, a second administrator's approval and an expiry time. It is read-only, visible to the organization, and fully audited.
+
+## 3. Threats and controls
+
+| Threat | Control |
+|---|---|
+| Cross-tenant access | Tenant context in every repository method, composite foreign keys, isolation tests |
+| CSRF | `SameSite` cookies, plus `Origin` check on every state-changing request |
+| XSS | React escaping, nonce-based content security policy, no raw HTML |
+| SQL injection | Bound parameters only |
+| SSRF | Outbound calls only to configured hosts. Users cannot supply a URL to fetch. |
+| Forged or repeated webhook | Signature check on the raw body with that organization's key, timestamp limit, event ID unique per connection, amount and currency match |
+| Double submission | `Idempotency-Key` required on financial commands |
+| Insider changes a record after approval | Content hash on approvals, immutable ledger |
+| Malicious file | Type list checked by content, size limit, always downloaded as an attachment, quarantined until scanned |
+| Spreadsheet formula injection | Cells starting with `=`, `+`, `-` or `@` are escaped in text columns |
+| Stolen Cloudflare account | Hardware-key 2FA, minimal API tokens, separate production account access |
+
+## 4. Documents
+
+Buckets are private. After a permission check, the API issues a download link valid for 60 seconds and logs it. Storage keys are random and contain no names. Identity documents need their own permission.
+
+No malware scanner is included with R2. Until one is chosen, files show as "not scanned" and staff see a warning. Scan results are added as separate records, because document versions never change.
+
+## 5. Audit
+
+- Each event records actor, organization, action, resource, result, time, request ID and changed fields.
+- Events are written in the **same batch** as the change, so neither can exist without the other. Denied attempts are written separately.
+- Triggers block changes and deletion.
+- Events are exported daily to an R2 bucket with a retention lock, because a database administrator could remove the triggers.
+- Passwords, tokens, TOTP secrets, recovery codes and full identity numbers are never logged. A test checks this.
+
+## 6. Secrets
+
+| Name | Purpose |
+|---|---|
+| `AUTH_SECRET` | Session and token signing |
+| `TOTP_ENCRYPTION_KEYS` | Versioned keys for TOTP secrets |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
+| `EMAIL_API_KEY` | Email provider |
+| `PAYMENT_CREDENTIAL_KEYS` | Versioned keys that encrypt each organization's payment credentials |
+
+They are stored with `wrangler secret put`, or in `.dev.vars` locally, which Git ignores. Every environment has different values.
+
+Each organization connects its **own** merchant account, so members' money goes straight to that organization and never to the platform. The credentials are encrypted in D1, can be replaced but never viewed, and are never logged.
+
+## 7. Before real money is used
+
+- [ ] Independent penetration test, with findings fixed
+- [ ] Accountant review of the chart of accounts and statements
+- [ ] Legal review (SRS Q5)
+- [ ] Restore from backup tested
+- [ ] Incident contacts and steps written

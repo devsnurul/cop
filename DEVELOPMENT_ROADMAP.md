@@ -1,0 +1,111 @@
+# Development Roadmap and Progress
+
+This is the project's progress tracker. A box is ticked only when the work exists and its tests pass.
+
+| Phase | State |
+|---|---|
+| 1. Discovery and architecture | Approved 2026-12-23. Q1 and Q7 to Q10 still open. |
+| 2. Foundation | Built. Deployment waits for a Cloudflare account. |
+| 3. Authentication and access | Not started |
+| 4. Organizations and membership | Not started |
+| 5. Financial core | Not started |
+| 6. Financial intelligence | Not started |
+| 7. Completion | Not started |
+
+## Phase 1: Discovery and architecture
+
+- [x] Inspect the repository and environment
+- [x] Check Cloudflare limits and pricing
+- [x] Test the ledger rules on D1's local runtime
+- [x] Write requirements, architecture, database, security, API and deployment documents
+- [x] Owner answers Q2 (no self-approval) and confirms unequal and partial contributions
+- [x] Review findings 1 to 20 resolved in the design
+- [ ] Owner answers Q1 and Q7 to Q10 in [SRS.md](SRS.md#7-open-questions)
+- [x] Owner approves the architecture
+
+## Phase 2: Foundation
+
+- [x] Git repository, npm workspaces, strict TypeScript, linting
+- [x] API Worker with validation, errors, logging, request IDs and health check
+- [x] D1 with migrations; R2; outbox and queue
+- [x] Web Worker with the design system and base components
+- [x] OpenAPI generation
+- [x] CI: types, lint, tests, build, migration check
+- [x] Deployment pipeline for staging and production
+- [ ] First staging deployment (needs the setup in [DEPLOYMENT.md](DEPLOYMENT.md#one-time-setup))
+
+**Done when:** a fresh clone runs locally with documented commands, CI passes, and one test request travels from the web app through the API to D1.
+
+## Phase 3: Authentication and access
+
+- [ ] Email and password, verification, reset, lockout
+- [ ] Google sign-in and safe account linking
+- [ ] TOTP, recovery codes, step-up, 2FA lockout
+- [ ] Protected email change and manual account recovery
+- [ ] Session list and revocation
+- [ ] Permission engine, roles, grants
+- [ ] Audit events
+- [ ] Nonce-based content security policy, before any page takes a password
+
+**Done when:** tests prove a TOTP code and a recovery code each work only once under simultaneous use, 2FA locks after five wrong codes across several sessions, a matching email never links accounts automatically, and explicit deny always wins.
+
+## Phase 4: Organizations and membership
+
+- [ ] Organizations, policies, switching
+- [ ] Applications and review
+- [ ] Approval engine
+- [ ] Shareholder registration and agreements
+- [ ] Documents
+
+**Done when:** an automated test calls every organization endpoint as a member of another organization and gets no data, creators cannot approve their own requests, one person cannot complete two steps, and an approval policy cannot be changed by one person.
+
+## Phase 5: Financial core
+
+Built in this order, because each step depends on the one before.
+
+- [ ] Move `design-checks/` into the API's migrations and tests
+- [ ] 5a. Money package, accounts, journal, periods
+- [ ] 5b. Organization shares
+- [ ] 5c. Pools, units, investments, valuations
+- [ ] 5d. Commitments, contributions, withdrawals
+- [ ] 5e. Manual payments and reconciliation
+- [ ] 5f. Payment provider interface with a test provider
+- [ ] 5g. First real payment provider (needs a merchant account)
+
+**Done when:** rules FIN-1 to FIN-6 and FIN-10 to FIN-15 and FIN-18 have passing tests, including simultaneous and repeated requests, and a trial balance is zero after a randomized sequence of operations.
+
+## Phase 6: Financial intelligence
+
+- [ ] Profit and loss, distributable profit
+- [ ] Distributions
+- [ ] Financial statements
+- [ ] Dashboards and analytics
+- [ ] Forecasting and risk concentration
+
+**Done when:** FIN-7 to FIN-9, FIN-16 and FIN-17 have passing tests, including two distributions approved at once, statements agree with the ledger, and an accountant has reviewed a worked example.
+
+## Phase 7: Completion
+
+- [ ] Notifications and preferences
+- [ ] PDF, CSV and Excel exports
+- [ ] Platform administration
+- [ ] End-to-end, load and accessibility tests
+- [ ] Restore test, monitoring, alerts
+- [ ] Items in [SECURITY.md](SECURITY.md#7-before-real-money-is-used)
+
+**Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
+
+## Needed from the owner
+
+| Item | Needed by |
+|---|---|
+| Architecture approval | Phase 2 |
+| Answers to Q1 and Q7 to Q10 | Phase 5 |
+| Node.js 22.19 or later on the development computer | Phase 2 |
+| GitHub repository | Phase 2 |
+| Cloudflare account on Workers Paid, and a domain | First staging deployment |
+| Google OAuth client | Phase 3, for testing with real accounts |
+| Email provider account | Phase 3, for real delivery |
+| Accountant | Before Phase 5 is accepted |
+| Payment merchant account, one per organization | Phase 5g |
+| Legal advice | Before launch |
