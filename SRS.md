@@ -46,13 +46,13 @@ CoP lets independent organizations manage members, shareholders, pooled and indi
 | CAP-1 | Commitments, capital calls, contributions, withdrawals, capital returns | 5 |
 | ACC-1 | Chart of accounts, journal, ledger, periods, reconciliation | 5 |
 | PAY-1 | Manual payments with evidence and verification | 5 |
-| PAY-2 | Online payments through provider adapters with verified webhooks | 5 |
+| PAY-2 | Online payments through provider adapters with verified webhooks. **Not in v1.0.0:** it needs a merchant account to build and test against. | After v1 |
 | DST-1 | Calculated distributions that require approval before payment | 6 |
 | RPT-1 | Balance sheet, income statement, cash flow, trial balance, ledger, shareholder statements | 6 |
 | ANA-1 | Organization, investment and shareholder dashboards | 6 |
 | ANA-2 | Forecasting and risk concentration | 6 |
 | NTF-1 | In-app and email notifications with preferences | 7 |
-| RPT-2 | PDF, CSV and Excel exports with permission checks | 7 |
+| RPT-2 | Exports with permission checks: CSV that opens in Excel, and PDF through the browser's "Save as PDF". There are no .xlsx files. | 7 |
 | PLT-1 | Platform administration, health, usage, feature flags | 7 |
 
 Audit events are not a separate phase. Every feature writes them from Phase 3 onward.
@@ -144,7 +144,7 @@ One effect to know about: someone who buys in at a value that includes paper gai
 | Gross profit | Realized income − direct investment costs |
 | Net profit | Gross profit − investment and operating expenses |
 | Unrealized gain or loss | Approved valuation − carrying cost. Shown separately and never merged into realized profit. |
-| Distributable profit | Realized net profit to date − earlier distributions − gains paid in withdrawals − required reserves. Losses carried forward reduce it. Never below zero. |
+| Distributable profit | Realized net profit to date − earlier distributions − gains paid in withdrawals. To keep a reserve, declare less than this. Losses carried forward reduce it. Never below zero. |
 | ROI | (Realized profit + unrealized gain) ÷ capital invested, always shown with both parts separate |
 
 ### Splitting an amount

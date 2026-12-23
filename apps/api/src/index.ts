@@ -5,6 +5,7 @@ import { applyDueRecoveries } from "./modules/authentication/recovery";
 import { ANNOUNCEMENT_TOPIC, DECIDED_TOPIC, notifyAnnouncement, notifyDecided } from "./modules/notifications/service";
 import { cleanUp } from "./platform/cleanup";
 import { EMAIL_TOPIC, sendEmail, type Email } from "./platform/email";
+import { checkIntegrity } from "./platform/integrity";
 import { consumeOutbox, dispatchOutbox, type OutboxHandlers, type OutboxMessage } from "./platform/outbox";
 
 const app = createApp();
@@ -22,7 +23,10 @@ const handlers = (env: Env): OutboxHandlers => ({
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    if (event.cron === DAILY) return cleanUp(env.DB);
+    if (event.cron === DAILY) {
+      await checkIntegrity(env.DB);
+      return cleanUp(env.DB);
+    }
     await applyDueEmailChanges(env.DB);
     await applyDueRecoveries(env.DB);
     await remindOverdue(env.DB);

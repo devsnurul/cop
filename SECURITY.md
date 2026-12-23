@@ -1,6 +1,6 @@
 # Security Design
 
-Status: section 1, the permission engine in section 2, and the CSRF, content policy and audit controls are implemented (Phase 3). The rest is still design.
+Status: implemented, except online payments (their webhooks, credentials and `PAYMENT_CREDENTIAL_KEYS`) and platform support access to an organization's data. Neither exists in v1.0.0. No independent security test has been done.
 
 ## 1. Authentication
 
@@ -117,7 +117,7 @@ No malware scanner is included with R2. Until one is chosen, files show as "not 
 - Each event records actor, organization, action, resource, result, time, request ID and changed fields.
 - Events are written in the **same batch** as the change, so neither can exist without the other. Denied attempts are written separately.
 - Triggers block changes and deletion.
-- Events are exported daily to an R2 bucket with a retention lock, because a database administrator could remove the triggers.
+- The nightly backup copies events to a locked bucket, because a database administrator could remove the triggers.
 - Passwords, tokens, TOTP secrets, recovery codes and full identity numbers are never logged. A test checks this.
 
 ## 6. Secrets
@@ -133,10 +133,23 @@ They are stored with `wrangler secret put`, or in `.dev.vars` locally, which Git
 
 Each organization connects its **own** merchant account, so members' money goes straight to that organization and never to the platform. The credentials are encrypted in D1, can be replaced but never viewed, and are never logged.
 
-## 7. Before real money is used
+## 7. When something goes wrong
+
+| Situation | First step | Then |
+|---|---|---|
+| An account may be taken over | Suspend the membership (Members), or have the person sign out other devices | Read the audit log for that person. Reverse wrong entries, never edit them. |
+| The daily check finds a problem | Suspend the organization on the platform page, so nothing moves | Compare with the last backup. A rule was bypassed, so check who used the Cloudflare account. |
+| A Cloudflare or GitHub token leaked | Revoke it there first | Create a new one, then review recent deployments and database queries. |
+| `AUTH_SECRET` leaked | Replace it. Everyone is signed out. | |
+| `TOTP_ENCRYPTION_KEYS` leaked | Add a new key version. Keep the old one until everyone has set up 2FA again. | Ask everyone to set up 2FA again. |
+| Personal data was exposed | Close the access | Tell the affected organizations, and ask a lawyer about the duty to report. |
+
+Write down here who to call before launch: owner, technical contact, lawyer.
+
+## 8. Before real money is used
 
 - [ ] Independent penetration test, with findings fixed
 - [ ] Accountant review of the chart of accounts and statements
 - [ ] Legal review (SRS Q5)
-- [ ] Restore from backup tested
-- [ ] Incident contacts and steps written
+- [ ] Restore from backup tested on Cloudflare
+- [ ] Contacts added to section 7

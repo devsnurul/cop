@@ -1,0 +1,44 @@
+# Every night: a full copy of the production database in a separate, locked bucket.
+# D1 also keeps 30 days of restore points. This copy survives a mistake with the database or the account's D1.
+name: Backup
+
+on:
+  schedule:
+    - cron: "30 20 * * *" # 02:30 in Dhaka
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: backup
+
+jobs:
+  backup:
+    # Skipped until backups are set up. See DEPLOYMENT.md.
+    if: vars.BACKUP_BUCKET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Not the "production" environment: that one waits for a reviewer, and this must run by itself.
+    environment: backup
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      BUCKET: ${{ vars.BACKUP_BUCKET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      # The file holds personal and financial data, so it is never uploaded to GitHub.
+      - name: Copy the database
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          file="$RUNNER_TEMP/backup.sql"
+          npx wrangler d1 export DB --remote --env production --output "$file" > /dev/null
+          grep -q "CREATE TRIGGER" "$file" || { echo "::error::The copy has no triggers, so it is not complete."; exit 1; }
+          gzip "$file"
+          npx wrangler r2 object put "$BUCKET/database/$(date -u +%Y/%m/%d-%H%M).sql.gz" --file "$file.gz" --remote > /dev/null
+          echo "Saved $(stat -c %s "$file.gz") bytes" >> "$GITHUB_STEP_SUMMARY"

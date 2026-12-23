@@ -96,7 +96,10 @@ export async function withMfa() {
   const user = await signedIn();
   const { data } = await user.client.post("/auth/mfa/enroll");
   const secret = String(data.secret);
-  const confirmed = await user.client.post("/auth/mfa/confirm", { code: totpCode(secret, -1) });
+  const confirm = () => user.client.post("/auth/mfa/confirm", { code: totpCode(secret, -1) });
+  // The older code leaves the current one unused for the test. It expires if a window ends right here, so try once more.
+  const first = await confirm();
+  const confirmed = first.status === 200 ? first : await confirm();
   return { ...user, secret, recoveryCodes: confirmed.data.recoveryCodes as unknown as string[] };
 }
 

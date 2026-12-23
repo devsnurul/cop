@@ -21,6 +21,8 @@ Each deployed environment has its own Workers, D1 database, R2 buckets, queues a
 | `.github/workflows/deploy.yml` | Merge to `main` | Checks, then deploys to **staging** |
 | `.github/workflows/deploy.yml` | "Run workflow" on `main` | Checks, then deploys to **production**. Refused unless the same commit already reached staging. |
 
+| `.github/workflows/backup.yml` | Every night, or by hand | Copies the production database to a locked bucket |
+
 Each deployment records the database restore point, applies migrations, deploys the API, deploys the web app, then calls the health check. It stops at the first failure.
 
 Until the setup below is done, the deploy step is skipped and only the checks run.
@@ -73,6 +75,18 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
 npx wrangler d1 execute DB --remote --env staging --command "INSERT INTO platform_admins (user_id, created_at) SELECT id, unixepoch() * 1000 FROM users WHERE email = '<their email>'"
 ```
 
+**9. Turn on nightly backups** (production only). Create a separate bucket, lock its files for 90 days, and make a token that can only read D1 and write R2:
+
+```
+npx wrangler r2 bucket create cop-backups-production
+npx wrangler r2 bucket lock add cop-backups-production --name keep-90-days --retention-days 90
+npx wrangler r2 bucket lifecycle add cop-backups-production --name delete-after-a-year --expire-days 365
+```
+
+In GitHub, create an environment named `backup` that allows only the `main` branch and has **no** required reviewer. Add the secret `CLOUDFLARE_API_TOKEN` and the variable `BACKUP_BUCKET` with the bucket's name. Run the workflow once by hand and check that the file is there.
+
+**10. Turn on alerts.** In the Cloudflare dashboard, under Notifications, add one for Worker errors and one for a queue backlog on `cop-outbox-dead-production`. The daily check also emails platform administrators.
+
 ## 3. Migrations and rollback
 
 - Migrations must work with both the old and the new code: add first, remove in a later release.
@@ -87,12 +101,19 @@ Generated Drizzle migrations do not include triggers. Triggers are written by ha
 | Item | Plan |
 |---|---|
 | Point-in-time recovery | D1 Time Travel, 30 days on the paid plan |
-| Long-term backup | Weekly database export to a separate R2 bucket |
+| Long-term backup | Nightly copy to a separate bucket, locked for 90 days. It includes the audit log. |
 | Documents | R2 versions are kept as separate objects and never overwritten |
 | Restore test | Before launch, then every quarter |
-| Daily cleanup | Old sign-in attempts, expired sessions, expired report files |
-| Daily integrity check | Trial balance is zero, units and shares agree with their history, no unmatched payments |
-| Alerts | Integrity failure, error rate, failed webhooks, queue backlog, database above 5 GB |
+| Daily cleanup | Old sign-in attempts, expired sessions, notifications after 180 days |
+| Daily integrity check | Every entry balances, nobody holds fewer than zero units or shares, money owed to shareholders and money waiting for units agree with the ledger, no message is stuck. Problems are logged as `integrity.failed` and emailed to platform administrators. |
+| Alerts | Set up in step 10: Worker errors and queue backlog |
+
+### Restore
+
+1. Stop writes: suspend the organizations, or roll out a version with the routes disabled.
+2. For a recent mistake, use `npx wrangler d1 time-travel restore DB --env production --timestamp <time>`.
+3. Otherwise create a new database, run the copy into it with `npx wrangler d1 execute <new database> --remote --file backup.sql`, put its ID in `wrangler.jsonc`, and deploy.
+4. Before opening again, compare the trial balance with the last known one, and check that the triggers exist: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'`.
 
 ## 5. Costs
 
@@ -104,7 +125,6 @@ Prices from Cloudflare's documentation, checked 2026-12-23.
 |---|---|---|
 | Workers | 10 million requests, 30 million CPU ms per month | $0.30 per million requests, $0.02 per million CPU ms |
 | D1 | 25 billion rows read, 50 million written per month, 5 GB | $0.001 per million read, $1 per million written, $0.75 per GB-month |
-| KV | 10 million reads, 1 million writes per month | $0.50 and $5 per million |
 | Queues | 1 million operations per month | $0.40 per million |
 | R2 | 10 GB, 1 million writes, 10 million reads per month (R2's own free tier) | $0.0185 per GB-month, $4.50 and $0.36 per million |
 

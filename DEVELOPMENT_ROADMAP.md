@@ -103,7 +103,7 @@ Built in this order, because each step depends on the one before.
 - [ ] Platform administration
 - [ ] End-to-end, load and accessibility tests
 - [ ] Restore test, monitoring, alerts
-- [ ] Items in [SECURITY.md](SECURITY.md#7-before-real-money-is-used)
+- [ ] Items in [SECURITY.md](SECURITY.md#8-before-real-money-is-used)
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 

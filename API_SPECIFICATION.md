@@ -59,37 +59,39 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/auth/*` | providers, register, verify email, login, logout, password forgot, reset, change and confirm, Google start, link, unlink and callback |
 | `/auth/mfa/*` | enroll, confirm, verify, recovery codes, disable, lost (ask for a reset), lost/stop |
 | `/auth/email-change/*` | request, confirm, cancel |
-| `/users/me` | profile (not email), sessions, linked identities, notification preferences |
+| `/users/me` | profile (not email), sessions, linked identities |
 | `/organizations` | list mine, create |
 | `/membership-applications` | my applications: apply by short name, answer, withdraw |
-| `/notifications` | list, mark read |
-| `/webhooks/payments/{connectionId}` | provider callbacks. The connection identifies the organization and its signing key. |
+| `/notifications` | list, mark all as read, `preferences` (which ones are also emailed) |
 | `/health` | service status |
 
 ### Under `/organizations/{orgId}`
+
+Every command that moves money or changes holdings only creates an approval request. Nothing happens until it is approved under `/approvals`.
 
 | Path | Operations |
 |---|---|
 | `/` | read, update settings and policies |
 | `/membership-applications` | list, request information. Approve or reject under `/approvals`. |
 | `/memberships` | list, change status. Roles are under `/permissions`. |
-| `/shareholders` | list, register, read, representatives, agreements. Approve under `/approvals`. Statement in Phase 6. |
+| `/shareholders` | list, register, read, representatives, agreements. Approve under `/approvals`. Their statement is under `/reports`. |
 | `/ownership` | share classes, `changes` (ask to issue, transfer or cancel), holdings on a date, history. Approve under `/approvals`. The screen works out dilution. |
-| `/funds` | pooled funds: create, holdings, performance |
-| `/investments` | create, allocate, value, record income and expense, exit, participants |
-| `/capital-calls`, `/commitments` | create, list, cancel |
-| `/contributions` | submit, verify, reject |
-| `/withdrawals` | request, cancel, pay |
-| `/payment-connections` | add, replace credentials, disable |
-| `/transactions` | payments: initiate, upload evidence, verify, refund |
-| `/accounting` | set up, accounts, entries (ask to post or reverse, list by account), trial balance, periods, close, ask to reopen. Approve under `/approvals`. Reconciliation is planned (5e). |
-| `/distributions` | calculate, submit, schedule, pay, statements |
-| `/approvals` | list, decide, cancel, `policies`, `security` (the 2FA rule), `delegations` |
-| `/analytics` | organization, investment, shareholder |
-| `/reports` | request, status, download |
+| `/funds` | list funds and individual investments, create a fund, read one with its holders, `unit-changes` |
+| `/investments` | list, create, `fund` (put money in), `income`, `sell`, `value` |
+| `/expenses` | ask to record a cost of a fund or an investment |
+| `/capital-calls`, `/commitments` | ask for commitments, list, cancel what is outstanding |
+| `/contributions` | list, report money that arrived, `issue-units` for money that waited for a valuation |
+| `/withdrawals`, `/capital-returns` | ask |
+| `/payouts` | list what is owed and paid to shareholders, `pay` (report a payment) |
+| `/accounting` | set up, accounts, entries (ask to post or reverse, list by account), trial balance, periods, close, ask to reopen. Approve under `/approvals`. `reconciliation`: read an account, import bank lines, match, undo. |
+| `/distributions` | list with every line, `limits` (profit that can be shared now), ask |
+| `/announcements` | list, send |
+| `/approvals` | list, decide, cancel, `policies`, `security` (the 2FA rule), `valuation-limit`, `delegations` |
+| `/analytics/dashboard` | totals, 12 months, risks and an estimate |
+| `/reports` | `statements`, `shareholders/{id}`, `export/{name}` (CSV) |
 | `/documents` | list, upload, versions, review, download link |
 | `/permissions` | `me`, roles, and each member's roles and grants |
-| `/audit-logs` | search, export |
+| `/audit-logs` | list, newest first. Export is under `/reports/export/audit-log`. |
 
 ### Platform, under `/platform`
 
