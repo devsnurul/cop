@@ -8,5 +8,6 @@ export default defineConfig(async () => ({
       miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations("./migrations") } },
     }),
   ],
-  test: { setupFiles: ["./test/setup.ts"] },
+  // Password hashing is slow on purpose, and slower on a busy computer.
+  test: { testTimeout: 30_000, setupFiles: ["./test/setup.ts"] },
 }));

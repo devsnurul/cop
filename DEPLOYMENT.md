@@ -40,16 +40,38 @@ npx wrangler queues create cop-outbox-dead-staging
 
 **3. Create an API token** in the Cloudflare dashboard, limited to this account, with edit permission for Workers Scripts, D1, Workers R2 Storage and Queues. Use a different token for production.
 
-**4. Fill in GitHub**, under Settings:
+**4. Set the secrets.** Run from `apps/api` and paste a value when asked. Generate each random value with `node -p "crypto.randomBytes(32).toString('base64')"`, and never reuse one between environments.
+
+```
+npx wrangler secret put AUTH_SECRET --env staging
+npx wrangler secret put TOTP_ENCRYPTION_KEYS --env staging
+npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
+```
+
+- `AUTH_SECRET`: a random value. Changing it signs everyone out.
+- `TOTP_ENCRYPTION_KEYS`: `{"1":"<random value>"}`. To change the key, **add** `"2"` and keep `"1"`. Removing a key locks out everyone whose 2FA uses it, so keep a copy in a password manager.
+- `GOOGLE_CLIENT_SECRET`: only for Google sign-in. Create an OAuth client of type "Web application" in the Google Cloud console, with the single redirect address `<APP_URL>/api/v1/auth/callback/google`.
+
+**5. Set up email.** Add your domain to Cloudflare and turn on Email Sending for it. Until then no one can confirm an email, so no one can sign in.
+
+**6. Fill in GitHub**, under Settings:
 
 | Where | Name | Value |
 |---|---|---|
 | Secrets and variables, Actions, Variables | `CLOUDFLARE_ACCOUNT_ID` | Your account ID. This switches deployment on, so add it last. |
 | Environments, `staging`, Secret | `CLOUDFLARE_API_TOKEN` | The staging token |
 | Environments, `staging`, Variable | `APP_URL` | `https://cop-web-staging.<your-subdomain>.workers.dev` |
-| Environments, `production` | The same two names | Production values |
+| Environments, `staging`, Variable | `EMAIL_FROM` | The sender, such as `no-reply@your-domain` |
+| Environments, `staging`, Variable | `GOOGLE_CLIENT_ID` | Only for Google sign-in |
+| Environments, `production` | The same names | Production values |
 
-**5. Protect production.** In the `production` environment, add a required reviewer and allow only the `main` branch. In branch rules, require a pull request and passing checks on `main`.
+**7. Protect production.** In the `production` environment, add a required reviewer and allow only the `main` branch. In branch rules, require a pull request and passing checks on `main`.
+
+**8. Name the first platform administrators.** They approve 2FA resets, and two are needed. After each has registered and turned on 2FA, run this from `apps/api`:
+
+```
+npx wrangler d1 execute DB --remote --env staging --command "INSERT INTO platform_admins (user_id, created_at) SELECT id, unixepoch() * 1000 FROM users WHERE email = '<their email>'"
+```
 
 ## 3. Migrations and rollback
 
@@ -86,7 +108,7 @@ Prices from Cloudflare's documentation, checked 2026-12-23.
 | Queues | 1 million operations per month | $0.40 per million |
 | R2 | 10 GB, 1 million writes, 10 million reads per month (R2's own free tier) | $0.0185 per GB-month, $4.50 and $0.36 per million |
 
-A first deployment for one organization should stay close to the $5 base. Domain, email, SMS, payment provider and malware scanning are separate costs.
+A first deployment for one organization should stay close to the $5 base. Email costs $0.35 per 1,000 after the first 3,000 each month. Domain, SMS, payment provider and malware scanning are separate costs.
 
 ## 6. Access
 

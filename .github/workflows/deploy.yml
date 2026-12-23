@@ -48,6 +48,11 @@ jobs:
           if grep -n "REPLACE_WITH_${TARGET^^}" apps/api/wrangler.jsonc; then
             echo "::error::Add the $TARGET database ID to apps/api/wrangler.jsonc."; exit 1
           fi
+      - name: Settings must be filled in
+        env:
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+        run: |
+          test -n "$APP_URL" && test -n "$EMAIL_FROM" || { echo "::error::Set the APP_URL and EMAIL_FROM variables for $TARGET."; exit 1; }
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -69,7 +74,9 @@ jobs:
         working-directory: apps/api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx wrangler deploy --env "$TARGET"
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: npx wrangler deploy --env "$TARGET" --var "APP_URL:$APP_URL" "EMAIL_FROM:$EMAIL_FROM" "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"
       - name: Deploy the web app
         working-directory: apps/web
         env:
@@ -77,5 +84,4 @@ jobs:
         run: npx opennextjs-cloudflare deploy --env "$TARGET"
       - name: Check that it works
         run: |
-          test -n "$APP_URL" || { echo "::error::Set the APP_URL variable for $TARGET."; exit 1; }
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$APP_URL/api/v1/health"

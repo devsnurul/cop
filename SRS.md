@@ -35,7 +35,7 @@ CoP lets independent organizations manage members, shareholders, pooled and indi
 | AUTH-7 | List and revoke active sessions | 3 |
 | ACL-1 | System and custom roles with explicit deny and temporary grants | 3 |
 | ACL-2 | Conditions on organization, resource, amount, status, department and time | 3 |
-| ACL-3 | Field-level visibility | 3 |
+| ACL-3 | Field-level visibility | 4 |
 | ORG-1 | One user can belong to several organizations with different roles | 4 |
 | MEM-1 | Membership application with approve, reject and request-information outcomes | 4 |
 | SHR-1 | Shareholder registration, agreement, ownership issue and capital contribution are four separate steps | 4, 5 |

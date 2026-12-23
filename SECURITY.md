@@ -1,6 +1,6 @@
 # Security Design
 
-Status: proposed (Phase 1). Nothing here is implemented yet.
+Status: section 1, the permission engine in section 2, and the CSRF, content policy and audit controls are implemented (Phase 3). The rest is still design.
 
 ## 1. Authentication
 
@@ -10,9 +10,10 @@ Status: proposed (Phase 1). Nothing here is implemented yet.
 | Password hashing | scrypt from the runtime's native `node:crypto`, N=16384, r=8, p=5. Workers does not support native Argon2. |
 | Sessions | Random token in a `__Host-` cookie: `HttpOnly`, `Secure`, `SameSite=Lax`. Only its hash is stored. Checked in D1 on each request, so revocation is immediate. |
 | Mobile, later | The same sessions through a bearer token |
-| Password lockout | Failure counts per account in D1 with increasing delays. Responses never reveal whether an account exists. |
+| Password lockout | Counted per email in D1, before the password is checked. After five wrong attempts sign-in locks for 1 minute, doubling up to 1 hour. It starts short because anyone who knows an email can cause it. Responses never reveal whether an account exists. |
 | Password reset | Single-use token, hashed, valid 30 minutes. Revokes all other sessions. Does not bypass 2FA. |
-| Email change | Needs a password or 2FA check from the last 5 minutes and a link sent to the new address. The old address is told at once and can cancel for 72 hours. Until then, password reset still goes to the old address. |
+| Email change | Needs a password or 2FA check from the last 5 minutes and a link sent to the new address. The change happens 72 hours after the request. Until then the old address stays in use, including for password reset, and it can cancel. Cancelling signs out every device. |
+| Links in emails | The token comes after `#`, so it never reaches a server log |
 
 ### OAuth and OIDC
 
@@ -77,7 +78,11 @@ Denied access to another organization's record returns `404`, not `403`, so it d
 | Shareholder | Own records | Other shareholders' records |
 | Read-only | Summary reports | Personal or identity data |
 
-Nobody can grant a permission they do not hold.
+Nobody can grant a permission they do not hold, change their own access, or change the access of someone who can do more than they can. So an administrator can assign shareholders and read-only users, but only an owner can assign finance roles. An organization always keeps at least one owner.
+
+A value the check does not know counts against access: it never satisfies an allow and never escapes a deny.
+
+Field-level visibility (step 7) starts in Phase 4, with the first records that need it.
 
 Changing an approval or security policy is itself a request. It needs approval under the policy **currently** in force, so one person cannot weaken a control.
 
@@ -119,10 +124,9 @@ No malware scanner is included with R2. Until one is chosen, files show as "not 
 
 | Name | Purpose |
 |---|---|
-| `AUTH_SECRET` | Session and token signing |
+| `AUTH_SECRET` | Signs cookies and email confirmation links, and hides emails in the sign-in log |
 | `TOTP_ENCRYPTION_KEYS` | Versioned keys for TOTP secrets |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
-| `EMAIL_API_KEY` | Email provider |
 | `PAYMENT_CREDENTIAL_KEYS` | Versioned keys that encrypt each organization's payment credentials |
 
 They are stored with `wrangler secret put`, or in `.dev.vars` locally, which Git ignores. Every environment has different values.

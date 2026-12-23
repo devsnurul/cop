@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     Promise.resolve([
       {
         source: "/:path*",
+        // worker.ts replaces the content security policy with a stricter one for each response.
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

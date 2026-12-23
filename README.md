@@ -2,7 +2,7 @@
 
 A multi-tenant platform for organizations that pool money, invest it, and share the results. It covers membership, shareholding, pooled and individual investments, double-entry accounting, approvals, profit distribution and reporting. The base currency is BDT.
 
-**Status: Phase 2, foundation built. There is no sign-in and there are no financial features yet.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+**Status: Phase 3, accounts and permissions built. There are no organization screens or financial features yet.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Documents
 
@@ -31,7 +31,7 @@ npm run dev:api     # http://localhost:8787, also creates the local database
 npm run dev:web     # http://localhost:3000, in a second terminal
 ```
 
-Open http://localhost:3000. The page shows whether the API reaches its database and storage. No Cloudflare account is needed.
+Open http://localhost:3000 and create an account. Emails are not sent: Wrangler saves each one as a text file and prints its path in the API terminal. The first run creates local secrets in `apps/api/.dev.vars`, which Git ignores. No Cloudflare account is needed.
 
 | Command | Does |
 |---|---|

@@ -6,7 +6,7 @@ This is the project's progress tracker. A box is ticked only when the work exist
 |---|---|
 | 1. Discovery and architecture | Approved 2026-12-23. Q1 and Q7 to Q10 still open. |
 | 2. Foundation | Built. Deployment waits for a Cloudflare account. |
-| 3. Authentication and access | Not started |
+| 3. Authentication and access | Built. Real Google sign-in and email delivery need accounts. |
 | 4. Organizations and membership | Not started |
 | 5. Financial core | Not started |
 | 6. Financial intelligence | Not started |
@@ -38,20 +38,26 @@ This is the project's progress tracker. A box is ticked only when the work exist
 
 ## Phase 3: Authentication and access
 
-- [ ] Email and password, verification, reset, lockout
-- [ ] Google sign-in and safe account linking
-- [ ] TOTP, recovery codes, step-up, 2FA lockout
-- [ ] Protected email change and manual account recovery
-- [ ] Session list and revocation
-- [ ] Permission engine, roles, grants
-- [ ] Audit events
-- [ ] Nonce-based content security policy, before any page takes a password
+- [x] Email and password, verification, reset, lockout
+- [x] Google sign-in and safe account linking
+- [x] TOTP, recovery codes, step-up, 2FA lockout
+- [x] Protected email change and manual account recovery
+- [x] Session list and revocation
+- [x] Permission engine, roles, grants
+- [x] Audit events
+- [x] Nonce-based content security policy, before any page takes a password
+
+- [x] Screens for all of these except roles, grants and support's 2FA resets, which come with the organization and platform screens
+- [ ] Google sign-in tried with a real Google account (tested against a simulated Google so far)
+- [ ] Emails delivered from a real domain
 
 **Done when:** tests prove a TOTP code and a recovery code each work only once under simultaneous use, 2FA locks after five wrong codes across several sessions, a matching email never links accounts automatically, and explicit deny always wins.
 
 ## Phase 4: Organizations and membership
 
 - [ ] Organizations, policies, switching
+- [ ] Screens for roles, grants and 2FA resets
+- [ ] Field-level visibility (ACL-3), moved here from Phase 3 because no record needs it yet
 - [ ] Applications and review
 - [ ] Approval engine
 - [ ] Shareholder registration and agreements

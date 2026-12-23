@@ -56,8 +56,8 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 
 | Path | Operations |
 |---|---|
-| `/auth/*` | register, verify email, login, logout, password reset, OAuth start and callback |
-| `/auth/mfa/*` | enroll, confirm, verify, recovery codes, disable, request manual recovery |
+| `/auth/*` | providers, register, verify email, login, logout, password forgot, reset, change and confirm, Google start, link, unlink and callback |
+| `/auth/mfa/*` | enroll, confirm, verify, recovery codes, disable, lost (ask for a reset), lost/stop |
 | `/auth/email-change/*` | request, confirm, cancel |
 | `/users/me` | profile (not email), sessions, linked identities, notification preferences |
 | `/organizations` | list mine, create |
@@ -87,12 +87,12 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/analytics` | organization, investment, shareholder |
 | `/reports` | request, status, download |
 | `/documents` | upload, versions, download link |
-| `/permissions` | roles, grants, my effective permissions |
+| `/permissions` | `me`, roles, and each member's roles and grants |
 | `/audit-logs` | search, export |
 
 ### Platform, under `/platform`
 
-Organizations, users, access grants, settings, feature flags, health, usage, audit. Uses separate permissions from organization roles.
+Account recoveries (built): list, approve, reject. Planned: organizations, users, access grants, settings, feature flags, health, usage, audit. Uses separate permissions from organization roles.
 
 ## 3. Example: a distribution
 

@@ -10,9 +10,9 @@
 
 ## Tasks
 
-- [ ] **3A. Accounts:** register, verify, sign in and out, reset and change password, Google, attempt limits, sessions, TOTP, recovery codes, step-up, audit events, email, and the screens for them
-- [ ] **3B. Permissions:** organizations, memberships and roles tables, the decision engine, custom roles, temporary grants
-- [ ] **3C. Account safety:** protected email change, manual recovery for a lost phone
+- [x] **3A. Accounts:** register, verify, sign in and out, reset and change password, Google, attempt limits, sessions, TOTP, recovery codes, step-up, audit events, email, and the screens for them
+- [x] **3B. Permissions:** organizations, memberships and roles tables, the decision engine, custom roles, temporary grants
+- [x] **3C. Account safety:** protected email change, manual recovery for a lost phone
 
 ## Review focus
 

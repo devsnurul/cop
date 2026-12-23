@@ -27,16 +27,16 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 
 | Table | Main columns |
 |---|---|
-| `users` | email (unique, normalized), name, email_verified, status, timezone, locale |
+| `users` | email (unique, normalized), name, email_verified, status, mfa_setup_required; timezone and locale come later |
 | `auth_accounts` | user_id, provider, provider_subject, password_hash; unique (provider, provider_subject) |
-| `sessions` | user_id, token_hash, expires_at, mfa_verified_at, ip, user_agent, revoked_at |
-| `verifications` | purpose, identifier, value_hash, expires_at, consumed_at |
-| `totp_credentials` | user_id, secret_ciphertext, key_version, confirmed_at, last_used_step |
+| `sessions` | user_id, token_hash, expires_at, mfa_verified_at, verified_at (last password or 2FA check), ip, user_agent. Ending a session deletes it. |
+| `verifications` | identifier_hash, value, expires_at. Deleted when used. |
+| `totp_credentials` | user_id, secret_ciphertext (starts with its key version), confirmed_at, last_used_step |
 | `recovery_codes` | user_id, code_hash, used_at |
-| `mfa_locks` | user_id, failed_count, locked_until |
-| `login_attempts` | email_hash, user_id, ip, outcome, method. Deleted after 90 days (proposed). |
-| `account_recoveries` | user_id, status, evidence_note, approved_by_1, approved_by_2, available_at, completed_at |
-| `login_locks` | email_hash, failed_count, locked_until |
+| `attempt_locks` | key (`mfa:` user or `password:` email hash), failed_count, locked_until |
+| `email_changes` | user_id, old_email, new_email, confirm_hash, cancel_hash, status, confirmed_at, available_at; one pending per user |
+| `login_attempts` | email_hash (keyed), ip, outcome. Deleted after 90 days. |
+| `account_recoveries` | user_id, status, evidence_note, approved_by_1, approved_by_2 (must be two people, neither the user), stop_hash, available_at, completed_at |
 
 ### Organizations and access
 
@@ -51,7 +51,7 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 | `role_permissions` (org) | role_id, permission, effect (`allow`/`deny`), conditions_json |
 | `membership_roles` (org) | membership_id, role_id, scope_type, scope_id, expires_at |
 | `permission_grants` (org) | membership_id, permission, effect, scope_type, scope_id, conditions_json, expires_at, granted_by, reason |
-| `platform_admins` | user_id, role, status |
+| `platform_admins` | user_id |
 | `platform_access_grants` | platform_admin_id, org_id, scope, justification, approved_by, expires_at, revoked_at |
 
 ### Shareholders and organization ownership
