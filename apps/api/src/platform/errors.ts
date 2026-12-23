@@ -22,6 +22,14 @@ export function errorBody(
 }
 
 const RULES: Record<string, string> = {
+  "distribution: another one is pending": "Another distribution for this is already waiting for approval.",
+  "distribution: holdings changed after the record date": "Holdings changed today. Try again tomorrow.",
+  "record: already paid": "This was already paid.",
+  "record: a commitment can only be cancelled": "This commitment was already cancelled.",
+  "record: the two lines do not match": "The amounts or accounts are different.",
+  "UNIQUE constraint failed: index 'contributions_reference'": "This payment reference was already recorded.",
+  "UNIQUE constraint failed: reconciliations.": "One of these lines is already matched.",
+  "NOT NULL constraint failed: journal_lines.account_id": "Set up accounting first.",
   "ledger: period closed or date outside period": "This date is in a closed period.",
   "ledger: periods overlap": "This period overlaps another one.",
   "ledger: only a posted entry can be reversed": "Only a posted entry can be reversed.",

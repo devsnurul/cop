@@ -2,6 +2,7 @@ import type { ApprovalRequest, ApprovalStep, Delegation, Operation, Rule, Tiers 
 import { OPERATIONS } from "@cop/contracts";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { AppError } from "../../platform/errors";
+import { today } from "../../platform/dates";
 import { guard, runGuarded } from "../../platform/guard";
 import { loadRules, type Access } from "../authorization/access";
 import { decide } from "../authorization/decide";
@@ -109,10 +110,11 @@ export async function decideRequest(
     if (!request) throw notFound();
     const { permission, onApprove, onReject } = OPERATION_DEFINITIONS[request.operation];
     const authority = await findAuthority(db, access, request.operation, input.onBehalfOf);
+    const about = JSON.parse(request.payload_json) as { poolId?: string | null; investmentId?: string | null };
     const target = {
       resourceId: id,
-      poolId: null,
-      investmentId: null,
+      poolId: about.poolId ?? null,
+      investmentId: about.investmentId ?? null,
       amount: request.amount === null ? null : BigInt(request.amount),
       status: request.status,
       department: null,
@@ -190,8 +192,8 @@ export async function decideRequest(
               notifyInsert(db, { orgId: access.orgId, requestId: id, overdue: false }),
             ]
           : []),
-      ...(status === "approved" ? onApprove(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by }) : []),
-      ...(status === "rejected" ? (onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by }, input.reason) ?? []) : []),
+      ...(status === "approved" ? await onApprove(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by, today: today(access.timezone) }) : []),
+      ...(status === "rejected" ? (onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by, today: today(access.timezone) }, input.reason) ?? []) : []),
       auditInsert(db, ctx, {
         action: `approval.${input.decision === "approve" ? "approved" : "rejected"}`,
         actorId: access.userId, orgId: access.orgId, resourceType: "approval_request", resourceId: id,
@@ -209,7 +211,7 @@ export async function cancelRequest(db: D1Database, ctx: AuditContext, access: A
   const saved = await runGuarded(db, [
     guard(db, "EXISTS (SELECT 1 FROM approval_requests WHERE org_id = ? AND id = ? AND status = 'pending')", access.orgId, id),
     db.prepare("UPDATE approval_requests SET status = 'cancelled' WHERE org_id = ? AND id = ?").bind(access.orgId, id),
-    ...(OPERATION_DEFINITIONS[request.operation].onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by }, "Withdrawn") ?? []),
+    ...(OPERATION_DEFINITIONS[request.operation].onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by, today: today(access.timezone) }, "Withdrawn") ?? []),
     auditInsert(db, ctx, { action: "approval.cancelled", actorId: access.userId, orgId: access.orgId, resourceType: "approval_request", resourceId: id }),
   ]);
   if (!saved) throw new AppError(409, "ALREADY_DECIDED", "This request is already closed.");

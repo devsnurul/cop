@@ -6,7 +6,7 @@ export type EventKey =
   | "shareholder_capital" | "retained_earnings" | "unrealized_reserve" | "withdrawal_adjustment" | "investment_income" | "realized_gain"
   | "realized_loss" | "investment_expense" | "operating_expense";
 export const CONTROL_KEYS: readonly EventKey[] = [
-  "investment_cost", "valuation_adjustment", "awaiting_units", "distributions_payable", "withholding_payable", "shareholder_capital",
+  "investment_cost", "valuation_adjustment", "awaiting_units", "distributions_payable", "shareholder_capital",
   "unrealized_reserve", "withdrawal_adjustment",
 ];
 
@@ -18,7 +18,7 @@ export const DEFAULT_CHART: { code: string; name: string; type: Account["type"];
   { code: "1590", name: "Investment valuation adjustment", type: "asset", event: "valuation_adjustment" },
   { code: "2000", name: "Accounts payable", type: "liability" },
   { code: "2100", name: "Contributions awaiting units", type: "liability", event: "awaiting_units" },
-  { code: "2200", name: "Distributions payable", type: "liability", event: "distributions_payable" },
+  { code: "2200", name: "Payable to shareholders", type: "liability", event: "distributions_payable" },
   { code: "2210", name: "Withholding payable", type: "liability", event: "withholding_payable" },
   { code: "3000", name: "Shareholder capital", type: "equity", event: "shareholder_capital" },
   { code: "3100", name: "Retained earnings", type: "equity", event: "retained_earnings" },

@@ -1,14 +1,17 @@
 import type { Operation, Permission, Tiers } from "@cop/contracts";
+import { CAPITAL_OPERATIONS } from "../capital/operations";
+import { DISTRIBUTION_OPERATION } from "../distributions/service";
+import { INVESTMENT_OPERATIONS } from "../investments/service";
 import { closeApplication, type ApplicationPayload } from "../membership/applications";
 import { postManualEntry, postReversal, reopenPeriod } from "../accounting/service";
 import { applyShareChange } from "../ownership/service";
 import { closeRegistration } from "../shareholders/service";
 
-export type ApprovedRequest = { orgId: string; id: string; payload: unknown; createdBy: string };
-type Definition = {
+export type ApprovedRequest = { orgId: string; id: string; payload: unknown; createdBy: string; /** Today where the organization is. */ today: string };
+export type Definition = {
   permission: Permission;
-  /** Runs in the same batch as the final approval, so both happen or neither does. */
-  onApprove: (db: D1Database, request: ApprovedRequest) => D1PreparedStatement[];
+  /** Runs in the same batch as the final approval, so both happen or neither does. If it reads first, it must add a guard for what it read. */
+  onApprove: (db: D1Database, request: ApprovedRequest) => D1PreparedStatement[] | Promise<D1PreparedStatement[]>;
   /** Runs in the same batch as a rejection, or when the creator withdraws the request. */
   onReject?: (db: D1Database, request: ApprovedRequest, reason: string) => D1PreparedStatement[];
 };
@@ -42,6 +45,13 @@ export const OPERATION_DEFINITIONS: Record<Operation, Definition> = {
   journal_reversal: { permission: "journal_entry.approve", onApprove: postReversal },
   period_reopen: { permission: "period.reopen", onApprove: reopenPeriod },
   share_change: { permission: "ownership.approve", onApprove: applyShareChange },
+  ...CAPITAL_OPERATIONS,
+  ...INVESTMENT_OPERATIONS,
+  distribution: DISTRIBUTION_OPERATION,
+  valuation_limit: {
+    permission: "approval_policy.approve",
+    onApprove: (db, { orgId, payload }) => [db.prepare("UPDATE organizations SET max_valuation_days = ? WHERE id = ?").bind((payload as { days: number }).days, orgId)],
+  },
   organization_security: {
     permission: "approval_policy.approve",
     onApprove: (db, { orgId, payload }) => [

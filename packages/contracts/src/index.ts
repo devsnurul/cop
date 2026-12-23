@@ -29,3 +29,4 @@ export const healthResponseSchema = z.object({
   meta: metaSchema,
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+export * from "./capital";

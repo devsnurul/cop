@@ -16,6 +16,7 @@ import { authentication } from "./modules/authentication/routes";
 import type { CurrentSession } from "./modules/authentication/session";
 import { platformAdministration } from "./modules/platform-administration/routes";
 import { accounting } from "./modules/accounting/routes";
+import { capital } from "./modules/capital/routes";
 import { ownership } from "./modules/ownership/routes";
 import { AppError, brokenRule, errorBody } from "./platform/errors";
 import { errorFields, log } from "./platform/log";
@@ -82,6 +83,7 @@ export function createApp() {
   app.route("/api/v1", documents);
   app.route("/api/v1", accounting);
   app.route("/api/v1", ownership);
+  app.route("/api/v1", capital);
   app.route("/api/v1", platformAdministration);
   app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "CoP API", version: "1" } });
   return app;

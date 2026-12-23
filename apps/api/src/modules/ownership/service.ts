@@ -1,6 +1,7 @@
 import type { ShareClass, shareChangeSchema } from "@cop/contracts";
 import type { z } from "zod";
 import { auditInsert, type AuditContext } from "../../platform/audit";
+import { today } from "../../platform/dates";
 import { AppError } from "../../platform/errors";
 import type { ApprovedRequest } from "../approvals/operations";
 import { prepareRequest } from "../approvals/service";
@@ -9,9 +10,6 @@ import { decide } from "../authorization/decide";
 import { findShareholder } from "../shareholders/service";
 
 type Change = z.output<typeof shareChangeSchema>;
-
-/** Today where the organization is, as YYYY-MM-DD. */
-export const today = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
 
 export async function listClasses(db: D1Database, orgId: string): Promise<ShareClass[]> {
   const { results } = await db

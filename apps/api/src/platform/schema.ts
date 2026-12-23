@@ -145,6 +145,7 @@ export const organizations = sqliteTable("organizations", {
   status: text("status", { enum: ["active", "suspended"] }).notNull().default("active"),
   timezone: text("timezone").notNull().default("Asia/Dhaka"),
   requireMfa: integer("require_mfa", { mode: "boolean" }).notNull().default(false),
+    maxValuationDays: integer("max_valuation_days").notNull().default(90),
   createdAt: integer("created_at").notNull(),
 });
 
@@ -620,6 +621,7 @@ export const journalLines = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.orgId, t.entryId, t.lineNo] }),
     index("journal_lines_account").on(t.orgId, t.accountId),
+    index("journal_lines_pool").on(t.orgId, t.poolId),
     foreignKey({ columns: [t.orgId, t.entryId], foreignColumns: [journalEntries.orgId, journalEntries.id] }),
     foreignKey({ columns: [t.orgId, t.accountId], foreignColumns: [accounts.orgId, accounts.id] }),
     foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),
@@ -640,6 +642,8 @@ export const distributions = sqliteTable(
     targetId: text("target_id").notNull(),
     recordDate: text("record_date").notNull(),
     declared: integer("declared").notNull(),
+    payOn: text("pay_on").notNull().default(""),
+    withholdingBp: integer("withholding_bp").notNull().default(0),
     status: text("status", { enum: ["draft", "pending", "approved", "rejected", "cancelled"] }).notNull().default("draft"),
   },
   (t) => [
@@ -723,4 +727,181 @@ export const idempotencyKeys = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.actorId, t.key] })],
+);
+
+export const investments = sqliteTable(
+  "investments",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    poolId: text("pool_id").notNull(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    managerMembershipId: text("manager_membership_id"),
+    startDate: text("start_date").notNull(),
+    expectedEndDate: text("expected_end_date"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("investments_pool").on(t.orgId, t.poolId),
+    foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),
+    foreignKey({ columns: [t.orgId, t.managerMembershipId], foreignColumns: [memberships.orgId, memberships.id] }),
+  ],
+);
+
+export const investmentValuations = sqliteTable(
+  "investment_valuations",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    investmentId: text("investment_id").notNull(),
+    value: integer("value").notNull(),
+    valuedOn: text("valued_on").notNull(),
+    method: text("method").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("investment_valuations_latest").on(t.orgId, t.investmentId, t.valuedOn),
+    foreignKey({ columns: [t.orgId, t.investmentId], foreignColumns: [investments.orgId, investments.id] }),
+    wholeNumber("investment_valuations_value", "value", ">= 0"),
+  ],
+);
+
+/** What a shareholder agreed to pay. The unpaid part is always calculated from contributions. */
+export const commitments = sqliteTable(
+  "commitments",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    poolId: text("pool_id").notNull(),
+    shareholderId: text("shareholder_id").notNull(),
+    amount: integer("amount").notNull(),
+    dueDate: text("due_date").notNull(),
+    approvalId: text("approval_id").notNull(),
+    cancelledAt: integer("cancelled_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("commitments_pool").on(t.orgId, t.poolId),
+    foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    wholeNumber("commitments_amount", "amount", "> 0"),
+  ],
+);
+
+/** Written only once the money is verified. Until then it is an approval request. */
+export const contributions = sqliteTable(
+  "contributions",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    poolId: text("pool_id").notNull(),
+    shareholderId: text("shareholder_id").notNull(),
+    commitmentId: text("commitment_id"),
+    amount: integer("amount").notNull(),
+    receivedOn: text("received_on").notNull(),
+    method: text("method").notNull(),
+    reference: text("reference").notNull(),
+    documentId: text("document_id"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    // The same bank reference is the same money.
+    uniqueIndex("contributions_reference").on(t.orgId, t.method, sql`lower(${t.reference})`),
+    index("contributions_pool").on(t.orgId, t.poolId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    foreignKey({ columns: [t.orgId, t.commitmentId], foreignColumns: [commitments.orgId, commitments.id] }),
+    foreignKey({ columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    wholeNumber("contributions_amount", "amount", "> 0"),
+  ],
+);
+
+/** Money owed to a shareholder. `paid_on` and the rest are set once, when the payment is confirmed. */
+export const payouts = sqliteTable(
+  "payouts",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    kind: text("kind", { enum: ["withdrawal", "capital_return", "distribution"] }).notNull(),
+    sourceId: text("source_id").notNull(),
+    poolId: text("pool_id"),
+    shareholderId: text("shareholder_id").notNull(),
+    amount: integer("amount").notNull(),
+    dueOn: text("due_on").notNull(),
+    paidOn: text("paid_on"),
+    method: text("method"),
+    reference: text("reference"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("payouts_due").on(t.orgId, t.paidOn, t.dueOn),
+    index("payouts_shareholder").on(t.orgId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    wholeNumber("payouts_amount", "amount", "> 0"),
+  ],
+);
+
+export const distributionLines = sqliteTable(
+  "distribution_lines",
+  {
+    orgId: text("org_id").notNull(),
+    distributionId: text("distribution_id").notNull(),
+    shareholderId: text("shareholder_id").notNull(),
+    quantity: integer("quantity").notNull(),
+    gross: integer("gross").notNull(),
+    withholding: integer("withholding").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.distributionId, t.shareholderId] }),
+    index("distribution_lines_shareholder").on(t.orgId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.distributionId], foreignColumns: [distributions.orgId, distributions.id] }),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    wholeNumber("distribution_lines_gross", "gross", "> 0"),
+    wholeNumber("distribution_lines_withholding", "withholding", ">= 0"),
+  ],
+);
+
+export const bankStatementLines = sqliteTable(
+  "bank_statement_lines",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    accountId: text("account_id").notNull(),
+    postedOn: text("posted_on").notNull(),
+    amount: integer("amount").notNull(),
+    description: text("description").notNull(),
+    /** Importing the same statement twice adds nothing. */
+    importHash: text("import_hash").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    uniqueIndex("bank_statement_lines_hash").on(t.orgId, t.accountId, t.importHash),
+    foreignKey({ columns: [t.orgId, t.accountId], foreignColumns: [accounts.orgId, accounts.id] }),
+    wholeNumber("bank_statement_lines_amount", "amount", "<> 0"),
+  ],
+);
+
+export const reconciliations = sqliteTable(
+  "reconciliations",
+  {
+    orgId: text("org_id").notNull(),
+    statementLineId: text("statement_line_id").notNull(),
+    entryId: text("entry_id").notNull(),
+    lineNo: integer("line_no").notNull(),
+    matchedBy: text("matched_by").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.statementLineId] }),
+    uniqueIndex("reconciliations_ledger").on(t.orgId, t.entryId, t.lineNo),
+    foreignKey({ columns: [t.orgId, t.statementLineId], foreignColumns: [bankStatementLines.orgId, bankStatementLines.id] }),
+    foreignKey({ columns: [t.orgId, t.entryId, t.lineNo], foreignColumns: [journalLines.orgId, journalLines.entryId, journalLines.lineNo] }),
+  ],
 );

@@ -60,7 +60,7 @@ export const BUILT_IN_ROLES = {
   shareholder: {
     name: "Shareholder",
     rules: own(
-      "shareholder.read", "ownership.read", "contribution.read", "contribution.create", "withdrawal.read", "withdrawal.create",
+      "shareholder.read", "ownership.read", "fund.read", "contribution.read", "contribution.create", "withdrawal.read", "withdrawal.create",
       "payment.read", "payment.create", "distribution.read", "document.read", "document.create", "identity_document.read",
     ),
   },

@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 /** What can need approval. Phase 5 adds money movements. */
-export const OPERATIONS = ["approval_policy", "organization_security", "membership_application", "shareholder_registration", "journal_entry", "journal_reversal", "period_reopen", "share_change"] as const;
+export const OPERATIONS = ["approval_policy", "organization_security", "membership_application", "shareholder_registration", "journal_entry", "journal_reversal", "period_reopen", "share_change",
+  "unit_change", "capital_call", "commitment_cancel", "contribution", "unit_issue", "withdrawal", "capital_return", "payout",
+  "investment_funding", "investment_income", "investment_sale", "investment_valuation", "expense", "distribution", "valuation_limit",
+] as const;
 export const operationSchema = z.enum(OPERATIONS);
 export type Operation = z.infer<typeof operationSchema>;
 
