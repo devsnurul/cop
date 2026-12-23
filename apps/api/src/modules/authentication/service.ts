@@ -131,19 +131,23 @@ export async function unlinkGoogle(env: Env, ctx: AuditContext, session: Current
 }
 
 export async function getMe(env: Env, session: CurrentSession): Promise<Me> {
-  const [accounts, codes] = await Promise.all([
+  const [accounts, codes, change] = await Promise.all([
     env.DB.prepare("SELECT provider FROM auth_accounts WHERE user_id = ? ORDER BY provider")
       .bind(session.userId)
       .all<{ provider: string }>(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ? AND used_at IS NULL")
       .bind(session.userId)
       .first<{ n: number }>(),
+    env.DB.prepare("SELECT new_email FROM email_changes WHERE user_id = ? AND status = 'pending'")
+      .bind(session.userId)
+      .first<{ new_email: string }>(),
   ]);
   return {
     id: session.userId,
     name: session.name,
     email: session.email,
     mfaEnabled: session.mfaEnabled,
+    pendingEmail: change?.new_email ?? null,
     recoveryCodesLeft: codes?.n ?? 0,
     signInMethods: accounts.results.map((a) => (a.provider === "google" ? "google" : "password")),
   };

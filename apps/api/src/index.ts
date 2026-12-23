@@ -1,4 +1,6 @@
 import { createApp } from "./app";
+import { applyDueEmailChanges } from "./modules/authentication/email-change";
+import { applyDueRecoveries } from "./modules/authentication/recovery";
 import { cleanUp } from "./platform/cleanup";
 import { EMAIL_TOPIC, sendEmail, type Email } from "./platform/email";
 import { consumeOutbox, dispatchOutbox, type OutboxHandlers, type OutboxMessage } from "./platform/outbox";
@@ -15,7 +17,10 @@ const handlers = (env: Env): OutboxHandlers => ({
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    await (event.cron === DAILY ? cleanUp(env.DB) : dispatchOutbox(env));
+    if (event.cron === DAILY) return cleanUp(env.DB);
+    await applyDueEmailChanges(env.DB);
+    await applyDueRecoveries(env.DB);
+    await dispatchOutbox(env);
   },
   async queue(batch, env) {
     await consumeOutbox(batch, env, handlers(env));

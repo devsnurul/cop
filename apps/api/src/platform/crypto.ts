@@ -2,6 +2,8 @@ const encoder = new TextEncoder();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+export const randomToken = () => base64(crypto.getRandomValues(new Uint8Array(32))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_" })[c] ?? "");
+
 /** For random values of 128 bits or more. Never for passwords. */
 export async function sha256(value: string): Promise<string> {
   return base64(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));

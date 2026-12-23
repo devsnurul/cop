@@ -5,9 +5,11 @@ import type { AppEnv } from "../../app";
 import { AppError } from "../../platform/errors";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
+import * as emailChange from "./email-change";
 import * as mfa from "./mfa";
+import * as recovery from "./recovery";
 import * as service from "./service";
-import { auditContext, copyCookies, getAuth, requireRecentCheck, requireSession, requireSignIn } from "./session";
+import { auditContext, copyCookies, getAuth, requireMfaSetup, requireRecentCheck, requireSession, requireSignIn } from "./session";
 
 const done = { done: true as const };
 const reply = <T>(c: Context<AppEnv>, data: T) => c.json({ data, meta: { requestId: c.get("requestId") } }, 200);
@@ -123,10 +125,10 @@ accounts.get("/auth/callback/google", (c) => {
 });
 
 const twoFactor = new OpenAPIHono<AppEnv>({ defaultHook })
-  .openapi(act("/auth/mfa/enroll", "Start 2FA setup", contracts.enrollmentSchema, requireRecentCheck), async (c) =>
+  .openapi(act("/auth/mfa/enroll", "Start 2FA setup", contracts.enrollmentSchema, requireMfaSetup), async (c) =>
     reply(c, await mfa.startEnrollment(c.env, c.get("session"))),
   )
-  .openapi(post("/auth/mfa/confirm", "Turn on 2FA", contracts.totpCodeSchema, contracts.recoveryCodesSchema, requireRecentCheck), async (c) =>
+  .openapi(post("/auth/mfa/confirm", "Turn on 2FA", contracts.totpCodeSchema, contracts.recoveryCodesSchema, requireMfaSetup), async (c) =>
     reply(c, { recoveryCodes: await mfa.confirmEnrollment(c.env, auditContext(c), c.get("session"), c.req.valid("json").code) }),
   )
   .openapi(post("/auth/mfa/verify", "Check an authenticator code", contracts.totpCodeSchema, doneSchema, requireSignIn), async (c) => {
@@ -142,6 +144,28 @@ const twoFactor = new OpenAPIHono<AppEnv>({ defaultHook })
   )
   .openapi(act("/auth/mfa/disable", "Turn off 2FA", doneSchema, requireRecentCheck), async (c) => {
     await mfa.disableMfa(c.env, auditContext(c), c.get("session"));
+    return reply(c, done);
+  })
+  .openapi(act("/auth/mfa/lost", "Ask support to reset lost 2FA", doneSchema, requireSignIn), async (c) => {
+    await recovery.requestRecovery(c.env.DB, auditContext(c), c.get("session"));
+    return reply(c, done);
+  })
+  .openapi(post("/auth/mfa/lost/stop", "Stop a 2FA reset", contracts.tokenSchema, doneSchema, limitByIp), async (c) => {
+    await recovery.stopRecovery(c.env.DB, auditContext(c), c.req.valid("json").token);
+    return reply(c, done);
+  });
+
+const email = new OpenAPIHono<AppEnv>({ defaultHook })
+  .openapi(post("/auth/email-change/request", "Ask to change the email", contracts.emailSchema, doneSchema, requireRecentCheck), async (c) => {
+    await emailChange.requestEmailChange(c.env, auditContext(c), c.get("session"), c.req.valid("json").email);
+    return reply(c, done);
+  })
+  .openapi(post("/auth/email-change/confirm", "Confirm the new address", contracts.tokenSchema, doneSchema, limitByIp), async (c) => {
+    await emailChange.confirmEmailChange(c.env.DB, c.req.valid("json").token);
+    return reply(c, done);
+  })
+  .openapi(post("/auth/email-change/cancel", "Cancel the change and sign out everywhere", contracts.tokenSchema, doneSchema, limitByIp), async (c) => {
+    await emailChange.cancelEmailChange(c.env.DB, auditContext(c), c.req.valid("json").token);
     return reply(c, done);
   });
 
@@ -169,4 +193,4 @@ const profile = new OpenAPIHono<AppEnv>({ defaultHook })
     },
   );
 
-export const authentication = new OpenAPIHono<AppEnv>().route("/", accounts).route("/", twoFactor).route("/", profile);
+export const authentication = new OpenAPIHono<AppEnv>().route("/", accounts).route("/", twoFactor).route("/", email).route("/", profile);

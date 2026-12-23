@@ -1,4 +1,5 @@
-import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const outbox = sqliteTable(
   "outbox",
@@ -24,6 +25,8 @@ export const users = sqliteTable("users", {
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
   status: text("status", { enum: ["active", "deactivated"] }).notNull().default("active"),
+  // Set after a manual recovery: nothing else works until 2FA is on again.
+  mfaSetupRequired: integer("mfa_setup_required", { mode: "boolean" }).notNull().default(false),
   createdAt: time("created_at").notNull(),
   updatedAt: time("updated_at").notNull(),
 });
@@ -235,5 +238,54 @@ export const permissionGrants = sqliteTable(
     primaryKey({ columns: [t.orgId, t.id] }),
     index("permission_grants_member").on(t.orgId, t.membershipId),
     foreignKey({ columns: [t.orgId, t.membershipId], foreignColumns: [memberships.orgId, memberships.id] }),
+  ],
+);
+
+/** An insert that fails its check stops the whole batch. See DATABASE_DESIGN.md, section 4. */
+export const guard = sqliteTable("guard", { ok: integer("ok").notNull() }, (t) => [check("guard_ok", sql`${t.ok} = 1`)]);
+
+export const platformAdmins = sqliteTable("platform_admins", {
+  userId: text("user_id").primaryKey().references(() => users.id),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const emailChanges = sqliteTable(
+  "email_changes",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    oldEmail: text("old_email").notNull(),
+    newEmail: text("new_email").notNull(),
+    confirmHash: text("confirm_hash").notNull().unique(),
+    cancelHash: text("cancel_hash").notNull().unique(),
+    status: text("status", { enum: ["pending", "done", "cancelled"] }).notNull(),
+    confirmedAt: integer("confirmed_at"),
+    availableAt: integer("available_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("email_changes_one_pending").on(t.userId).where(sql`${t.status} = 'pending'`),
+    index("email_changes_due").on(t.status, t.availableAt),
+  ],
+);
+
+export const accountRecoveries = sqliteTable(
+  "account_recoveries",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    status: text("status", { enum: ["requested", "waiting", "done", "stopped"] }).notNull(),
+    evidenceNote: text("evidence_note"),
+    approvedBy1: text("approved_by_1").references(() => users.id),
+    approvedBy2: text("approved_by_2").references(() => users.id),
+    stopHash: text("stop_hash").unique(),
+    availableAt: integer("available_at"),
+    completedAt: integer("completed_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("account_recoveries_one_open").on(t.userId).where(sql`${t.status} IN ('requested', 'waiting')`),
+    index("account_recoveries_due").on(t.status, t.availableAt),
+    check("account_recoveries_two_people", sql`${t.approvedBy1} <> ${t.approvedBy2} AND ${t.approvedBy1} <> ${t.userId} AND ${t.approvedBy2} <> ${t.userId}`),
   ],
 );

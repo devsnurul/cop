@@ -25,6 +25,8 @@ export const meSchema = z.object({
   name: z.string(),
   email: z.string(),
   mfaEnabled: z.boolean(),
+  /** A new address waiting to replace the current one. */
+  pendingEmail: z.string().nullable(),
   recoveryCodesLeft: z.number().int(),
   signInMethods: z.array(z.enum(["password", "google"])),
 });
@@ -40,3 +42,19 @@ export const sessionListSchema = z.array(
   }),
 );
 export type SessionList = z.infer<typeof sessionListSchema>;
+
+export const recoveryDecisionSchema = z.object({
+  /** How the person's identity was checked. Never put document numbers here. */
+  evidenceNote: z.string().trim().min(10).max(1000),
+});
+export const recoveryListSchema = z.array(
+  z.object({
+    id: z.string(),
+    userName: z.string(),
+    userEmail: z.string(),
+    status: z.enum(["requested", "waiting"]),
+    approvals: z.number().int(),
+    availableAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+  }),
+);

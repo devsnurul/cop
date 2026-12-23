@@ -92,6 +92,7 @@ export async function confirmEnrollment(env: Env, ctx: AuditContext, session: Cu
         `UPDATE sessions SET mfa_verified_at = ?1, verified_at = ?1 WHERE id = ?2
          AND EXISTS (SELECT 1 FROM totp_credentials WHERE user_id = sessions.user_id AND confirmed_at = ?1)`,
       ).bind(now, session.id),
+      env.DB.prepare("UPDATE users SET mfa_setup_required = 0 WHERE id = ?").bind(session.userId),
       auditInsert(env.DB, ctx, { action: "auth.mfa_enabled", actorId: session.userId }),
       emailInsert(env.DB, {
         to: session.email,

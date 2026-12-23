@@ -8,6 +8,7 @@ import type { Access } from "./modules/authorization/access";
 import { authorization } from "./modules/authorization/routes";
 import { authentication } from "./modules/authentication/routes";
 import type { CurrentSession } from "./modules/authentication/session";
+import { platformAdministration } from "./modules/platform-administration/routes";
 import { AppError, errorBody } from "./platform/errors";
 import { errorFields, log } from "./platform/log";
 import { defaultHook } from "./platform/validation";
@@ -66,6 +67,7 @@ export function createApp() {
   app.route("/api/v1", health);
   app.route("/api/v1", authentication);
   app.route("/api/v1", authorization);
+  app.route("/api/v1", platformAdministration);
   app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "CoP API", version: "1" } });
   return app;
 }

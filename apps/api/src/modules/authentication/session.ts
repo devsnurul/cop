@@ -14,6 +14,8 @@ export type CurrentSession = {
   mfaEnabled: boolean;
   /** The user has 2FA but has not completed it in this session. */
   mfaPending: boolean;
+  /** Set after a manual recovery: only 2FA setup and sign-out work. */
+  mfaSetupRequired: boolean;
   /** Last password or 2FA check. A user without 2FA also counts as verified at sign-in. */
   verifiedAt: number;
 };
@@ -32,6 +34,7 @@ export function copyCookies(c: Context<AppEnv>, headers: Headers): void {
 }
 
 type Row = {
+  mfa_setup_required: number;
   status: string;
   mfa_verified_at: number | null;
   verified_at: number | null;
@@ -46,7 +49,7 @@ async function loadSession(c: Context<AppEnv>): Promise<CurrentSession | null> {
   if (!response) return null;
 
   const row = await c.env.DB.prepare(
-    `SELECT u.status, s.mfa_verified_at, s.verified_at, s.created_at,
+    `SELECT u.status, u.mfa_setup_required, s.mfa_verified_at, s.verified_at, s.created_at,
             EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL) AS mfa_enabled
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
   )
@@ -62,6 +65,7 @@ async function loadSession(c: Context<AppEnv>): Promise<CurrentSession | null> {
     name: response.user.name,
     mfaEnabled,
     mfaPending: mfaEnabled && row.mfa_verified_at === null,
+    mfaSetupRequired: !mfaEnabled && row.mfa_setup_required === 1,
     verifiedAt: row.verified_at ?? (mfaEnabled ? 0 : row.created_at),
   };
 }
@@ -74,10 +78,30 @@ export const requireSignIn: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
+function mustHaveCompletedMfa(session: CurrentSession) {
+  if (session.mfaPending) throw new AppError(403, "MFA_REQUIRED", "Enter your 2FA code to continue.");
+}
+function mustBeRecent(session: CurrentSession) {
+  if (Date.now() - session.verifiedAt > RECENT_MS) {
+    throw new AppError(403, "STEP_UP_REQUIRED", "Confirm it is you to continue.");
+  }
+}
+
 /** The normal check for every private endpoint. */
 export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   await requireSignIn(c, async () => {
-    if (c.get("session").mfaPending) throw new AppError(403, "MFA_REQUIRED", "Enter your 2FA code to continue.");
+    const session = c.get("session");
+    mustHaveCompletedMfa(session);
+    if (session.mfaSetupRequired) throw new AppError(403, "MFA_SETUP_REQUIRED", "Turn on 2FA to continue.");
+    await next();
+  });
+};
+
+/** For 2FA setup, which must also work right after a manual recovery. */
+export const requireMfaSetup: MiddlewareHandler<AppEnv> = async (c, next) => {
+  await requireSignIn(c, async () => {
+    mustHaveCompletedMfa(c.get("session"));
+    mustBeRecent(c.get("session"));
     await next();
   });
 };
@@ -85,9 +109,7 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
 /** Also needs a password or 2FA check from the last five minutes. */
 export const requireRecentCheck: MiddlewareHandler<AppEnv> = async (c, next) => {
   await requireSession(c, async () => {
-    if (Date.now() - c.get("session").verifiedAt > RECENT_MS) {
-      throw new AppError(403, "STEP_UP_REQUIRED", "Confirm it is you to continue.");
-    }
+    mustBeRecent(c.get("session"));
     await next();
   });
 };
