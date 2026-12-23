@@ -41,7 +41,7 @@ function describe({ operation, payload }: ApprovalRequest, roles: Role[]): strin
     case "organization_security":
       return payload.requireMfa ? "Require 2FA for every member" : "Stop requiring 2FA for every member";
     case "approval_policy":
-      return `${NAMES[payload.operation as Operation]}. ${describeTiers(payload.tiers as Tiers, roles)}`;
+      return `New rule for "${NAMES[payload.operation as Operation]}". ${describeTiers(payload.tiers as Tiers, roles)}`;
   }
 }
 
