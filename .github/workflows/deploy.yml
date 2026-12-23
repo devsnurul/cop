@@ -42,13 +42,13 @@ jobs:
           test -n "$id" || { echo "::error::This commit was never deployed to staging."; exit 1; }
           state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
           test "$state" = success || { echo "::error::The staging deployment did not succeed ($state)."; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Resource IDs must be filled in
         run: |
           if grep -n "REPLACE_WITH_${TARGET^^}" apps/api/wrangler.jsonc; then
             echo "::error::Add the $TARGET database ID to apps/api/wrangler.jsonc."; exit 1
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
