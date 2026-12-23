@@ -2,7 +2,7 @@ import type { Account } from "@cop/contracts";
 
 /** What each business event posts to. `control` accounts must match other records, so nobody posts to them by hand. */
 export type EventKey =
-  | "bank" | "investment_cost" | "valuation_adjustment" | "awaiting_units" | "distributions_payable" | "withholding_payable"
+  | "cash" | "bank" | "investment_cost" | "valuation_adjustment" | "awaiting_units" | "distributions_payable" | "withholding_payable"
   | "shareholder_capital" | "retained_earnings" | "unrealized_reserve" | "withdrawal_adjustment" | "investment_income" | "realized_gain"
   | "realized_loss" | "investment_expense" | "operating_expense";
 export const CONTROL_KEYS: readonly EventKey[] = [
@@ -11,7 +11,7 @@ export const CONTROL_KEYS: readonly EventKey[] = [
 ];
 
 export const DEFAULT_CHART: { code: string; name: string; type: Account["type"]; event?: EventKey }[] = [
-  { code: "1000", name: "Cash", type: "asset" },
+  { code: "1000", name: "Cash", type: "asset", event: "cash" },
   { code: "1010", name: "Bank", type: "asset", event: "bank" },
   { code: "1200", name: "Accounts receivable", type: "asset" },
   { code: "1500", name: "Investments at cost", type: "asset", event: "investment_cost" },

@@ -24,7 +24,7 @@ describe("unit price", () => {
     await f.must("/contributions", f.money(rahim, taka(100_000), { receivedOn: day(-200) }));
     const land = await f.invest("Land", taka(80_000), day(-100));
     await f.must("/contributions", f.money(karim, taka(60_000)));
-    expect(await f.details()).toMatchObject({ netAssets: taka(100_000), totalUnits: "1000000000", blocked: expect.stringContaining("Land") });
+    expect(await f.details()).toMatchObject({ netAssets: taka(100_000), totalUnits: "1000000000", blocked: expect.stringContaining("Land") as string });
     const waiting = (await f.o.list(f.approver, "/contributions")).find((c) => c.awaitingUnits);
     expect((await f.act("/contributions/issue-units", { contributionId: waiting?.id })).code).toBe("BLOCKED");
     expect((await f.act("/withdrawals", { poolId: f.fund, shareholderId: rahim, units: "1", reason: "Leaving" })).code).toBe("BLOCKED");

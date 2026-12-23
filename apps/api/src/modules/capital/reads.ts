@@ -66,30 +66,30 @@ export async function listCommitments(db: D1Database, access: Access, poolId: st
     .map(({ user_id: _user, cancelled_at, amount, paid, ...r }) => ({ ...r, amount: String(amount), paid: String(paid), outstanding: cancelled_at === null ? String(amount - paid) : "0", cancelled: cancelled_at !== null }));
 }
 
-export async function listContributions(db: D1Database, access: Access) {
+export async function listContributions(db: D1Database, access: Access, limit = 200) {
   const { results } = await db
     .prepare(
       `SELECT t.id, t.pool_id AS poolId, p.name AS poolName, t.shareholder_id AS shareholderId, s.legal_name AS legalName, m.user_id, CAST(t.amount AS TEXT) AS amount,
               t.received_on AS receivedOn, t.method, t.reference, p.ownership_mode AS mode, (SELECT CAST(u.delta_units AS TEXT) FROM pool_unit_transactions u WHERE u.org_id = t.org_id AND u.source_id = t.id) AS units
        FROM contributions t JOIN pools p ON p.org_id = t.org_id AND p.id = t.pool_id ${HOLDER}
-       WHERE t.org_id = ? ORDER BY t.received_on DESC, t.created_at DESC LIMIT 200`,
+       WHERE t.org_id = ? ORDER BY t.received_on DESC, t.created_at DESC LIMIT ?`,
     )
-    .bind(access.orgId)
+    .bind(access.orgId, limit)
     .all<{ id: string; poolId: string; poolName: string; shareholderId: string; legalName: string; user_id: string | null; amount: string; receivedOn: string; method: "cash"; reference: string; mode: string; units: string | null }>();
   return results
     .filter((r) => decide(access, "contribution.read", { poolId: r.poolId, resourceId: r.id, ownerId: r.user_id }).allowed)
     .map(({ user_id: _user, mode, ...r }) => ({ ...r, awaitingUnits: mode === "dynamic" && r.units === null }));
 }
 
-export async function listPayouts(db: D1Database, access: Access) {
+export async function listPayouts(db: D1Database, access: Access, limit = 300) {
   const { results } = await db
     .prepare(
       `SELECT t.id, t.kind, t.pool_id AS poolId, p.name AS poolName, t.shareholder_id AS shareholderId, s.legal_name AS legalName, m.user_id, CAST(t.amount AS TEXT) AS amount,
               t.due_on AS dueOn, t.paid_on AS paidOn, t.reference
        FROM payouts t LEFT JOIN pools p ON p.org_id = t.org_id AND p.id = t.pool_id ${HOLDER}
-       WHERE t.org_id = ? ORDER BY t.paid_on IS NOT NULL, t.due_on DESC, s.legal_name LIMIT 300`,
+       WHERE t.org_id = ? ORDER BY t.paid_on IS NOT NULL, t.due_on DESC, s.legal_name LIMIT ?`,
     )
-    .bind(access.orgId)
+    .bind(access.orgId, limit)
     .all<{ id: string; kind: "withdrawal"; poolId: string | null; poolName: string | null; shareholderId: string; legalName: string; user_id: string | null; amount: string; dueOn: string; paidOn: string | null; reference: string | null }>();
   return results
     .filter((r) => decide(access, "payment.read", { poolId: r.poolId, resourceId: r.id, ownerId: r.user_id }).allowed)

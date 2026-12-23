@@ -6,6 +6,7 @@ import { AppError } from "../../platform/errors";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import { approveRecovery, listRecoveries, rejectRecovery } from "../authentication/recovery";
+import { listOrganizations, overview, setOrganizationStatus } from "./service";
 import { auditContext, requireRecentCheck } from "../authentication/session";
 
 /** Platform administrators are separate from organization roles and always need a recent 2FA code. */
@@ -43,6 +44,24 @@ export const platformAdministration = new OpenAPIHono<AppEnv>({ defaultHook })
     createRoute({ method: "post", path: `${base}/{id}/reject`, summary: "Reject or stop a 2FA reset", middleware: requirePlatformAdmin, request: { params }, responses: responds(contracts.doneSchema) }),
     async (c) => {
       await rejectRecovery(c.env.DB, auditContext(c), c.get("session").userId, c.req.valid("param").id);
+      return reply(c, done);
+    },
+  )
+  .openapi(
+    createRoute({ method: "get", path: "/platform/overview", summary: "Counts and delivery health", middleware: requirePlatformAdmin, responses: responds(contracts.platformOverviewSchema) }),
+    async (c) => reply(c, await overview(c.env.DB)),
+  )
+  .openapi(
+    createRoute({ method: "get", path: "/platform/organizations", summary: "Organizations, without their financial data", middleware: requirePlatformAdmin, responses: responds(z.array(contracts.platformOrganizationSchema)) }),
+    async (c) => reply(c, await listOrganizations(c.env.DB)),
+  )
+  .openapi(
+    createRoute({
+      method: "post", path: "/platform/organizations/{id}/status", summary: "Suspend or activate an organization", middleware: requirePlatformAdmin,
+      request: { params, ...jsonBody(contracts.platformStatusSchema) }, responses: responds(contracts.doneSchema),
+    }),
+    async (c) => {
+      await setOrganizationStatus(c.env.DB, auditContext(c), c.get("session").userId, c.req.valid("param").id, c.req.valid("json"));
       return reply(c, done);
     },
   );

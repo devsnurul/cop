@@ -905,3 +905,39 @@ export const reconciliations = sqliteTable(
     foreignKey({ columns: [t.orgId, t.entryId, t.lineNo], foreignColumns: [journalLines.orgId, journalLines.entryId, journalLines.lineNo] }),
   ],
 );
+
+export const announcements = sqliteTable(
+  "announcements",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.id] }), index("announcements_latest").on(t.orgId, t.createdAt)],
+);
+
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    /** The message it came from plus the user, so a repeated message adds nothing. */
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    orgId: text("org_id").notNull().references(() => organizations.id),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    path: text("path").notNull(),
+    readAt: integer("read_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("notifications_user").on(t.userId, t.createdAt)],
+);
+
+/** Only what a user turned off. Everything else is sent by email too. */
+export const notificationOptOuts = sqliteTable(
+  "notification_opt_outs",
+  { userId: text("user_id").notNull().references(() => users.id), kind: text("kind").notNull() },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+);

@@ -6,6 +6,7 @@ import { today } from "../../platform/dates";
 import { guard, runGuarded } from "../../platform/guard";
 import { loadRules, type Access } from "../authorization/access";
 import { decide } from "../authorization/decide";
+import { decidedInsert } from "../notifications/service";
 import { notifyInsert } from "./notify";
 import { DEFAULT_TIERS, OPERATION_DEFINITIONS } from "./operations";
 
@@ -194,6 +195,7 @@ export async function decideRequest(
           : []),
       ...(status === "approved" ? await onApprove(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by, today: today(access.timezone) }) : []),
       ...(status === "rejected" ? (onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json), createdBy: request.created_by, today: today(access.timezone) }, input.reason) ?? []) : []),
+      ...(status === "pending" ? [] : [decidedInsert(db, { orgId: access.orgId, requestId: id })]),
       auditInsert(db, ctx, {
         action: `approval.${input.decision === "approve" ? "approved" : "rejected"}`,
         actorId: access.userId, orgId: access.orgId, resourceType: "approval_request", resourceId: id,

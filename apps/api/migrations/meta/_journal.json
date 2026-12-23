@@ -64,6 +64,13 @@
       "when": 1798048248050,
       "tag": "0008_capital",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798048947929,
+      "tag": "0009_notifications",
+      "breakpoints": true
     }
   ]
 }

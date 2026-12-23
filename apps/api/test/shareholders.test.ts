@@ -155,7 +155,7 @@ it("emails only people who can decide, and reminds them once when a step is late
   const requestId = String((await details(admin, String(data.id))).approvalRequestId);
   const sent = async () =>
     (await all("SELECT json_extract(payload_json, '$.to') AS t, json_extract(payload_json, '$.subject') AS s FROM outbox WHERE topic = 'email.send' AND payload_json LIKE '%needs your decision%'"));
-  await notifyApprovers(env, { orgId: o.org, requestId, overdue: false });
+  await notifyApprovers(env, { orgId: o.org, requestId, overdue: false }, "message-1");
   expect((await sent()).map((m) => m.t).sort()).toEqual([owner.email, officer.email, second.email].sort());
 
   const reminders = () => all("SELECT 1 FROM outbox WHERE topic = 'approval.notify' AND json_extract(payload_json, '$.requestId') = ? AND json_extract(payload_json, '$.overdue') = 1", requestId);

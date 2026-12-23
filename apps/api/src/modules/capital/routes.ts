@@ -65,12 +65,12 @@ app.openapi(
     return reply(c, await reads.fundDetails(c.env.DB, access, poolId));
   },
 );
-command(app, "/funds", "Create a fund", "fund.create", contracts.fundInputSchema, () => ({}), async ({ db, ctx, access }, input) => {
+command(app, "/funds", "Create a fund", "fund.create", contracts.fundInputSchema, () => ({}), ({ db, ctx, access }, input) => {
   const poolId = crypto.randomUUID();
-  return {
+  return Promise.resolve({
     result: { id: poolId },
     statements: [insertPool(db, access.orgId, poolId, input.name, "fund", input.ownershipMode), auditInsert(db, ctx, { action: "fund.created", actorId: access.userId, orgId: access.orgId, resourceType: "fund", resourceId: poolId, metadata: input })],
-  };
+  });
 });
 command(app, "/funds/unit-changes", "Ask to issue, transfer or cancel units", "fund.update", contracts.unitChangeSchema, inPool, (e, i) => ask.askUnitChange(e.db, e.ctx, e.access, i));
 command(app, "/capital-calls", "Ask shareholders to commit money", "fund.update", contracts.capitalCallSchema, inPool, (e, i) => ask.askCapitalCall(e.db, e.ctx, e.access, i));
@@ -79,11 +79,11 @@ command(app, "/commitments/cancel", "Ask to cancel what is still owed", "fund.up
 command(app, "/capital-returns", "Ask to return capital to all holders", "fund.update", contracts.capitalReturnSchema, inPool, (e, i) => ask.askCapitalReturn(e.db, e.ctx, e.access, i));
 list(app, "/commitments", "What people agreed to pay, and what is outstanding", "contribution.read", z.array(contracts.commitmentSchema), (db, access) => reads.listCommitments(db, access));
 
-list(app, "/contributions", "Verified contributions", "contribution.read", z.array(contracts.contributionSchema), reads.listContributions);
+list(app, "/contributions", "Verified contributions", "contribution.read", z.array(contracts.contributionSchema), (db, access) => reads.listContributions(db, access));
 command(app, "/contributions", "Report money that arrived", "contribution.create", contracts.contributionInputSchema, ofHolder, (e, i) => ask.askContribution(e.db, e.ctx, e.access, i));
 command(app, "/contributions/issue-units", "Ask to issue units for money that was waiting", "contribution.create", contracts.unitIssueSchema, () => ({ ownerId: null }), (e, i) => ask.askUnitIssue(e.db, e.ctx, e.access, i));
 command(app, "/withdrawals", "Ask to withdraw", "withdrawal.create", contracts.withdrawalInputSchema, ofHolder, (e, i) => ask.askWithdrawal(e.db, e.ctx, e.access, i));
-list(app, "/payouts", "Money owed and paid to shareholders", "payment.read", z.array(contracts.payoutSchema), reads.listPayouts);
+list(app, "/payouts", "Money owed and paid to shareholders", "payment.read", z.array(contracts.payoutSchema), (db, access) => reads.listPayouts(db, access));
 command(app, "/payouts/pay", "Report that a payout was paid", "payment.create", contracts.payoutInputSchema,
   // Paying out is the organization's action, so a shareholder's permission for their own records does not reach it.
   async (db, orgId, i) => { const p = await findPayout(db, orgId, i.payoutId); return { poolId: p.pool_id, amount: BigInt(p.amount), ownerId: null }; }, (e, i) => ask.askPayout(e.db, e.ctx, e.access, i));
