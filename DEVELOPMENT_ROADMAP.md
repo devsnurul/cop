@@ -7,7 +7,7 @@ This is the project's progress tracker. A box is ticked only when the work exist
 | 1. Discovery and architecture | Approved 2026-12-23. Q1 and Q7 to Q10 still open. |
 | 2. Foundation | Built. Deployment waits for a Cloudflare account. |
 | 3. Authentication and access | Built. Real Google sign-in and email delivery need accounts. |
-| 4. Organizations and membership | In progress. The API for organizations, members, applications and approvals is built. |
+| 4. Organizations and membership | Built and tested locally. Not deployed. |
 | 5. Financial core | Not started |
 | 6. Financial intelligence | Not started |
 | 7. Completion | Not started |
@@ -55,17 +55,19 @@ This is the project's progress tracker. A box is ticked only when the work exist
 
 ## Phase 4: Organizations and membership
 
-- [x] Organizations, policies, switching (API)
-- [ ] Screens for roles, grants and 2FA resets
-- [ ] Field-level visibility (ACL-3), moved here from Phase 3 because no record needs it yet
-- [x] Applications and review (API)
-- [x] Approval engine (API): amounts, steps, several approvers, delegation
-- [ ] Emails to approvers for new and overdue requests
-- [ ] Screens for organizations, members, applications and approvals
-- [ ] Shareholder registration and agreements
-- [ ] Documents
+- [x] Organizations, policies, switching
+- [x] Screens for roles, grants and 2FA resets
+- [x] Field-level visibility (ACL-3): the identity number of a shareholder
+- [x] Applications and review
+- [x] Approval engine: amounts, steps, several approvers, delegation
+- [x] Emails to approvers for new and overdue requests
+- [x] Screens for organizations, members, applications and approvals
+- [x] Shareholder registration, nominees and agreements
+- [x] Documents: private files, versions, checks by a second person, one-minute links
 
 **Done when:** an automated test calls every organization endpoint as a member of another organization and gets no data, creators cannot approve their own requests, one person cannot complete two steps, and an approval policy cannot be changed by one person.
+
+**Left for later:** virus scanning (no scanner chosen), document retention periods (open question Q6), closing a shareholder record (needs holdings from Phase 5), amounts in the approval rule screen (Phase 5), and limits such as hours or departments in the role screen (they work through the API).
 
 ## Phase 5: Financial core
 

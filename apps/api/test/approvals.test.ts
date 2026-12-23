@@ -140,12 +140,27 @@ describe("policies", () => {
   });
 });
 
+it("keeps a role that the policy in force uses, and lets it go once the policy changes", async () => {
+  const second = await member("owner");
+  const roles = `/organizations/${org}/permissions/roles`;
+  const { data } = await owner.client.post(roles, { name: "Checker", rules: [{ permission: "approval_policy.approve", effect: "allow" }] });
+  const remove = () => owner.client.call("DELETE", `${roles}/${String(data.id)}`);
+  await setPolicy(owner, second, [step(1, String(data.id))]);
+  expect((await remove()).code).toBe("ROLE_IN_USE");
+  await setPolicy(owner, second, [step(1)]);
+  expect((await remove()).status).toBe(200);
+});
+
 describe("delegation", () => {
   it("works only for its time and only while the delegator still has the authority", async () => {
     const [second, helper] = [await member("owner"), await member("read_only")];
     const id = await requestMfaRule(owner);
     expect((await approve(helper, id, second.membershipId)).code).toBe("NOT_DELEGATED");
+    const seen = async () => ((await helper.client.get(url())).data as unknown as unknown[]).length;
+    const before = await seen();
     await delegate(second, helper);
+    expect(await seen()).toBeGreaterThan(before);
+    expect((await helper.client.get(url("/delegations"))).data).toMatchObject([{ fromMembershipId: second.membershipId }]);
     await env.DB.prepare("UPDATE membership_roles SET role_id = 'read_only' WHERE membership_id = ?").bind(second.membershipId).run();
     expect((await approve(helper, id, second.membershipId)).code).toBe("NOT_ALLOWED");
     await env.DB.prepare("UPDATE membership_roles SET role_id = 'owner' WHERE membership_id = ?").bind(second.membershipId).run();

@@ -1,10 +1,11 @@
-import type { ApprovalRequest, ApprovalStep, Operation, Tiers } from "@cop/contracts";
+import type { ApprovalRequest, ApprovalStep, Delegation, Operation, Rule, Tiers } from "@cop/contracts";
 import { OPERATIONS } from "@cop/contracts";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { AppError } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
 import { loadRules, type Access } from "../authorization/access";
 import { decide } from "../authorization/decide";
+import { notifyInsert } from "./notify";
 import { DEFAULT_TIERS, OPERATION_DEFINITIONS } from "./operations";
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Not found.");
@@ -60,6 +61,7 @@ export async function prepareRequest(
         action: "approval.requested", actorId: createdBy, orgId, resourceType: "approval_request", resourceId: id,
         metadata: { operation, policyVersion: version },
       }),
+      notifyInsert(db, { orgId, requestId: id, overdue: false }),
     ],
   };
 }
@@ -183,7 +185,10 @@ export async function decideRequest(
       ...(status !== "pending"
         ? [move("status = ?", status)]
         : stepDone
-          ? [move("current_step = current_step + 1, step_started_at = ?", now)]
+          ? [
+              move("current_step = current_step + 1, step_started_at = ?", now),
+              notifyInsert(db, { orgId: access.orgId, requestId: id, overdue: false }),
+            ]
           : []),
       ...(status === "approved" ? onApprove(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json) }) : []),
       ...(status === "rejected" ? (onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json) }, input.reason) ?? []) : []),
@@ -204,14 +209,22 @@ export async function cancelRequest(db: D1Database, ctx: AuditContext, access: A
   const saved = await runGuarded(db, [
     guard(db, "EXISTS (SELECT 1 FROM approval_requests WHERE org_id = ? AND id = ? AND status = 'pending')", access.orgId, id),
     db.prepare("UPDATE approval_requests SET status = 'cancelled' WHERE org_id = ? AND id = ?").bind(access.orgId, id),
+    ...(OPERATION_DEFINITIONS[request.operation].onReject?.(db, { orgId: access.orgId, id, payload: JSON.parse(request.payload_json) }, "Withdrawn") ?? []),
     auditInsert(db, ctx, { action: "approval.cancelled", actorId: access.userId, orgId: access.orgId, resourceType: "approval_request", resourceId: id }),
   ]);
   if (!saved) throw new AppError(409, "ALREADY_DECIDED", "This request is already closed.");
 }
 
-/** Only requests the person created, or has the permission to approve. */
+/** Only requests the person created, or may decide with their own permission or one delegated to them now. */
 export async function listRequests(db: D1Database, access: Access, status: ApprovalRequest["status"]): Promise<ApprovalRequest[]> {
-  const operations = OPERATIONS.filter((o) => access.rules.some((r) => r.effect === "allow" && r.permission === OPERATION_DEFINITIONS[o].permission));
+  const canDecide = (rules: readonly Rule[]) =>
+    OPERATIONS.filter((o) => rules.some((r) => r.effect === "allow" && r.permission === OPERATION_DEFINITIONS[o].permission));
+  const now = new Date().toISOString();
+  const received = (await listDelegations(db, access)).filter((d) => d.fromMembershipId !== access.membershipId && d.startsAt <= now);
+  const delegated = await Promise.all(
+    received.map(async (d) => canDecide(await loadRules(db, access.orgId, d.fromMembershipId)).filter((o) => d.operation === null || d.operation === o)),
+  );
+  const operations = [...canDecide(access.rules), ...delegated.flat()];
   const { results } = await db
     .prepare(
       `SELECT r.*, u.name AS creator FROM approval_requests r JOIN users u ON u.id = r.created_by
@@ -248,6 +261,23 @@ export async function listRequests(db: D1Database, access: Access, status: Appro
         .map((d) => ({ step: d.step_no, actorName: d.actor, authorityName: d.authority, decision: d.decision, reason: d.reason, at: new Date(d.created_at).toISOString() })),
     };
   });
+}
+
+/** Given by or to this person, and not over yet. */
+export async function listDelegations(db: D1Database, access: Access): Promise<Delegation[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT d.*, f.name AS from_name, t.name AS to_name FROM approval_delegations d
+       JOIN memberships fm ON fm.org_id = d.org_id AND fm.id = d.from_membership_id AND fm.status = 'active' JOIN users f ON f.id = fm.user_id
+       JOIN memberships tm ON tm.org_id = d.org_id AND tm.id = d.to_membership_id JOIN users t ON t.id = tm.user_id
+       WHERE d.org_id = ?1 AND (d.from_membership_id = ?2 OR d.to_membership_id = ?2) AND d.ends_at > ?3 ORDER BY d.starts_at`,
+    )
+    .bind(access.orgId, access.membershipId, Date.now())
+    .all<{ id: string; from_membership_id: string; from_name: string; to_name: string; operation: Operation | null; starts_at: number; ends_at: number }>();
+  return results.map((d) => ({
+    id: d.id, fromMembershipId: d.from_membership_id, fromName: d.from_name, toName: d.to_name, operation: d.operation,
+    startsAt: new Date(d.starts_at).toISOString(), endsAt: new Date(d.ends_at).toISOString(),
+  }));
 }
 
 /** People delegate their own authority only. It is checked again at each decision, so it never outlives their role. */

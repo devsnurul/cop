@@ -82,7 +82,7 @@ Nobody can grant a permission they do not hold, change their own access, or chan
 
 A value the check does not know counts against access: it never satisfies an allow and never escapes a deny.
 
-Field-level visibility (step 7) starts in Phase 4, with the first records that need it.
+Field-level visibility (step 7) covers the identity number of a shareholder. Only people with `identity_document.read` for that record see it, and each view by someone else is logged. It is left out of approval requests.
 
 Changing an approval or security policy is itself a request. It needs approval under the policy **currently** in force, so one person cannot weaken a control.
 
@@ -101,14 +101,14 @@ They can see organization names, status and usage, but not financial records or 
 | SSRF | Outbound calls only to configured hosts. Users cannot supply a URL to fetch. |
 | Forged or repeated webhook | Signature check on the raw body with that organization's key, timestamp limit, event ID unique per connection, amount and currency match |
 | Double submission | `Idempotency-Key` required on financial commands |
-| Insider changes a record after approval | Content hash on approvals, immutable ledger |
-| Malicious file | Type list checked by content, size limit, always downloaded as an attachment, quarantined until scanned |
+| Insider changes a record after approval | The approval keeps the exact content and a trigger fixes it, immutable ledger |
+| Malicious file | Type list checked by content, size limit, always downloaded as an attachment, shown as not scanned |
 | Spreadsheet formula injection | Cells starting with `=`, `+`, `-` or `@` are escaped in text columns |
 | Stolen Cloudflare account | Hardware-key 2FA, minimal API tokens, separate production account access |
 
 ## 4. Documents
 
-Buckets are private. After a permission check, the API issues a download link valid for 60 seconds and logs it. Storage keys are random and contain no names. Identity documents need their own permission.
+Buckets are private. After a permission check, the API issues a signed download link and logs it. The link works for 60 seconds, and only for the person who asked. Identity documents also need a password or 2FA check from the last 5 minutes. Storage keys are random and contain no names. Identity documents need their own permission. A second person checks each version, never the one who uploaded it. A new version must be checked again.
 
 No malware scanner is included with R2. Until one is chosen, files show as "not scanned" and staff see a warning. Scan results are added as separate records, because document versions never change.
 

@@ -58,9 +58,9 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 
 | Table | Main columns |
 |---|---|
-| `shareholders` (org) | membership_id (nullable), kind (person/entity), legal_name, status, verified_at |
-| `shareholder_representatives` (org) | shareholder_id, kind (nominee/authorized), name, relation, share_bp, document_id |
-| `agreements` (org) | shareholder_id, kind, document_id, status, effective_from, signed_at |
+| `shareholders` (org) | membership_id (nullable), kind (person/entity), legal_name, identity_number, status, approval_request_id. Fixed by a trigger, and active only after approval. |
+| `shareholder_representatives` (org) | shareholder_id, kind (nominee/authorized), name, relation, share_bp, ended_at |
+| `agreements` (org) | shareholder_id, title, document_id and document_version (the exact signed file), signed_on, effective_from |
 | `share_classes` (org) | name, authorized_shares, par_value, votes_per_share |
 | `share_transactions`* (org) | share_class_id, shareholder_id, delta_shares, kind (issue/transfer/cancel), effective_date, counterparty_tx_id, approval_id |
 
@@ -123,7 +123,7 @@ Receivables, payables, expenses and income are journal entries on mapped account
 | Table | Main columns |
 |---|---|
 | `approval_policies`* (org) | operation, version, tiers_json (amount limits, each with its steps: role, required count, deadline), request_id. The highest version is in force. |
-| `approval_requests` (org) | operation, payload_json (the exact content, fixed by a trigger, so no separate hash), steps_json, subject_ids_json, amount, status, current_step, step_started_at, created_by |
+| `approval_requests` (org) | operation, payload_json (the exact content, fixed by a trigger, so no separate hash), steps_json, subject_ids_json, amount, status, current_step, step_started_at, reminded_at, created_by |
 | `approval_decisions`* (org) | request_id, step_no, actor_id, authority_id, decision, reason; unique (request_id, actor_id) and (request_id, authority_id) |
 | `approval_delegations` (org) | from_membership_id, to_membership_id, operation, starts_at, ends_at |
 
@@ -131,10 +131,10 @@ Receivables, payables, expenses and income are journal entries on mapped account
 
 | Table | Main columns |
 |---|---|
-| `documents` (org) | kind, owner_type, owner_id, current_version, retention_until, legal_hold |
-| `document_versions`* (org) | document_id, version, r2_key, sha256, mime, size, uploaded_by |
-| `document_scans`* (org) | document_id, version, scanner, result. No row means not scanned. |
-| `document_access_log`* (org) | document_id, version, actor_id, action |
+| `documents` (org) | kind, title, shareholder_id (null for the organization), current_version. Retention columns wait for Q6. |
+| `document_versions`* (org) | document_id, version, r2_key, sha256, file_name, mime, size, uploaded_by |
+| `document_reviews`* (org) | document_id, version, result, reason, actor_id. One per version, never by the uploader. |
+| `document_scans`* (org) | Planned, once a scanner is chosen: document_id, version, scanner, result |
 | `report_jobs` (org) | requested_by, kind, parameters_json, status, r2_key, expires_at, error |
 | `notifications` | user_id, org_id (nullable), event, payload_json, read_at |
 | `notification_preferences` | user_id, event, channel, enabled |

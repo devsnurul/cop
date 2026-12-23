@@ -15,7 +15,7 @@ export function LoginForm() {
       ]}
       onSubmit={async (values) => {
         const { mfaRequired } = await callApi("POST", "/auth/login", loginResultSchema, values);
-        openPage(mfaRequired ? "/two-step" : "/security");
+        openPage(mfaRequired ? "/two-step" : "/organizations");
       }}
     />
   );

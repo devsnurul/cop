@@ -81,7 +81,7 @@ export const requireSignIn: MiddlewareHandler<AppEnv> = async (c, next) => {
 function mustHaveCompletedMfa(session: CurrentSession) {
   if (session.mfaPending) throw new AppError(403, "MFA_REQUIRED", "Enter your 2FA code to continue.");
 }
-function mustBeRecent(session: CurrentSession) {
+export function mustBeRecent(session: CurrentSession) {
   if (Date.now() - session.verifiedAt > RECENT_MS) {
     throw new AppError(403, "STEP_UP_REQUIRED", "Confirm it is you to continue.");
   }

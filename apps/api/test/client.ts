@@ -21,7 +21,7 @@ export const testEnv = {
 } as unknown as Env;
 
 export const PASSWORD = "correct horse battery";
-export type Reply = { status: number; code?: string; data: Record<string, never> & { [key: string]: unknown }; headers: Headers };
+export type Reply = { status: number; code?: string; data: Record<string, never> & { [key: string]: unknown }; headers: Headers; text: string };
 
 /** One browser: it keeps its own cookies. */
 export class Client {
@@ -35,11 +35,11 @@ export class Client {
         redirect: "manual",
         headers: {
           origin: env.APP_URL,
-          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(body === undefined || body instanceof FormData ? {} : { "content-type": "application/json" }),
           ...(this.cookies.size ? { cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") } : {}),
           ...headers,
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }),
       }),
       testEnv,
       ctx,
@@ -58,6 +58,7 @@ export class Client {
       ...(json.error ? { code: json.error.code } : {}),
       data: json.data ?? {},
       headers: response.headers,
+      text,
     };
   }
   get = (path: string) => this.call("GET", path);

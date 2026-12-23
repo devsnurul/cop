@@ -86,7 +86,7 @@ D1 cannot hold a transaction open while code runs, so the guards in step 5 re-ch
 Approvals are one shared engine. Contributions, withdrawals, distributions and ownership changes do not write their own.
 
 - A policy is chosen by operation and conditions such as amount, then **copied into the request**. Later policy edits do not affect requests in progress.
-- The request stores a hash of the exact content. If the content changes, approvals are void.
+- The request stores the exact content, and a trigger stops it from changing.
 - One person counts once per request, across all steps and including delegation.
 - Changing a policy is itself an approved request, under the current policy.
 - When the final step is approved, the business action runs in the same batch.

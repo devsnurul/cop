@@ -3,12 +3,15 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { requestId, type RequestIdVariables } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
+import { MAX_FILE_BYTES } from "@cop/contracts";
 import { health } from "./health";
 import type { Access } from "./modules/authorization/access";
 import { authorization } from "./modules/authorization/routes";
 import { membership } from "./modules/membership/routes";
 import { organizations } from "./modules/organizations/routes";
 import { approvals } from "./modules/approvals/routes";
+import { documents } from "./modules/documents/routes";
+import { shareholders } from "./modules/shareholders/routes";
 import { authentication } from "./modules/authentication/routes";
 import type { CurrentSession } from "./modules/authentication/session";
 import { platformAdministration } from "./modules/platform-administration/routes";
@@ -38,12 +41,11 @@ export function createApp() {
       ms: Date.now() - start,
     });
   });
-  app.use(
-    bodyLimit({
-      maxSize: MAX_JSON_BYTES,
-      onError: (c) => c.json(errorBody(c.get("requestId"), "BODY_TOO_LARGE", "The request is too large."), 413),
-    }),
-  );
+  const limit = (maxSize: number) =>
+    bodyLimit({ maxSize, onError: (c) => c.json(errorBody(String(c.get("requestId")), "BODY_TOO_LARGE", "The request is too large."), 413) });
+  const [json, upload] = [limit(MAX_JSON_BYTES), limit(MAX_FILE_BYTES + MAX_JSON_BYTES)];
+  const isUpload = (type: string | undefined) => type?.startsWith("multipart/form-data") ?? false;
+  app.use((c, next) => (isUpload(c.req.header("content-type")) ? upload : json)(c, next));
 
   // Browsers send Origin on every state-changing request, so a missing one is refused too.
   app.use(async (c, next) => {
@@ -73,6 +75,8 @@ export function createApp() {
   app.route("/api/v1", approvals);
   app.route("/api/v1", organizations);
   app.route("/api/v1", membership);
+  app.route("/api/v1", shareholders);
+  app.route("/api/v1", documents);
   app.route("/api/v1", platformAdministration);
   app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "CoP API", version: "1" } });
   return app;

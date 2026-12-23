@@ -9,7 +9,7 @@ export default function Home() {
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">Combination of Power</h1>
         <p className="text-muted-foreground">
-          Shared investments, managed together. Accounts are ready. Organizations come next.
+          Shared investments, managed together.
         </p>
       </header>
       <div className="flex gap-3">

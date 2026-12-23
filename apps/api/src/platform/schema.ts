@@ -320,8 +320,13 @@ export const approvalRequests = sqliteTable(
     stepStartedAt: integer("step_started_at").notNull(),
     createdBy: text("created_by").notNull().references(() => users.id),
     createdAt: integer("created_at").notNull(),
+    remindedAt: integer("reminded_at"),
   },
-  (t) => [primaryKey({ columns: [t.orgId, t.id] }), index("approval_requests_status").on(t.orgId, t.status, t.createdAt)],
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("approval_requests_status").on(t.orgId, t.status, t.createdAt),
+    index("approval_requests_pending").on(t.stepStartedAt).where(sql`${t.status} = 'pending'`),
+  ],
 );
 
 export const approvalDecisions = sqliteTable(
@@ -397,5 +402,125 @@ export const applicationMessages = sqliteTable(
     primaryKey({ columns: [t.orgId, t.id] }),
     index("application_messages_application").on(t.orgId, t.applicationId),
     foreignKey({ columns: [t.orgId, t.applicationId], foreignColumns: [membershipApplications.orgId, membershipApplications.id] }),
+  ],
+);
+
+export const shareholders = sqliteTable(
+  "shareholders",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    // Null for someone without an account. A member is not a shareholder until this record is approved.
+    membershipId: text("membership_id"),
+    kind: text("kind", { enum: ["person", "entity"] }).notNull(),
+    legalName: text("legal_name").notNull(),
+    identityNumber: text("identity_number").notNull(),
+    status: text("status", { enum: ["pending", "active", "rejected"] }).notNull(),
+    approvalRequestId: text("approval_request_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    uniqueIndex("shareholders_membership").on(t.orgId, t.membershipId).where(sql`${t.status} <> 'rejected'`),
+    foreignKey({ columns: [t.orgId, t.membershipId], foreignColumns: [memberships.orgId, memberships.id] }),
+    foreignKey({ columns: [t.orgId, t.approvalRequestId], foreignColumns: [approvalRequests.orgId, approvalRequests.id] }),
+  ],
+);
+
+export const shareholderRepresentatives = sqliteTable(
+  "shareholder_representatives",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    shareholderId: text("shareholder_id").notNull(),
+    kind: text("kind", { enum: ["nominee", "authorized"] }).notNull(),
+    name: text("name").notNull(),
+    relation: text("relation").notNull(),
+    shareBp: integer("share_bp"),
+    createdAt: integer("created_at").notNull(),
+    endedAt: integer("ended_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("shareholder_representatives_shareholder").on(t.orgId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+  ],
+);
+
+export const documents = sqliteTable(
+  "documents",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    kind: text("kind", { enum: ["identity", "agreement", "organization", "other"] }).notNull(),
+    title: text("title").notNull(),
+    shareholderId: text("shareholder_id"),
+    currentVersion: integer("current_version").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("documents_shareholder").on(t.orgId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+  ],
+);
+
+export const documentVersions = sqliteTable(
+  "document_versions",
+  {
+    orgId: text("org_id").notNull(),
+    documentId: text("document_id").notNull(),
+    version: integer("version").notNull(),
+    // Random, so it says nothing about the content.
+    r2Key: text("r2_key").notNull(),
+    sha256: text("sha256").notNull(),
+    fileName: text("file_name").notNull(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    uploadedBy: text("uploaded_by").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.documentId, t.version] }),
+    foreignKey({ columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+  ],
+);
+
+export const documentReviews = sqliteTable(
+  "document_reviews",
+  {
+    orgId: text("org_id").notNull(),
+    documentId: text("document_id").notNull(),
+    version: integer("version").notNull(),
+    result: text("result", { enum: ["verified", "rejected"] }).notNull(),
+    reason: text("reason").notNull(),
+    actorId: text("actor_id").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.documentId, t.version] }),
+    foreignKey({ columns: [t.orgId, t.documentId, t.version], foreignColumns: [documentVersions.orgId, documentVersions.documentId, documentVersions.version] }),
+  ],
+);
+
+export const agreements = sqliteTable(
+  "agreements",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    shareholderId: text("shareholder_id").notNull(),
+    title: text("title").notNull(),
+    // The exact file that was signed. A later version does not change what was agreed.
+    documentId: text("document_id").notNull(),
+    documentVersion: integer("document_version").notNull(),
+    signedOn: text("signed_on").notNull(),
+    effectiveFrom: text("effective_from").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("agreements_shareholder").on(t.orgId, t.shareholderId),
+    foreignKey({ columns: [t.orgId, t.shareholderId], foreignColumns: [shareholders.orgId, shareholders.id] }),
+    foreignKey({ columns: [t.orgId, t.documentId, t.documentVersion], foreignColumns: [documentVersions.orgId, documentVersions.documentId, documentVersions.version] }),
   ],
 );

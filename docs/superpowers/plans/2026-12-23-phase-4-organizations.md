@@ -12,8 +12,8 @@
 
 - [x] **4A. Approval engine:** policies by amount, steps, several approvers per step, delegation, cancel, policy changes as requests
 - [x] **4B. Organizations and members:** create, list, switch, settings, applications, suspend and end
-- [ ] **4C. Shareholders and documents:** registration, agreements, private versioned files, field visibility
-- [ ] **4D. Screens and the isolation test** that calls every organization endpoint as an outsider
+- [x] **4C. Shareholders and documents:** registration, agreements, private versioned files, field visibility
+- [x] **4D. Screens and the isolation test** that calls every organization endpoint as an outsider
 
 ## Rules that cannot be switched off
 

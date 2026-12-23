@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** What can need approval. Phase 5 adds money movements. */
-export const OPERATIONS = ["approval_policy", "organization_security", "membership_application"] as const;
+export const OPERATIONS = ["approval_policy", "organization_security", "membership_application", "shareholder_registration"] as const;
 export const operationSchema = z.enum(OPERATIONS);
 export type Operation = z.infer<typeof operationSchema>;
 
@@ -44,6 +44,12 @@ export const delegationInputSchema = z
   .object({ toMembershipId: z.string().max(64), operation: operationSchema.nullable().default(null), startsAt: z.iso.datetime(), endsAt: z.iso.datetime() })
   .refine((d) => Date.parse(d.endsAt) > Math.max(Date.now(), Date.parse(d.startsAt)), { path: ["endsAt"], message: "The end must be in the future and after the start." })
   .refine((d) => Date.parse(d.endsAt) - Date.parse(d.startsAt) <= 90 * 86_400_000, { path: ["endsAt"], message: "Delegate for at most 90 days." });
+
+export const delegationSchema = z.object({
+  id: z.string(), fromMembershipId: z.string(), fromName: z.string(), toName: z.string(), operation: operationSchema.nullable(),
+  startsAt: z.iso.datetime(), endsAt: z.iso.datetime(),
+});
+export type Delegation = z.infer<typeof delegationSchema>;
 
 export const approvalRequestSchema = z.object({
   id: z.string(),

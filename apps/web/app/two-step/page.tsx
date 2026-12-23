@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { callApi, messageOf, openPage } from "@/lib/api";
 
-const finish = () => openPage("/security");
+const finish = () => openPage("/organizations");
 
 export default function Page() {
   const [useRecovery, setUseRecovery] = useState(false);

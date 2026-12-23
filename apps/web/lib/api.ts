@@ -21,7 +21,7 @@ export class ApiFailure extends Error {
 const UNREACHABLE = "The server can't be reached. Check your connection and try again.";
 
 export async function callApi<T extends ZodType>(
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   schema: T,
   body?: unknown,
@@ -31,7 +31,11 @@ export async function callApi<T extends ZodType>(
   try {
     const res = await fetch(`/api/v1${path}`, {
       method,
-      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      ...(body === undefined
+        ? {}
+        : body instanceof FormData
+          ? { body }
+          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
     ok = res.ok;
     json = await res.json();

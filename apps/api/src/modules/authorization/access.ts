@@ -123,3 +123,10 @@ export async function authorize(
   }).run();
   throw new AppError(403, decision.reason === "DENIED" ? "NOT_ALLOWED" : decision.reason, MESSAGES[decision.reason]);
 }
+
+/** For lists. Each row is still checked on its own, so a person with a narrow permission sees a short list. */
+export async function mustHold(c: Parameters<typeof authorize>[0], permission: Permission): Promise<Access> {
+  const access = c.get("access");
+  if (access.rules.some((rule) => rule.permission === permission && rule.effect === "allow")) return access;
+  return authorize(c, permission, {});
+}

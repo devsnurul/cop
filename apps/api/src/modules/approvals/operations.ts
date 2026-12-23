@@ -1,12 +1,13 @@
 import type { Operation, Permission, Tiers } from "@cop/contracts";
 import { closeApplication, type ApplicationPayload } from "../membership/applications";
+import { closeRegistration } from "../shareholders/service";
 
 export type ApprovedRequest = { orgId: string; id: string; payload: unknown };
 type Definition = {
   permission: Permission;
   /** Runs in the same batch as the final approval, so both happen or neither does. */
   onApprove: (db: D1Database, request: ApprovedRequest) => D1PreparedStatement[];
-  /** Runs in the same batch as a rejection. */
+  /** Runs in the same batch as a rejection, or when the creator withdraws the request. */
   onReject?: (db: D1Database, request: ApprovedRequest, reason: string) => D1PreparedStatement[];
 };
 
@@ -29,6 +30,11 @@ export const OPERATION_DEFINITIONS: Record<Operation, Definition> = {
     permission: "application.approve",
     onApprove: (db, { orgId, payload }) => closeApplication(db, orgId, payload as ApplicationPayload, "approved"),
     onReject: (db, { orgId, payload }, reason) => closeApplication(db, orgId, payload as ApplicationPayload, "rejected", reason),
+  },
+  shareholder_registration: {
+    permission: "shareholder.approve",
+    onApprove: (db, { orgId, payload }) => closeRegistration(db, orgId, payload, "active"),
+    onReject: (db, { orgId, payload }) => closeRegistration(db, orgId, payload, "rejected"),
   },
   organization_security: {
     permission: "approval_policy.approve",

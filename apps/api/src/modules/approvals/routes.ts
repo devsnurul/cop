@@ -60,6 +60,10 @@ export const approvals = new OpenAPIHono<AppEnv>({ defaultHook })
     await c.env.DB.batch(request.statements);
     return reply(c, { id: request.id });
   })
+  .openapi(
+    createRoute({ method: "get", path: `${base}/delegations`, summary: "Delegations from me and to me", middleware: requireMember, request: { params: org }, responses: responds(z.array(contracts.delegationSchema)) }),
+    async (c) => reply(c, await service.listDelegations(c.env.DB, c.get("access"))),
+  )
   .openapi(write(`${base}/delegations`, "Let someone decide for me", org, contracts.delegationInputSchema, contracts.createdSchema), async (c) =>
     reply(c, await service.addDelegation(c.env.DB, auditContext(c), c.get("access"), c.req.valid("json"))),
   )

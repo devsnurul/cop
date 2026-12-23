@@ -7,7 +7,7 @@ import { SimpleForm } from "@/components/simple-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { callApi, messageOf } from "@/lib/api";
-import { useStepUp } from "./step-up";
+import { useStepUp } from "@/components/step-up";
 
 export function TwoFactor({ enabled, codesLeft }: { enabled: boolean; codesLeft: number }) {
   const stepUp = useStepUp();

@@ -1,95 +1,19 @@
 "use client";
 
-import { changePasswordSchema, doneSchema, emailSchema, meSchema, providersSchema, redirectSchema, sessionListSchema, type Me } from "@cop/contracts";
+import { changePasswordSchema, doneSchema, emailSchema, providersSchema, redirectSchema, sessionListSchema, type Me } from "@cop/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState } from "react";
+import { Failure, Section } from "@/components/app-ui";
+import { SignedIn } from "@/components/signed-in";
 import { SimpleForm } from "@/components/simple-form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useStepUp } from "@/components/step-up";
+import { TwoFactor } from "@/components/two-factor";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { callApi, codeOf, messageOf, openPage } from "@/lib/api";
-import { StepUp, stepUpMethod, useStepUp } from "./step-up";
-import { TwoFactor } from "./two-factor";
-
-const REDIRECTS: Record<string, string> = { UNAUTHENTICATED: "/login", MFA_REQUIRED: "/two-step" };
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>{title}</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
-    </Card>
-  );
-}
-
-const Failure = ({ error }: { error: unknown }) =>
-  error ? (
-    <Alert variant="destructive">
-      <AlertDescription>{messageOf(error)}</AlertDescription>
-    </Alert>
-  ) : null;
+import { callApi } from "@/lib/api";
 
 export default function Page() {
-  const me = useQuery({
-    queryKey: ["me"],
-    queryFn: () => callApi("GET", "/users/me", meSchema),
-    retry: (count, error) => codeOf(error) === "UNREACHABLE" && count < 2,
-  });
-  const code = codeOf(me.error);
-  const redirect = code ? REDIRECTS[code] : undefined;
-  useEffect(() => {
-    if (redirect) window.location.replace(redirect);
-  }, [redirect]);
-
-  return (
-    <main className="mx-auto max-w-2xl space-y-6 px-6 py-12">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Account security</h1>
-          {me.data && <p className="text-muted-foreground">{me.data.email}</p>}
-        </div>
-        <SignOut />
-      </header>
-      {code === "MFA_SETUP_REQUIRED" ? (
-        <Section title="Set up 2FA to continue">
-          <TwoFactor enabled={false} codesLeft={0} />
-        </Section>
-      ) : me.isPending || redirect ? (
-        <div role="status" aria-label="Loading" className="space-y-6">
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-40 w-full" />
-        </div>
-      ) : me.isError ? (
-        <>
-          <Failure error={me.error} />
-          <Button variant="outline" onClick={() => void me.refetch()}>
-            Try again
-          </Button>
-        </>
-      ) : (
-        <StepUp method={stepUpMethod(me.data)}>
-          <Settings me={me.data} />
-        </StepUp>
-      )}
-    </main>
-  );
-}
-
-function SignOut() {
-  const signOut = useMutation({
-    mutationFn: () => callApi("POST", "/auth/logout", doneSchema),
-    onSuccess: () => openPage("/login"),
-  });
-  return (
-    <Button variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-      {signOut.isError ? "Try to sign out again" : "Sign out"}
-    </Button>
-  );
+  return <SignedIn title="My account">{(me) => <Settings me={me} />}</SignedIn>;
 }
 
 function Settings({ me }: { me: Me }) {

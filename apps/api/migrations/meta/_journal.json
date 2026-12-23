@@ -43,6 +43,13 @@
       "when": 1798044568528,
       "tag": "0005_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798045166288,
+      "tag": "0006_shareholders_documents",
+      "breakpoints": true
     }
   ]
 }

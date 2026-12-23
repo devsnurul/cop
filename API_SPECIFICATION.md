@@ -72,8 +72,8 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 |---|---|
 | `/` | read, update settings and policies |
 | `/membership-applications` | list, request information. Approve or reject under `/approvals`. |
-| `/memberships` | list, read, suspend, end, assign roles |
-| `/shareholders` | register, read, update, verify, agreements, statement |
+| `/memberships` | list, change status. Roles are under `/permissions`. |
+| `/shareholders` | list, register, read, representatives, agreements. Approve under `/approvals`. Statement in Phase 6. |
 | `/ownership` | share classes, issue, transfer, holdings on a date, history, dilution preview |
 | `/funds` | pooled funds: create, holdings, performance |
 | `/investments` | create, allocate, value, record income and expense, exit, participants |
@@ -87,7 +87,7 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/approvals` | list, decide, cancel, `policies`, `security` (the 2FA rule), `delegations` |
 | `/analytics` | organization, investment, shareholder |
 | `/reports` | request, status, download |
-| `/documents` | upload, versions, download link |
+| `/documents` | list, upload, versions, review, download link |
 | `/permissions` | `me`, roles, and each member's roles and grants |
 | `/audit-logs` | search, export |
 

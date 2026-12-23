@@ -61,7 +61,7 @@ export const BUILT_IN_ROLES = {
     name: "Shareholder",
     rules: own(
       "shareholder.read", "ownership.read", "contribution.read", "contribution.create", "withdrawal.read", "withdrawal.create",
-      "payment.read", "payment.create", "distribution.read", "document.read", "document.create",
+      "payment.read", "payment.create", "distribution.read", "document.read", "document.create", "identity_document.read",
     ),
   },
   read_only: { name: "Read-only", rules: only("report.read") },

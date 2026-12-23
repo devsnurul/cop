@@ -1,0 +1,97 @@
+"use client";
+
+import { organizationDetailsSchema, ruleSchema, type OrganizationDetails, type Permission } from "@cop/contracts";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useParams, usePathname } from "next/navigation";
+import { createContext, use, type ReactNode } from "react";
+import { z, type ZodType } from "zod";
+import { Failure } from "@/components/app-ui";
+import { useMe } from "@/components/signed-in";
+import { Skeleton } from "@/components/ui/skeleton";
+import { callApi, codeOf } from "@/lib/api";
+
+type Current = {
+  organization: OrganizationDetails;
+  userId: string;
+  /** Only decides what to show. The API checks every action itself. */
+  can: (permission: Permission) => boolean;
+};
+const OrganizationContext = createContext<Current | null>(null);
+
+export function useOrganization(): Current {
+  const current = use(OrganizationContext);
+  if (!current) throw new Error("Use this inside an organization page");
+  return current;
+}
+
+/** The organization is part of every key, so switching never shows another organization's data. */
+export function useOrgQuery<T extends ZodType>(path: string, schema: T, enabled = true) {
+  const { organization } = useOrganization();
+  return useQuery({
+    queryKey: ["organization", organization.id, path],
+    queryFn: () => callApi("GET", `/organizations/${organization.id}${path}`, schema),
+    enabled,
+    retry: (count, error) => codeOf(error) === "UNREACHABLE" && count < 2,
+  });
+}
+
+const PAGES: { path: string; label: string; needs: Permission | null }[] = [
+  { path: "", label: "Overview", needs: null },
+  { path: "/approvals", label: "Approvals", needs: null },
+  { path: "/members", label: "Members", needs: "member.read" },
+  { path: "/shareholders", label: "Shareholders", needs: "shareholder.read" },
+  { path: "/documents", label: "Documents", needs: null },
+  { path: "/roles", label: "Roles", needs: "role.read" },
+];
+
+export function OrganizationFrame({ children }: { children: ReactNode }) {
+  const { orgId } = useParams<{ orgId: string }>();
+  const pathname = usePathname();
+  const me = useMe();
+  const base = `/organizations/${orgId}`;
+  const load = useQuery({
+    queryKey: ["organization", orgId],
+    queryFn: async () => {
+      const [organization, rules] = await Promise.all([callApi("GET", base, organizationDetailsSchema), callApi("GET", `${base}/permissions/me`, z.array(ruleSchema))]);
+      return { organization, rules };
+    },
+    retry: false,
+  });
+  if (load.isPending || !me.data) return <Skeleton role="status" aria-label="Loading" className="h-40 w-full" />;
+  if (load.isError) {
+    return (
+      <>
+        <Failure error={load.error} />
+        <p>
+          <Link href={codeOf(load.error) === "MFA_SETUP_REQUIRED" ? "/security" : "/organizations"} className="underline underline-offset-4">
+            {codeOf(load.error) === "MFA_SETUP_REQUIRED" ? "Set up 2FA" : "Back to your organizations"}
+          </Link>
+        </p>
+      </>
+    );
+  }
+  const { organization, rules } = load.data;
+  const can = (permission: Permission) => rules.some((rule) => rule.permission === permission && rule.effect === "allow");
+  return (
+    <OrganizationContext value={{ organization, userId: me.data.id, can }}>
+      <h1 className="text-2xl font-semibold tracking-tight">{organization.name}</h1>
+      <nav aria-label="Organization" className="flex flex-wrap gap-x-5 gap-y-2 border-b text-sm">
+        {PAGES.filter((page) => !page.needs || can(page.needs)).map((page) => {
+          const current = page.path === "" ? pathname === base : pathname.startsWith(base + page.path);
+          return (
+            <Link
+              key={page.path}
+              href={base + page.path}
+              aria-current={current ? "page" : undefined}
+              className={`-mb-px border-b-2 pb-2 ${current ? "border-primary font-medium" : "text-muted-foreground hover:text-foreground border-transparent"}`}
+            >
+              {page.label}
+            </Link>
+          );
+        })}
+      </nav>
+      {children}
+    </OrganizationContext>
+  );
+}

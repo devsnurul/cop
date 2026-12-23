@@ -116,7 +116,8 @@ export async function deleteRole(db: D1Database, ctx: AuditContext, access: Acce
   if (used) throw new AppError(409, "ROLE_IN_USE", "Remove this role from everyone first.");
   const inPolicy = await db
     .prepare(
-      `SELECT 1 FROM approval_policies WHERE org_id = ?1 AND instr(tiers_json, ?2) > 0
+      `SELECT 1 FROM approval_policies p WHERE org_id = ?1 AND instr(tiers_json, ?2) > 0
+         AND version = (SELECT MAX(version) FROM approval_policies WHERE org_id = ?1 AND operation = p.operation)
        UNION ALL SELECT 1 FROM approval_requests WHERE org_id = ?1 AND status = 'pending' AND instr(steps_json, ?2) > 0 LIMIT 1`,
     )
     .bind(access.orgId, JSON.stringify(id))
