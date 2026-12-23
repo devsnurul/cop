@@ -289,3 +289,113 @@ export const accountRecoveries = sqliteTable(
     check("account_recoveries_two_people", sql`${t.approvedBy1} <> ${t.approvedBy2} AND ${t.approvedBy1} <> ${t.userId} AND ${t.approvedBy2} <> ${t.userId}`),
   ],
 );
+
+/** Every version is kept. The highest version of an operation is in force. */
+export const approvalPolicies = sqliteTable(
+  "approval_policies",
+  {
+    orgId: orgId(),
+    operation: text("operation").notNull(),
+    version: integer("version").notNull(),
+    tiersJson: text("tiers_json").notNull(),
+    requestId: text("request_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.operation, t.version] })],
+);
+
+export const approvalRequests = sqliteTable(
+  "approval_requests",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    operation: text("operation").notNull(),
+    // The exact content being approved, and the steps in force when it was made. Triggers keep both fixed.
+    payloadJson: text("payload_json").notNull(),
+    stepsJson: text("steps_json").notNull(),
+    subjectIdsJson: text("subject_ids_json").notNull(),
+    amount: integer("amount"),
+    status: text("status", { enum: ["pending", "approved", "rejected", "cancelled"] }).notNull().default("pending"),
+    currentStep: integer("current_step").notNull().default(0),
+    stepStartedAt: integer("step_started_at").notNull(),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.id] }), index("approval_requests_status").on(t.orgId, t.status, t.createdAt)],
+);
+
+export const approvalDecisions = sqliteTable(
+  "approval_decisions",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    requestId: text("request_id").notNull(),
+    stepNo: integer("step_no").notNull(),
+    actorId: text("actor_id").notNull().references(() => users.id),
+    // Whose authority is used: the actor, or the person who delegated to them.
+    authorityId: text("authority_id").notNull().references(() => users.id),
+    decision: text("decision", { enum: ["approve", "reject"] }).notNull(),
+    reason: text("reason").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    uniqueIndex("approval_decisions_actor").on(t.orgId, t.requestId, t.actorId),
+    uniqueIndex("approval_decisions_authority").on(t.orgId, t.requestId, t.authorityId),
+    foreignKey({ columns: [t.orgId, t.requestId], foreignColumns: [approvalRequests.orgId, approvalRequests.id] }),
+  ],
+);
+
+export const approvalDelegations = sqliteTable(
+  "approval_delegations",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    fromMembershipId: text("from_membership_id").notNull(),
+    toMembershipId: text("to_membership_id").notNull(),
+    operation: text("operation"),
+    startsAt: integer("starts_at").notNull(),
+    endsAt: integer("ends_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("approval_delegations_to").on(t.orgId, t.toMembershipId),
+    foreignKey({ columns: [t.orgId, t.fromMembershipId], foreignColumns: [memberships.orgId, memberships.id] }),
+    foreignKey({ columns: [t.orgId, t.toMembershipId], foreignColumns: [memberships.orgId, memberships.id] }),
+  ],
+);
+
+export const membershipApplications = sqliteTable(
+  "membership_applications",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    userId: text("user_id").notNull().references(() => users.id),
+    approvalRequestId: text("approval_request_id").notNull(),
+    status: text("status", { enum: ["submitted", "info_requested", "approved", "rejected", "withdrawn"] }).notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    uniqueIndex("membership_applications_one_open").on(t.orgId, t.userId).where(sql`${t.status} IN ('submitted', 'info_requested')`),
+    index("membership_applications_user").on(t.userId),
+    foreignKey({ columns: [t.orgId, t.approvalRequestId], foreignColumns: [approvalRequests.orgId, approvalRequests.id] }),
+  ],
+);
+
+export const applicationMessages = sqliteTable(
+  "application_messages",
+  {
+    orgId: text("org_id").notNull(),
+    id: text("id").notNull(),
+    applicationId: text("application_id").notNull(),
+    authorId: text("author_id").notNull().references(() => users.id),
+    body: text("body").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("application_messages_application").on(t.orgId, t.applicationId),
+    foreignKey({ columns: [t.orgId, t.applicationId], foreignColumns: [membershipApplications.orgId, membershipApplications.id] }),
+  ],
+);

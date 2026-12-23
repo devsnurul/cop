@@ -61,6 +61,7 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/auth/email-change/*` | request, confirm, cancel |
 | `/users/me` | profile (not email), sessions, linked identities, notification preferences |
 | `/organizations` | list mine, create |
+| `/membership-applications` | my applications: apply by short name, answer, withdraw |
 | `/notifications` | list, mark read |
 | `/webhooks/payments/{connectionId}` | provider callbacks. The connection identifies the organization and its signing key. |
 | `/health` | service status |
@@ -70,7 +71,7 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | Path | Operations |
 |---|---|
 | `/` | read, update settings and policies |
-| `/membership-applications` | submit, list, approve, reject, request information |
+| `/membership-applications` | list, request information. Approve or reject under `/approvals`. |
 | `/memberships` | list, read, suspend, end, assign roles |
 | `/shareholders` | register, read, update, verify, agreements, statement |
 | `/ownership` | share classes, issue, transfer, holdings on a date, history, dilution preview |
@@ -83,7 +84,7 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/transactions` | payments: initiate, upload evidence, verify, refund |
 | `/accounting` | accounts, journal entries, post, reverse, ledger, periods, close, reopen, reconciliation |
 | `/distributions` | calculate, submit, schedule, pay, statements |
-| `/approvals` | my pending requests, decide, policies, delegations |
+| `/approvals` | list, decide, cancel, `policies`, `security` (the 2FA rule), `delegations` |
 | `/analytics` | organization, investment, shareholder |
 | `/reports` | request, status, download |
 | `/documents` | upload, versions, download link |

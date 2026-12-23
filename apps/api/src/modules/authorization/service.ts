@@ -19,7 +19,7 @@ function mustHold(access: Access, rules: Rule[]) {
 }
 
 /** Nobody changes their own access, or that of someone who can do more than they can. */
-async function mustManage(db: D1Database, access: Access, membershipId: string) {
+export async function mustManage(db: D1Database, access: Access, membershipId: string) {
   if (membershipId === access.membershipId) {
     throw new AppError(403, "OWN_RECORD", "Someone else must change your access.");
   }
@@ -114,6 +114,14 @@ export async function deleteRole(db: D1Database, ctx: AuditContext, access: Acce
   if (role.builtIn) throw new AppError(409, "BUILT_IN_ROLE", "Built-in roles cannot be deleted.");
   const used = await db.prepare("SELECT 1 FROM membership_roles WHERE org_id = ? AND role_id = ?").bind(access.orgId, id).first();
   if (used) throw new AppError(409, "ROLE_IN_USE", "Remove this role from everyone first.");
+  const inPolicy = await db
+    .prepare(
+      `SELECT 1 FROM approval_policies WHERE org_id = ?1 AND instr(tiers_json, ?2) > 0
+       UNION ALL SELECT 1 FROM approval_requests WHERE org_id = ?1 AND status = 'pending' AND instr(steps_json, ?2) > 0 LIMIT 1`,
+    )
+    .bind(access.orgId, JSON.stringify(id))
+    .first();
+  if (inPolicy) throw new AppError(409, "ROLE_IN_USE", "An approval policy uses this role.");
   // A role assigned in the meantime is protected by the foreign key.
   await db.batch([
     db.prepare("DELETE FROM roles WHERE org_id = ? AND id = ?").bind(access.orgId, id),

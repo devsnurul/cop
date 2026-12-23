@@ -45,8 +45,8 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 | `organizations` | name, slug, legal_type, status, base_currency, timezone, fiscal_year_start |
 | `org_policies` (org) | key, value_json, version (2FA enforcement, retention, maximum valuation age) |
 | `memberships` (org) | user_id, status, department, joined_at, ended_at; unique (org_id, user_id) |
-| `membership_applications` (org) | user_id, status, form_json, reviewer_id, decision_reason |
-| `membership_events`* (org) | membership_id, from_status, to_status, actor_id, reason |
+| `membership_applications` (org) | user_id, approval_request_id, status; one open per person. The approval holds the reviewer and reason. |
+| `application_messages` (org) | application_id, author_id, body |
 | `roles` (org) | name, system_key, parent_role_id |
 | `role_permissions` (org) | role_id, permission, effect (`allow`/`deny`), conditions_json |
 | `membership_roles` (org) | membership_id, role_id, scope_type, scope_id, expires_at |
@@ -122,9 +122,8 @@ Receivables, payables, expenses and income are journal entries on mapped account
 
 | Table | Main columns |
 |---|---|
-| `approval_policies` (org) | operation, conditions_json (such as amount range), priority, version |
-| `approval_policy_steps` (org) | policy_id, step_no, approver_role_id, required_count, deadline_hours |
-| `approval_requests` (org) | operation, resource_type, resource_id, content_hash, amount, policy_snapshot_json, status, current_step, step_started_at, created_by |
+| `approval_policies`* (org) | operation, version, tiers_json (amount limits, each with its steps: role, required count, deadline), request_id. The highest version is in force. |
+| `approval_requests` (org) | operation, payload_json (the exact content, fixed by a trigger, so no separate hash), steps_json, subject_ids_json, amount, status, current_step, step_started_at, created_by |
 | `approval_decisions`* (org) | request_id, step_no, actor_id, authority_id, decision, reason; unique (request_id, actor_id) and (request_id, authority_id) |
 | `approval_delegations` (org) | from_membership_id, to_membership_id, operation, starts_at, ends_at |
 

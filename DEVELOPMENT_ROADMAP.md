@@ -7,7 +7,7 @@ This is the project's progress tracker. A box is ticked only when the work exist
 | 1. Discovery and architecture | Approved 2026-12-23. Q1 and Q7 to Q10 still open. |
 | 2. Foundation | Built. Deployment waits for a Cloudflare account. |
 | 3. Authentication and access | Built. Real Google sign-in and email delivery need accounts. |
-| 4. Organizations and membership | Not started |
+| 4. Organizations and membership | In progress. The API for organizations, members, applications and approvals is built. |
 | 5. Financial core | Not started |
 | 6. Financial intelligence | Not started |
 | 7. Completion | Not started |
@@ -55,11 +55,13 @@ This is the project's progress tracker. A box is ticked only when the work exist
 
 ## Phase 4: Organizations and membership
 
-- [ ] Organizations, policies, switching
+- [x] Organizations, policies, switching (API)
 - [ ] Screens for roles, grants and 2FA resets
 - [ ] Field-level visibility (ACL-3), moved here from Phase 3 because no record needs it yet
-- [ ] Applications and review
-- [ ] Approval engine
+- [x] Applications and review (API)
+- [x] Approval engine (API): amounts, steps, several approvers, delegation
+- [ ] Emails to approvers for new and overdue requests
+- [ ] Screens for organizations, members, applications and approvals
 - [ ] Shareholder registration and agreements
 - [ ] Documents
 
