@@ -64,7 +64,7 @@ export const ORG_PAGES: { group: string | null; pages: OrgPage[] }[] = [
     pages: [
       { path: "/documents", label: "Documents", about: "Private files, with a second person checking each one.", needs: null, icon: FolderClosed },
       { path: "/audit", label: "Audit log", about: "Who did what, and when.", needs: "audit_log.read", icon: ScrollText },
-      { path: "/settings", label: "Settings", about: "Details, rules, announcements, and API and AI access.", needs: null, icon: Settings },
+      { path: "/settings", label: "Settings", about: "Details, rules, announcements, email and SMS, and API and AI access.", needs: null, icon: Settings },
     ],
   },
 ];

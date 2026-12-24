@@ -117,7 +117,7 @@ function Account({ channel, provider, service }: { channel: MessageChannel; prov
   const { name, key, sender } = INFO[provider];
   return (
     <>
-      <p className="text-sm">Get the {key.toLowerCase()} from your account at {name}. <Site provider={provider} />. It is stored encrypted, and nobody can read it here again.</p>
+      <p className="text-sm">Get the {key === "API key" ? key : "auth token"} from your account at {name}. <Site provider={provider} />. It is stored encrypted, and nobody can read it here again.</p>
       <SaveForm
         schema={form}
         submitLabel="Save"
