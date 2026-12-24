@@ -74,7 +74,7 @@ First comment: *৩৩.৩৩%. ৩৭.৫% ধরলে আগের সদস�
 > It is a trial version. The security test and the accountant's review are still ahead, so it is not for real money yet. If you are an accountant, an auditor or a security tester in Bangladesh, I would value your criticism.
 >
 > The sums, step by step: https://jointventure.space/profit-sharing
-> The code: https://github.com/devsnurul/cop
+> The code: https://github.com/devsnurul/jointventure
 
 ## WhatsApp
 
@@ -112,7 +112,7 @@ Only when sign-in is open to everyone.
 Only when people can try it without an invitation. Post it yourself and answer every comment. Don't ask anyone to vote.
 
 - **Title:** `Show HN: Open-source double-entry records for groups that pool money`
-- **Text:** I built this for investment groups and clubs in Bangladesh, where shared money often lives in one person's notebook. Amounts are integers in poisha. Posted entries can't be edited, only reversed, and the database enforces that. The person who makes a request can never approve it, whatever their role. New members buy units at the current net asset value, and only realized profit can be distributed. It runs on Cloudflare Workers and D1, the public pages ship no script files, and the license is AGPL-3.0. There has been no independent security test yet, so please don't use it for real money. I'd like to hear where the accounting model breaks. Code: https://github.com/devsnurul/cop
+- **Text:** I built this for investment groups and clubs in Bangladesh, where shared money often lives in one person's notebook. Amounts are integers in poisha. Posted entries can't be edited, only reversed, and the database enforces that. The person who makes a request can never approve it, whatever their role. New members buy units at the current net asset value, and only realized profit can be distributed. It runs on Cloudflare Workers and D1, the public pages ship no script files, and the license is AGPL-3.0. There has been no independent security test yet, so please don't use it for real money. I'd like to hear where the accounting model breaks. Code: https://github.com/devsnurul/jointventure
 
 ## 30 days
 

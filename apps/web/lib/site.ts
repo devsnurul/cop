@@ -5,7 +5,7 @@ import { GUIDES, type Guide } from "./guides";
 export const SITE_URL = (process.env.SITE_URL || "https://jointventure.space").replace(/\/+$/, "");
 export const IS_STAGING = SITE_URL.includes("staging");
 export const SITE_NAME = "Joint Venture";
-export const SOURCE_URL = "https://github.com/devsnurul/cop";
+export const SOURCE_URL = "https://github.com/devsnurul/jointventure";
 export const DESCRIPTION = "Free, open-source records for investment groups, clubs, somitis and associations in Bangladesh: who paid, who owns what and where the money went.";
 
 /** Until Google approves the sign-in screen. Change the words here when everyone can sign in. */
