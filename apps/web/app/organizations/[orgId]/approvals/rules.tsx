@@ -4,7 +4,7 @@ import { createdSchema, formatTaka, parseTaka, policyListSchema, type Operation,
 import { useState } from "react";
 import { ActionButton, Loaded } from "@/components/app-ui";
 import { Filters, matches, Search } from "@/components/filters";
-import { BOX } from "@/components/finance";
+import { BOX, Table } from "@/components/finance";
 import { notify } from "@/components/notice";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { PanelButton, useClosePanel } from "@/components/panel";
@@ -16,6 +16,7 @@ export function Rules({ roles }: { roles: Role[] }) {
   const { can } = useOrganization();
   const policies = useOrgQuery("/approvals/policies", policyListSchema);
   const [text, setText] = useState("");
+  const change = can("approval_policy.create");
   return (
     <>
       <p className="text-muted-foreground text-sm">Nobody can approve their own request, and one person counts once. These two rules can&apos;t be changed.</p>
@@ -27,26 +28,15 @@ export function Rules({ roles }: { roles: Role[] }) {
               const list = all.filter((p) => matches(NAMES[p.operation], text));
               if (list.length === 0) return <p role="status" className="text-muted-foreground">No rule has these words.</p>;
               return (
-                <div className="overflow-x-auto" role="region" aria-label="Approval rules" tabIndex={0}>
-                  <table className="w-full min-w-xl text-left text-sm">
-                    <thead className="text-muted-foreground border-b">
-                      <tr>
-                        <th scope="col" className="w-1/3 py-2.5 pr-6 font-medium">Request</th>
-                        <th scope="col" className="py-2.5 font-medium">Who must agree</th>
-                        {can("approval_policy.create") && <th scope="col" className="py-2.5"><span className="sr-only">Change</span></th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.map((policy) => (
-                        <tr key={policy.operation} className="border-b align-top last:border-0">
-                          <th scope="row" className="py-3 pr-6 font-medium">{NAMES[policy.operation]}</th>
-                          <td className="text-muted-foreground py-3">{describeTiers(policy.tiers, roles)}</td>
-                          {can("approval_policy.create") && <td className="py-2 pl-6 text-right"><PanelButton label="Change" about={NAMES[policy.operation]} title="Change this rule" wide><ChangeRule operation={policy.operation} tiers={policy.tiers} roles={roles} /></PanelButton></td>}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Table
+                  text
+                  head={["Request", "Who must agree", ...(change ? [""] : [])]}
+                  keys={list.map((p) => p.operation)}
+                  rows={list.map((p) => [
+                    <span key="name" className="font-medium">{NAMES[p.operation]}</span>, describeTiers(p.tiers, roles),
+                    ...(change ? [<PanelButton key="change" label="Change" about={NAMES[p.operation]} title="Change this rule" wide><ChangeRule operation={p.operation} tiers={p.tiers} roles={roles} /></PanelButton>] : []),
+                  ])}
+                />
               );
             }}
           </Loaded>

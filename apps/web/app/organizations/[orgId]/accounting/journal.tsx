@@ -77,11 +77,14 @@ function EntryRow({ entry, base }: { entry: Entry; base: string }) {
           <Badge variant="outline">{SOURCES[entry.sourceType] ?? entry.sourceType}</Badge>
         </div>
       </div>
+      {/* Equal columns, so the amounts of all entries stand under each other. */}
+      <div className="sm:[&_table]:table-fixed">
       <Table
         head={["Account", "Debit", "Credit"]}
         rows={entry.lines.map((l) => [`${l.accountCode} ${l.accountName}`, show(l.debit), show(l.credit)])}
         {...(entry.lines.length > 2 && { foot: ["Total", formatTaka(add(entry.lines.map((l) => l.debit)).toString()), formatTaka(add(entry.lines.map((l) => l.credit)).toString())] })}
       />
+      </div>
       {entry.sourceType === "manual" && !entry.reversed && can("journal_entry.create") && (
         <PanelButton label="Reverse" about={`entry ${entry.entryNo}`} title="Reverse this entry" variant="ghost">
           <p className="text-sm">A posted entry is never changed. This adds an opposite entry after someone else approves it.</p>

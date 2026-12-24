@@ -90,6 +90,7 @@ function Worth({ totals: t }: { totals: Dashboard["totals"] }) {
             { label: "Other", amount: rest.toString(), text: taka(rest.toString()), tone: "other" },
           ]}
         />
+        {BigInt(t.liabilities) > 0n && <p className="text-muted-foreground text-sm">These add up to {taka(t.assets)}, and {taka(t.liabilities)} of it is owed.</p>}
         <div className="border-t pt-6">
           <Figures
             items={[

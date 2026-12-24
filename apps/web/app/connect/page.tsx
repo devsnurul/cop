@@ -19,12 +19,15 @@ import { useMe } from "@/lib/session";
 import { LoginForm } from "../login/login-form";
 
 const TITLE = "Connect an app";
+/** The API sends people here with this when the app's request was wrong. Read only in the browser, because the page is built ahead of time. */
+const isRefused = () => /^[a-z_]+$/.test(new URLSearchParams(window.location.search).get("request_error") ?? "");
 
 /** AI apps send people here to ask for access. The request is in the address, signed by the API, and only the API reads it. */
 export default function Page() {
   const me = useMe();
   const code = codeOf(me.error);
   useEffect(() => {
+    if (isRefused()) return;
     if (code === "UNAUTHENTICATED" || code === "MFA_REQUIRED") keepPage(currentPage());
     if (code === "MFA_REQUIRED") window.location.replace("/two-step");
   }, [code]);
@@ -33,7 +36,9 @@ export default function Page() {
     if (signedIn) forgetPage();
   }, [signedIn]);
 
-  if (me.isPending || code === "MFA_REQUIRED") return <AuthPage title={TITLE}><Loading /></AuthPage>;
+  if (me.isPending) return <AuthPage title={TITLE}><Loading /></AuthPage>;
+  if (isRefused()) return <Stopped title="This app's request was not valid">Nothing was connected. Go back to the app and start again.</Stopped>;
+  if (code === "MFA_REQUIRED") return <AuthPage title={TITLE}><Loading /></AuthPage>;
   if (code === "UNAUTHENTICATED") {
     return (
       <AuthPage title={TITLE} description="An app asks to read your organization's records. Sign in to see which one. Nothing happens until you allow it.">

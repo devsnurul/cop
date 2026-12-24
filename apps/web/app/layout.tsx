@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { DESCRIPTION, IS_STAGING, SITE_NAME, SITE_URL } from "@/lib/site";
+import { TO_HTTPS } from "@/lib/to-https";
 import "./globals.css";
 
 const anek = localFont({ src: "./fonts/anek-latin.woff2", weight: "400 700", variable: "--font-anek" });
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${anek.variable} ${taka.variable}`} suppressHydrationWarning>
       <head>
+        <script>{TO_HTTPS}</script>
         <script>{THEME}</script>
       </head>
       <body className="bg-background text-foreground min-h-dvh antialiased">{children}</body>

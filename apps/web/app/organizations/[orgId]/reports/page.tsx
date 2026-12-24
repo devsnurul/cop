@@ -77,7 +77,7 @@ export default function Page() {
         <label className="text-muted-foreground grid gap-1 text-xs max-sm:flex-1">To<input type="date" className={`${BOX} text-foreground text-sm`} value={to} onChange={(e) => change({ range: "custom", from, to: e.target.value })} /></label>
         <Pick label="For" value={poolId} options={[{ value: "", label: "The whole organization" }, ...(funds.data ?? []).map((f) => ({ value: f.id, label: f.name }))]} onChange={setPoolId} />
         <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={() => window.print()}><Printer aria-hidden /> Print<span className="max-lg:sr-only"> or save as PDF</span></Button>
+          <Button variant="outline" onClick={() => window.print()}><Printer aria-hidden /> <span>Print<span className="max-lg:sr-only"> or save as PDF</span></span></Button>
           {can("report.export") && ready && <PanelButton label="Download" title="Download as CSV" icon={Download} size="default"><Downloads from={from} to={to} /></PanelButton>}
         </div>
       </div>

@@ -8,7 +8,7 @@ import { SaveForm } from "@/components/app-ui";
 import { BOX } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { Button } from "@/components/ui/button";
-import { callApi } from "@/lib/api";
+import { ApiFailure, callApi } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -23,8 +23,11 @@ export function EntryForm({ accounts, base }: { accounts: Account[]; base: strin
   const [lines, setLines] = useState<Line[]>([EMPTY, EMPTY]);
   const change = (index: number, values: Partial<Line>) => setLines(lines.map((l, i) => (i === index ? { ...l, ...values } : l)));
   const [debit, credit] = [sum(lines, "debit"), sum(lines, "credit")];
+  const difference = formatTaka((debit > credit ? debit - credit : credit - debit).toString());
   const schema = z.object({ date: z.string().min(1, "Choose a date."), description: z.string().trim().min(3, "Describe the entry.") });
   const send = async (values: z.infer<typeof schema>) => {
+    if (lines.some((l) => l.accountId === "")) throw new ApiFailure("NO_ACCOUNT", "Choose an account for every line, or remove the lines you don't need.");
+    if (debit !== credit) throw new ApiFailure("NOT_EQUAL", `Debits and credits must be equal. The difference is ${difference}.`);
     // Text that is not an amount is sent as it is, so the API refuses it instead of it being dropped here.
     const amount = (text: string) => (text.trim() === "" ? null : (parseTaka(text) ?? text));
     await callApi("POST", `${base}/entries`, createdSchema, { ...values, lines: lines.map((l) => ({ accountId: l.accountId, poolId: poolId || null, debit: amount(l.debit), credit: amount(l.credit) })) });
@@ -47,7 +50,7 @@ export function EntryForm({ accounts, base }: { accounts: Account[]; base: strin
         <div><dt className="text-muted-foreground">Credits</dt><dd className="font-semibold tabular-nums">{formatTaka(credit.toString())}</dd></div>
         <div>
           <dt className="text-muted-foreground">Difference</dt>
-          <dd className={cn("font-semibold tabular-nums", debit === credit ? "text-success" : "text-destructive")}>{debit === credit ? "None" : formatTaka((debit > credit ? debit - credit : credit - debit).toString())}</dd>
+          <dd className={cn("font-semibold tabular-nums", debit === credit ? "text-success" : "text-destructive")}>{debit === credit ? "None" : difference}</dd>
         </div>
       </dl></div>
       {lines.map((line, i) => (

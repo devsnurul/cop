@@ -113,7 +113,7 @@ function Progress({ request, roles }: { request: ApprovalRequest; roles: Role[] 
         const now = request.status === "pending" && i === request.currentStep;
         const role = roles.find((r) => r.id === step.roleId)?.name;
         return (
-          <li key={i} aria-current={now ? "step" : undefined} className={cn("flex items-center gap-2 rounded-md border px-3 py-1.5", now ? "border-primary" : "text-muted-foreground")}>
+          <li key={i} aria-current={now ? "step" : undefined} className={cn("flex items-center gap-2 rounded-full px-3 py-1", now ? "bg-secondary text-secondary-foreground" : "bg-accent text-muted-foreground")}>
             {done && <Check aria-hidden className="text-success size-4" />}
             <span>{request.steps.length > 1 && `Step ${i + 1}: `}{agreed} of {step.requiredCount} agreed{role && `, ${role}`}</span>
           </li>

@@ -41,9 +41,9 @@ export function describeTiers(tiers: Tiers, roles: Role[]) {
 function describeSteps(steps: Tiers[number]["steps"], roles: Role[]) {
   return steps
     .map((step, i) => {
-      const who = step.roleId ? `with the role ${roles.find((r) => r.id === step.roleId)?.name ?? "chosen for this step"}` : "allowed to approve it";
+      const who = step.roleId ? `with the role ${roles.find((r) => r.id === step.roleId)?.name ?? "chosen for this step"}` : "allowed to approve";
       const deadline = step.deadlineHours ? `, within ${step.deadlineHours} hours` : "";
-      return `Step ${i + 1}: ${step.requiredCount} ${step.requiredCount === 1 ? "person" : "people"} ${who}${deadline}.`;
+      return `${steps.length > 1 ? `Step ${i + 1}: ` : ""}${step.requiredCount} ${step.requiredCount === 1 ? "person" : "people"} ${who}${deadline}.`;
     })
     .join(" ");
 }

@@ -156,6 +156,7 @@ export function useSave() {
   };
 }
 
+/** When `onSubmit` gives back a text, a panel shows that text instead of `done`. */
 export function SaveForm<T extends FieldValues>({ done, onSubmit, ...form }: SimpleFormProps<T> & { done: string }) {
   const save = useSave();
   const box = useRef<HTMLDivElement>(null);
@@ -169,19 +170,19 @@ export function SaveForm<T extends FieldValues>({ done, onSubmit, ...form }: Sim
         onSubmit={async (values) => {
           // In a panel, the panel closes and the message shows on the page.
           const panel = box.current?.closest("dialog");
-          await save(() => onSubmit(values));
+          const reply = await save(() => onSubmit(values));
           setSaves(saves + 1);
           if (!panel) return;
           panel.close();
-          notify(done);
+          notify(typeof reply === "string" ? reply : done);
         }}
       />
     </div>
   );
 }
 
-/** `confirm` is a question shown before anything happens. `about` tells buttons with the same label apart for screen readers. */
-export function ActionButton({ label, about, confirm, run }: { label: string; about?: string; confirm?: string; run: () => Promise<unknown> }) {
+/** `confirm` is a question shown before anything happens. `about` tells buttons with the same label apart for screen readers. `primary` is for the main action, which is not a loss. */
+export function ActionButton({ label, about, primary = false, confirm, run }: { label: string; about?: string | undefined; primary?: boolean; confirm?: string; run: () => Promise<unknown> }) {
   const save = useSave();
   const [asking, setAsking] = useState(false);
   const action = useMutation({ mutationFn: () => save(run), onSettled: () => setAsking(false) });
@@ -190,7 +191,7 @@ export function ActionButton({ label, about, confirm, run }: { label: string; ab
     <div className="space-y-2">
       {asking && <p role="alert" className="text-sm">{confirm}</p>}
       <div className="flex gap-2">
-        <Button size="sm" variant={asking ? "destructive" : "outline"} disabled={action.isPending} onClick={start}>
+        <Button size="sm" variant={primary ? "default" : asking ? "destructive" : "outline"} disabled={action.isPending} onClick={start}>
           {action.isPending ? "Please wait…" : asking ? `Yes, ${label.toLowerCase()}` : label}
           {about && <span className="sr-only">, {about}</span>}
         </Button>

@@ -18,7 +18,7 @@ export function Table({ head, rows, foot, keys, text = false }: { head: string[]
   const body = cards ? "max-sm:block" : "";
   const cells = (row: ReactNode[]) => row.map((value, i) => <td key={i} role="cell" data-label={head[i]} className={cell(i)}>{value}</td>);
   return (
-    <div className="overflow-x-auto" role="region" aria-label={`Table: ${head.filter(Boolean).join(", ")}`} tabIndex={0}>
+    <div className="relative overflow-x-auto" role="region" aria-label={`Table: ${head.filter(Boolean).join(", ")}`} tabIndex={0}>
       <table role="table" className={cn("w-full text-sm", body)}>
         <thead role="rowgroup" className={cards ? "max-sm:sr-only" : undefined}>
           <tr role="row" className="text-muted-foreground border-b">

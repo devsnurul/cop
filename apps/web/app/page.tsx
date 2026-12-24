@@ -93,10 +93,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl space-y-24 px-4 pt-16 pb-24 sm:space-y-36 sm:px-8 sm:pt-24 sm:pb-36">
           <section aria-labelledby="product" className="space-y-10">
             <Heading id="product" title="Everyone reads the same numbers">These are the app&apos;s own building blocks, filled with example data.</Heading>
-            <div className="bg-secondary/60 relative overflow-hidden rounded-xl border p-3 sm:p-8">
-              <Mark className="absolute -top-24 -right-20 h-96 opacity-10" />
-              <div className="relative"><Preview /></div>
-            </div>
+            <div className="bg-secondary/60 rounded-xl border p-3 sm:p-8"><Preview /></div>
           </section>
 
           <section aria-labelledby="features" className="space-y-10">
@@ -218,8 +215,9 @@ function Preview() {
             <CardTitle><h3>Share ৳8,000.00 of profit</h3></CardTitle>
             <CardDescription>Example data. Nusrat asked, so she can&apos;t approve it.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <ul className="divide-y text-sm">
+          <CardContent className="space-y-3">
+            <Table head={["Shareholder", "Profit"]} rows={EXAMPLE.map((p) => [p.name, taka(p.profit)])} />
+            <ul className="divide-y border-t text-sm">
               <li className="flex items-center justify-between py-2.5">Tanvir, finance manager <Badge variant="success">Approved</Badge></li>
               <li className="flex items-center justify-between py-2.5">Farhana, owner <Badge variant="warning">Waiting</Badge></li>
             </ul>

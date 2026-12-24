@@ -82,6 +82,6 @@ export const FEATURE_GLYPHS = [
 /** The next part of the page locks into the dark part above it, like the joint in the logo. */
 export const Joint = () => (
   <div className="mx-auto max-w-6xl px-4 sm:px-8" aria-hidden>
-    <svg viewBox="0 0 160 36" className="fill-background relative -mt-9 block h-9"><path d="M14 36 0 0h160l-14 36Z" /></svg>
+    <svg viewBox="0 0 160 36" className="fill-background relative mx-auto -mt-9 block h-9"><path d="M14 36 0 0h160l-14 36Z" /></svg>
   </div>
 );

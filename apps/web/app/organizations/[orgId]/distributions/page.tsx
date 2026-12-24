@@ -18,7 +18,8 @@ import { cn } from "@/lib/utils";
 import { ShareProfit, useLimits } from "./share-profit";
 
 type Distribution = z.infer<typeof distributionSchema>;
-const STATUS = { draft: "Being prepared", pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
+/** The API also stores "rejected" when the person who asked takes the request back. */
+const STATUS = { draft: "Being prepared", pending: "Waiting for approval", approved: "Approved", rejected: "Not approved", cancelled: "Cancelled" };
 /** More people than this are listed in a panel. */
 const SHORT = 6;
 
@@ -116,13 +117,13 @@ function Steps({ distribution: d }: { distribution: Distribution }) {
   const steps = [
     { name: "Calculated", done: d.status !== "draft", text: d.status === "draft" ? STATUS.draft : `${d.lines.length} ${d.lines.length === 1 ? "person" : "people"} shown` },
     { name: "Approved", done: approved, stopped, text: approved ? "Everyone needed agreed" : STATUS[d.status] },
-    { name: "Paid", done: false, text: approved && can("payment.read") ? <Link href={`/organizations/${organization.id}/payments?tab=out`} prefetch={false} className="underline underline-offset-4">See who is paid</Link> : approved ? `Planned for ${formatDay(d.payOn)}` : "After approval" },
+    { name: "Paid", done: false, text: approved && can("payment.read") ? <Link href={`/organizations/${organization.id}/payments?tab=out`} prefetch={false} className="underline underline-offset-4">See who is paid</Link> : approved ? `Planned for ${formatDay(d.payOn)}` : stopped ? "Nothing is paid" : "After approval" },
   ];
   const current = steps.findIndex((s) => !s.done);
   return (
     <ol className="grid gap-3 sm:grid-cols-3" aria-label="Progress">
       {steps.map((s, i) => (
-        <li key={s.name} aria-current={i === current && !stopped ? "step" : undefined} className={cn("flex gap-3 border-t-2 pt-3", s.done || (i === current && !stopped) ? "border-primary" : "border-border")}>
+        <li key={s.name} aria-current={i === current && !stopped ? "step" : undefined} className={cn("flex gap-3 border-t-2 pt-3", s.done ? "border-primary" : i === current && !stopped ? "border-primary/40" : "border-border")}>
           <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold", s.done ? "bg-primary text-primary-foreground" : s.stopped ? "bg-destructive/10 text-destructive" : "border")}>
             {s.done ? <Check className="size-3.5" /> : s.stopped ? <X className="size-3.5" /> : i + 1}
           </span>

@@ -26,6 +26,8 @@ export function Statement({ shareholderId, own = false }: { shareholderId: strin
       {(s) => {
         const value = add(s.funds.map((f) => f.value));
         const withdrawable = add(s.funds.map((f) => f.withdrawable));
+        const capital = add(s.funds.map((f) => f.capital));
+        const gain = value - capital;
         const outstanding = add(s.funds.map((f) => f.outstanding));
         const out = s.movements.filter((m) => m.kind !== "contribution");
         const total = (paid: boolean, profit: boolean) => add(out.filter((m) => m.paid === paid && (m.kind === "distribution") === profit).map((m) => m.amount));
@@ -39,7 +41,7 @@ export function Statement({ shareholderId, own = false }: { shareholderId: strin
               <CardHeader>
                 <CardTitle><h2>{own ? `Your share, ${s.legalName}` : `Statement for ${s.legalName}`}</h2></CardTitle>
                 <CardDescription>{organization.name}, {formatDay(s.date)}, in BDT</CardDescription>
-                <CardAction><Button size="sm" variant="outline" onClick={() => window.print()}><Printer aria-hidden /> Print<span className="max-sm:sr-only"> or save as PDF</span></Button></CardAction>
+                <CardAction><Button size="sm" variant="outline" onClick={() => window.print()}><Printer aria-hidden /> <span>Print<span className="max-sm:sr-only"> or save as PDF</span></span></Button></CardAction>
               </CardHeader>
               <CardContent className="space-y-6">
                 {s.shares.length === 0 && s.funds.length === 0 && s.movements.length === 0 ? (
@@ -53,10 +55,16 @@ export function Statement({ shareholderId, own = false }: { shareholderId: strin
                     </div>
                     <Split
                       parts={[
-                        { label: "Paid out if withdrawn now", amount: withdrawable.toString(), text: taka(withdrawable.toString()), tone: "solid" },
-                        { label: "Gain on paper", amount: (value - withdrawable).toString(), text: taka((value - withdrawable).toString()), tone: "paper" },
+                        { label: gain < 0n ? "What is left of the capital" : "Capital in the funds", amount: (gain < 0n ? value : capital).toString(), text: taka((gain < 0n ? value : capital).toString()), tone: "solid" },
+                        { label: "Gain, some of it only on paper", amount: gain.toString(), text: taka(gain.toString()), tone: "paper" },
                       ]}
                     />
+                    {value > 0n && (
+                      <p className="text-muted-foreground text-sm">
+                        {gain < 0n && `That is ${taka((-gain).toString())} less than the capital put in. `}
+                        {withdrawable > 0n ? `Withdrawing everything now would pay ${taka(withdrawable.toString())}. Gains on paper are not paid out.` : "Nothing can be withdrawn at the moment. The page of each fund says why."}
+                      </p>
+                    )}
                     <div className="border-t pt-6">
                       <Figures
                         items={[

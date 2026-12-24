@@ -85,7 +85,8 @@ function FundCard({ fund: f }: { fund: Fund }) {
             <Split
               parts={[
                 { label: "Cash", amount: f.cash, text: taka(f.cash), tone: "soft" },
-                { label: "Invested", amount: rest.toString(), text: taka(rest.toString()), tone: "solid" },
+                // The API gives the fund's debts only inside its value now.
+                { label: "Investments, less debts", amount: rest.toString(), text: taka(rest.toString()), tone: "solid" },
                 { label: "Gain on paper", amount: paper.toString(), text: taka(paper.toString()), tone: "paper" },
               ]}
             />

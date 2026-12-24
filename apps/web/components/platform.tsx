@@ -1,6 +1,6 @@
 "use client";
 
-import { doneSchema, planSchema } from "@cop/contracts";
+import { doneSchema, planSchema, signedOutSchema } from "@cop/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import Link from "next/link";
@@ -74,11 +74,14 @@ export const reasonField = { name: "reason", label: "Reason", hint: "It is kept 
 const reasonForm = z.object({ reason: z.string().trim().min(3, "Give a reason.") });
 
 /** A change that affects someone: says what will happen, and asks why. */
-export function ReasonPanel({ label, about, title, note, done, path, body, variant }: { label: string; about?: string; title: string; note: ReactNode; done: string; path: string; body?: object; variant?: ComponentProps<typeof PanelButton>["variant"] }) {
+export function ReasonPanel({ label, about, title, note, done, path, body, variant }: { label: string; about?: string; title: string; note: ReactNode; done: string | ((reply: z.output<typeof signedOutSchema>) => string); path: string; body?: object; variant?: ComponentProps<typeof PanelButton>["variant"] }) {
   return (
     <PanelButton label={label} about={about} title={title} variant={variant}>
       <p className="text-sm">{note}</p>
-      <SaveForm schema={reasonForm} submitLabel={label} done={done} fields={[reasonField]} onSubmit={(values) => callApi("POST", `/platform${path}`, doneSchema, { ...body, ...values })} />
+      <SaveForm schema={reasonForm} submitLabel={label} done={typeof done === "string" ? done : ""} fields={[reasonField]} onSubmit={(values) => {
+        const input = { ...body, ...values };
+        return typeof done === "string" ? callApi("POST", `/platform${path}`, doneSchema, input) : callApi("POST", `/platform${path}`, signedOutSchema, input).then(done);
+      }} />
     </PanelButton>
   );
 }

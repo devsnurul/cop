@@ -32,7 +32,6 @@ export default function Page() {
       <div className="space-y-6 empty:hidden print:hidden">
         <SetupChecklist />
         <Waiting />
-        <Announcements />
       </div>
       <Tabs label="Overview" tabs={tabs} />
       {tabs.length === 0 && (shareholders.isLoading ? <Loading page /> : (
@@ -40,6 +39,7 @@ export default function Page() {
           <p>You are a member. What you can do here depends on the role someone gives you. A shareholder record is separate from membership.</p>
         </Section>
       ))}
+      <div className="empty:hidden print:hidden"><Announcements /></div>
     </>
   );
 }

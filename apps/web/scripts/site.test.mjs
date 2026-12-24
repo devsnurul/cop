@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { split as apiSplit } from "../../api/src/modules/capital/split.ts";
 import { split, withheld } from "../components/split.ts";
+import { TO_HTTPS } from "../lib/to-https.ts";
 import worker, { pageFile } from "../worker.ts";
 import { addPolicy, flatName } from "./finish-build.mjs";
 
@@ -39,6 +41,18 @@ test("only the scripts in the built page may run", () => {
   assert.ok(!policy.includes("unsafe"));
   assert.ok(page.indexOf("Content-Security-Policy") < page.indexOf("<script"));
   assert.throws(() => addPolicy("<p>no head</p>"));
+});
+
+test("plain http visits move to https, but not on this computer", () => {
+  const visit = (address) => {
+    const { protocol, hostname, href } = new URL(address);
+    let to = null;
+    runInNewContext(TO_HTTPS, { location: { protocol, hostname, href, replace: (url) => (to = url) } });
+    return to;
+  };
+  assert.equal(visit("http://a.example/join?x=1#token=t"), "https://a.example/join?x=1#token=t");
+  assert.equal(visit("http://localhost.a.example/"), "https://localhost.a.example/");
+  for (const address of ["https://a.example/", "http://localhost:3000/login", "http://127.0.0.1:3000/", "http://[::1]:3000/"]) assert.equal(visit(address), null);
 });
 
 test("the preview of a profit share is what the API works out", () => {

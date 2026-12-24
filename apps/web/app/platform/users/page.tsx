@@ -64,14 +64,21 @@ function Details({ id }: { id: string }) {
     <>
       <PageHeading title={u.name} about={u.email} back={back} badge={<><StatusBadge status={u.status} />{u.platformAdmin && <Badge variant="secondary">Administrator</Badge>}</>} />
       <div className="flex flex-wrap gap-2">
-        {u.sessions.length > 0 && <ReasonPanel label="Sign out everywhere" title={`Sign out ${u.name}`} note={self ? "This signs you out too, on every device including this one." : "Every device is signed out at once. The person can sign in again right away."} done="Signed out everywhere." path={`${path}/end-sessions`} />}
+        {/* Also without a session, because API keys and connected apps work on their own. */}
+        <ReasonPanel
+          label="Sign out everywhere"
+          title={`Sign out ${u.name}`}
+          note={`${self ? "This signs you out too, on every device including this one." : "Every device is signed out at once. The person can sign in again right away."} API keys and connected apps stop too, in every organization, and must be set up again.`}
+          done={({ keysEnded, appsEnded }) => `Signed out everywhere. API keys stopped: ${keysEnded}. Apps disconnected: ${appsEnded}.`}
+          path={`${path}/end-sessions`}
+        />
         {!u.platformAdmin && u.status === "active" && (
           <ReasonPanel label="Make administrator" title={`Make ${u.name} an administrator`} note="Administrators can do everything in this panel, which includes removing you. Choose only people you trust fully." done={`${u.name} is now an administrator.`} path="/administrators" body={{ userId: u.id }} />
         )}
         {u.status === "deactivated" ? (
           <ReasonPanel label="Reactivate" title={`Reactivate ${u.name}`} variant="default" note="The person can sign in again, with the same organizations and roles as before." done="Reactivated." path={`${path}/status`} body={{ status: "active" }} />
         ) : !self && (
-          <ReasonPanel label="Deactivate" title={`Deactivate ${u.name}`} note="The person is signed out now and can't sign in. Their records stay, and you can reactivate the account later. If they are the only owner of an organization, nobody can manage it meanwhile." done="Deactivated." path={`${path}/status`} body={{ status: "deactivated" }} />
+          <ReasonPanel label="Deactivate" title={`Deactivate ${u.name}`} note="The person is signed out now and can't sign in. Their API keys and connected apps stop too, and stay stopped after you reactivate the account. Their records stay, and you can reactivate the account later. If they are the only owner of an organization, nobody can manage it meanwhile." done="Deactivated." path={`${path}/status`} body={{ status: "deactivated" }} />
         )}
         <Button asChild variant="ghost" size="sm"><Link prefetch={false} href={`/platform/audit?actor=${u.id}`}>What they did <ArrowRight aria-hidden /></Link></Button>
       </div>

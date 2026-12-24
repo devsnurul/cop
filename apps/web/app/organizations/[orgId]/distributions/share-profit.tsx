@@ -126,7 +126,7 @@ function Check({ terms, limits, manual, onBack }: { terms: Values; limits: Limit
             rows={rows.map((r) => [r.name, percent(r.gross, declared), money(r.gross), money(r.tax), money(r.gross - r.tax)])}
             foot={["Together", "", money(total("gross")), money(total("tax")), money(total("gross") - total("tax"))]}
           />
-          <p className="text-muted-foreground text-sm">This is a preview, from what people hold now. The server works out the exact amounts when you send it.</p>
+          <p className="text-muted-foreground text-sm">This is a preview{manual ? "" : ", from what people hold now"}. The server works out the exact amounts when you send it.</p>
         </>
       ) : (
         <p className="text-muted-foreground text-sm">The parts can&apos;t be shown before you send this, because nobody holds anything here yet or you may not see everyone&apos;s holding. The server works them out, and they show on this page while the request waits.</p>

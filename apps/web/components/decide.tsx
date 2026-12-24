@@ -23,7 +23,7 @@ export function Decide({ request, about }: { request: Pick<ApprovalRequest, "id"
   );
   return (
     <div className="flex flex-wrap items-start gap-2">
-      <ActionButton label="Approve" confirm="Approve this request?" run={() => decide({ decision: "approve" })} />
+      <ActionButton label="Approve" about={about} primary confirm="Approve this request?" run={() => decide({ decision: "approve" })} />
       {forOthers.map((d) => (
         <ActionButton
           key={d.id}
