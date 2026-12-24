@@ -41,21 +41,21 @@ The second one needs a key with the `draft` scope. In the OpenAPI document, `x-a
 Do not use an API key. The person signs in through the phone's own browser (ASWebAuthenticationSession on iOS, Custom Tabs on Android), never inside a web view, because Google refuses those.
 
 1. Make a random `codeVerifier` (43 to 128 letters, digits, `-`, `.`, `_` or `~`) and a random `state`. The `codeChallenge` is the SHA-256 of the verifier, as base64url without `=`.
-2. Open the site's mobile sign-in page with `redirectUri`, `codeChallenge` and `state`. The person signs in with Google, and with 2FA if they use it.
+2. Open `https://jointventure.space/app-sign-in` with `redirectUri`, `codeChallenge` and `state` in the query. The person signs in with Google, and with 2FA if they use it.
 3. The browser returns to `redirectUri?code=...&state=...`. Stop if `state` is not yours.
 4. Exchange the code within two minutes. It works once, and a mistake uses it up.
 
 ```bash
 curl https://jointventure.space/api/v1/auth/mobile/token -H "Content-Type: application/json" \
-  -d '{"code":"CODE","codeVerifier":"VERIFIER","redirectUri":"jointventure://signed-in"}'
+  -d '{"code":"CODE","codeVerifier":"VERIFIER","redirectUri":"space.jointventure.app://signed-in"}'
 # {"data":{"token":"...","expiresAt":"..."},"meta":{...}}
 ```
 
 Send `Authorization: Bearer <token>` with every request, and keep the token in the Keychain or Keystore. It is a normal session: 7 days, renewed by use, listed under Security, and ended by `POST /api/v1/auth/logout`.
 
-**`STEP_UP_REQUIRED`:** someone with 2FA enters a code, sent to `POST /api/v1/auth/mfa/verify` as `{"code":"123456"}`. Someone without 2FA goes through the browser sign-in again. Use the new token and end the old session.
+**`STEP_UP_REQUIRED`:** someone with 2FA enters a code, sent to `POST /api/v1/auth/mfa/verify` as `{"code":"123456"}`. Someone without 2FA goes through the browser sign-in again, with `recent=1` added to the address. Use the new token and end the old session.
 
-**Before the first use,** add the app's exact address to `MOBILE_REDIRECT_URIS` in `apps/api/wrangler.jsonc` (several are separated by spaces) and deploy. Prefer an `https` address that the app has claimed (universal link or app link), because another app can claim the same custom scheme.
+**For another app,** add its exact address to `MOBILE_REDIRECT_URIS` in `apps/api/wrangler.jsonc` (several are separated by spaces) and deploy. Prefer an `https` address that the app has claimed (universal link or app link), because another app can claim the same custom scheme.
 
 ## AI tools
 

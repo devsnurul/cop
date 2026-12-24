@@ -128,7 +128,7 @@ Importing opening balances came with v1.5.0.
 - [x] Google confirmation tried with a real account on staging (2026-12-24)
 - [x] Released to https://jointventure.space (2026-12-24)
 - [ ] Claude and ChatGPT connected to the live site
-- [ ] Mobile sign-in page on the website, when there is an app
+- [x] Mobile sign-in page on the website
 - [ ] A privacy policy approved by the owner, so Google can open sign-in to everyone
 
 ### v1.2.0, clubs and associations

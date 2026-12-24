@@ -1,0 +1,93 @@
+# The phone app. Checks run for every change; the builds are kept for a tag like mobile-v1.0.0.
+# The Android file made here has no signature, so no phone installs it. The owner signs it with a key that never leaves their computer (apps/mobile/README.md).
+name: Mobile
+
+on:
+  push:
+    branches: [main, "mobile-*"]
+    tags: ["mobile-v*"]
+    paths: [apps/mobile/**, packages/contracts/**, .github/workflows/mobile.yml]
+  pull_request:
+    paths: [apps/mobile/**, packages/contracts/**, .github/workflows/mobile.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/mobile
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version }
+      - run: npm ci --workspaces=false
+      - run: npm run typecheck
+      - run: npm test
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --workspaces=false
+      - run: npx expo prebuild --no-install -p android
+      - name: Build without a signature
+        run: |
+          sed -i '/signingConfig signingConfigs.debug/d' android/app/build.gradle
+          cd android && ./gradlew assembleRelease bundleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp android/app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/out/joint-venture-unsigned.apk"
+          cp android/app/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/out/joint-venture-unsigned.aab"
+          cd "$RUNNER_TEMP/out" && sha256sum * | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with: { name: android-unsigned, path: "${{ runner.temp }}/out" }
+
+  ios:
+    needs: check
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version }
+      - run: npm ci --workspaces=false
+      - run: npx expo prebuild --no-install -p ios
+      - run: cd ios && pod install
+      - name: Build for the simulator
+        run: |
+          cd ios
+          scheme=$(ls -d *.xcworkspace | sed 's/\.xcworkspace//')
+          xcodebuild -workspace "$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          ls -d build/Build/Products/Release-iphonesimulator/*.app
+
+  # Only for a tag: a public place the owner can fetch the unsigned files from.
+  release:
+    if: startsWith(github.ref, 'refs/tags/mobile-v')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: android-unsigned, path: out }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Unsigned app build $GITHUB_REF_NAME" --notes "For checking and signing. These files have no signature, so phones refuse them. To install the app, open https://jointventure.space/install."
