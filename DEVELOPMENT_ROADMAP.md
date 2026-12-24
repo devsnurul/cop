@@ -182,6 +182,7 @@ Importing opening balances came with v1.5.0.
 
 - [x] Announcements and event changes by email and SMS to people without an account, when the club turns it on
 - [x] "No messages" for each person, and one message for a family that shares a number
+- [x] Released to https://jointventure.space (2026-12-25)
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 
