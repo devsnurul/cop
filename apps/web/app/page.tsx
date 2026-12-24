@@ -63,7 +63,7 @@ const QUESTIONS: Question[] = [
   ["Can a club also invest?", "Yes. You choose which features are on in the settings. A club can run funds, and an investment group can keep a member register. Turning a feature off hides its pages and keeps the records."],
   ["Is it ready for real money?", "Not yet. Try it with sample figures first. An independent security test and a review by an accountant have not been done yet."],
   ["Can I use it today?", "It is in early access. You sign in with Google, and for now that works only for people we have invited. We plan to open it to everyone. That needs a published privacy policy first."],
-  ["Is there an app for my phone?", "You can add the site to your home screen on Android and iPhone, and it opens like an app. The install page has the steps, and says when an Android app file or a store version is ready."],
+  ["Is there an app for my phone?", "Yes, for Android. You download it from the install page. On an iPhone, you add the site to your home screen, and it opens like an app. An App Store version is not out yet."],
   ["Does it do loans or somiti savings with interest?", "No. It keeps members, fees, funds and double-entry books. It has no loans, instalments, passbooks or interest."],
   ["What does it cost?", "Nothing. It is free for everyone, with no paid version, and the code is public on GitHub. If it helps you, you can buy the maker a coffee."],
   ["Can I be a member of more than one group?", "Yes. One account can belong to several organizations, with a different role in each."],
@@ -185,7 +185,7 @@ export default function Home() {
 
           <section aria-labelledby="take" className="bg-secondary/60 grid items-center gap-8 overflow-hidden rounded-xl border px-6 pt-8 sm:px-12 sm:pt-12 md:grid-cols-[1fr_auto] md:gap-16">
             <div className="space-y-6 md:pb-12">
-              <Heading id="take" title="Take it with you">Someone hands you cash at the match. Write it down before you both forget. Put {SITE_NAME} on the home screen of your Android phone or iPhone, with no store account.</Heading>
+              <Heading id="take" title="Take it with you">Approve a payment on the bus. See who still owes before the match starts. Get the Android app, or put {SITE_NAME} on your iPhone&apos;s home screen. You need no store account.</Heading>
               <Button asChild size="lg"><Link href="/install" prefetch={false}>Install it on your phone <ArrowRight aria-hidden /></Link></Button>
             </div>
             <Phone className="mx-auto -mb-16 h-72 md:mr-8" />
