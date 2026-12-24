@@ -32,7 +32,7 @@ This is the project's progress tracker. A box is ticked only when the work exist
 - [x] OpenAPI generation
 - [x] CI: types, lint, tests, build, migration check
 - [x] Deployment pipeline for staging and production
-- [ ] First staging deployment (needs the setup in [DEPLOYMENT.md](DEPLOYMENT.md#one-time-setup))
+- [x] First staging deployment, 2026-12-24 (see the setup in [DEPLOYMENT.md](DEPLOYMENT.md#one-time-setup))
 
 **Done when:** a fresh clone runs locally with documented commands, CI passes, and one test request travels from the web app through the API to D1.
 
@@ -48,7 +48,7 @@ This is the project's progress tracker. A box is ticked only when the work exist
 - [x] Strict content security policy, before any page takes a password
 
 - [x] Screens for all of these except roles, grants and support's 2FA resets, which come with the organization and platform screens
-- [ ] Google sign-in tried with a real Google account (tested against a simulated Google so far)
+- [x] Google sign-in tried with a real Google account, on staging (2026-12-24)
 - [ ] Emails delivered from a real domain
 
 **Done when:** tests prove a TOTP code and a recovery code each work only once under simultaneous use, 2FA locks after five wrong codes across several sessions, a matching email never links accounts automatically, and explicit deny always wins.
@@ -107,8 +107,11 @@ Built in this order, because each step depends on the one before.
 - [x] Staging on Cloudflare: deployed, and the money flow, notifications, private files and ledger rules checked with sample data (2026-12-24)
 - [x] Backup and restore on Cloudflare, with sample data (2026-12-24)
 - [x] Free trial: a site of plain files, Google-only sign-in, security notices in the app
-- [ ] Sign-in with a real Google account
-- [ ] Production deployment and v1.0.0
+- [x] Sign-in with a real Google account, on staging
+- [x] Production deployed, empty (2026-12-24)
+- [ ] Google sign-in with 2FA on production
+- [ ] Google app published, which needs a public privacy policy. Until then only listed test users can sign in, 100 at most.
+- [ ] v1.0.0 tagged
 - [ ] After the trial: email delivery, alerts, deployment through GitHub
 - [ ] Items in [SECURITY.md](SECURITY.md#8-before-real-money-is-used)
 
