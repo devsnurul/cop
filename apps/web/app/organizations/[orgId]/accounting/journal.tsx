@@ -16,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { callApi } from "@/lib/api";
 import { formatDay, todayIn } from "@/lib/dates";
 import { EntryForm } from "./entry-form";
+import { UploadEntries } from "./upload";
 
 /** An empty cell is easier to read than a zero. */
 export const show = (poisha: string) => (poisha === "0" ? "" : formatTaka(poisha));
@@ -41,9 +42,12 @@ export function Journal({ accounts, base }: { accounts: Account[]; base: string 
           />
         </Filters>
         {can("journal_entry.create") && (
-          <PanelButton label="Add an entry" title="Add an entry by hand" icon={Plus} variant="default" size="default" wide>
-            <EntryForm accounts={accounts.filter((a) => !a.control)} base={base} />
-          </PanelButton>
+          <div className="flex flex-wrap gap-2">
+            <UploadEntries accounts={accounts} />
+            <PanelButton label="Add an entry" title="Add an entry by hand" icon={Plus} variant="default" size="default" wide>
+              <EntryForm accounts={accounts.filter((a) => !a.control)} base={base} />
+            </PanelButton>
+          </div>
         )}
       </div>
       <Loaded query={entries} empty={accountId ? "No entries for this account." : "No entries yet. Payments and investments add theirs by themselves once they are approved."}>

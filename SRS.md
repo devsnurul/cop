@@ -67,6 +67,7 @@ Joint Venture lets independent organizations manage members, shareholders, poole
 | CLB-7 | Committee posts, with past terms kept | 8 |
 | UPL-1 | Upload of .xlsx or .csv files for members, bank lines, fee payments, club income and spending, and shareholder contributions. Columns are found by their heading. The person sees every line before anything is sent. | 9 |
 | UPL-2 | Each uploaded money line is a request of its own, with the same checks as one typed by hand, and a second person approves it. A payment reference that already waits or is recorded is refused, so the same file twice adds nothing twice. | 9 |
+| UPL-3 | Upload of shareholders and accounting entries, up to 100 of each in a file. Someone who is already in the register is skipped. An entry with the same date, description and total as one that waits or is posted is refused, unless that one was reversed. An ID number that Excel shortened is refused. | 9 |
 | APP-1 | The website can be installed as an app (PWA). Without a connection it shows an offline page. It never keeps records of a group on the device. | 9 |
 
 Audit events are not a separate phase. Every feature writes them from Phase 3 onward.

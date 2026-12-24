@@ -6,7 +6,7 @@ import { Loaded } from "@/components/app-ui";
 import { useRegister } from "@/components/fees";
 import { useOrganization } from "@/components/organization";
 import { PanelButton } from "@/components/panel";
-import { lineFailure, MoneyUpload } from "@/components/upload";
+import { lineFailure, RequestUpload } from "@/components/upload";
 import { callPage } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { spread } from "@/lib/fees";
@@ -19,7 +19,7 @@ function Payments() {
   return (
     <Loaded query={useRegister()}>
       {(people) => (
-        <MoneyUpload
+        <RequestUpload
           about="Fees that members already paid. The money goes on a member's oldest unpaid fees first."
           head={FEE_UPLOAD_HEAD}
           sample={[`${people[0]?.memberNo ?? "1"},"${(people[0]?.name ?? "Rahim Uddin").replaceAll('"', '""')}",500,${today},bKash,TRX-1001`]}

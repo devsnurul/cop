@@ -11,9 +11,9 @@ import { callApi, codeOf, messageOf } from "@/lib/api";
 import { describe } from "./describe";
 
 /** The kinds that come from an uploaded file. Others change rules or shares, so each is decided on its own. */
-const KINDS: Operation[] = ["contribution", "due_payment", "club_money"];
+const KINDS: Operation[] = ["contribution", "due_payment", "club_money", "journal_entry", "shareholder_registration"];
 
-/** Which requests can be approved together: money that someone else reported. */
+/** Which requests can be approved together: the kinds above, when someone else asked. */
 export function useSeveral(shown: ApprovalRequest[]) {
   const { userId } = useOrganization();
   const [ids, setIds] = useState<string[]>([]);
@@ -42,14 +42,16 @@ export function Several({ possible, chosen, setIds }: Pick<ReturnType<typeof use
     setFailed(problems);
     setIds([]);
   };
-  const total = taka(add(chosen.map((r) => r.amount ?? "0")).toString());
+  const amounts = chosen.flatMap((r) => (r.amount === null ? [] : [r.amount]));
+  const total = amounts.length > 0 ? taka(add(amounts).toString()) : "";
+  const count = `${chosen.length} ${chosen.length === 1 ? "request" : "requests"}`;
   return (
     <div className="bg-card space-y-3 rounded-xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm font-medium">{chosen.length === 0 ? "Tick payments to approve them together." : `${chosen.length} chosen, ${total} together.`}</p>
+        <p role="status" className="text-sm font-medium">{chosen.length === 0 ? "Tick requests to approve them together." : `${chosen.length} chosen${total && `, ${total} together`}.`}</p>
         <Button size="sm" variant="outline" onClick={() => setIds(chosen.length === possible.length ? [] : possible.map((r) => r.id))}>{chosen.length === possible.length ? "Choose none" : `Choose all ${possible.length} shown`}</Button>
       </div>
-      {chosen.length > 0 && <ActionButton key={chosen.map((r) => r.id).join()} label={`Approve ${chosen.length} ${chosen.length === 1 ? "payment" : "payments"}`} primary confirm={`Approve ${total} in ${chosen.length} ${chosen.length === 1 ? "payment" : "payments"}? Check each one against the bank or the receipt first.`} run={run} />}
+      {chosen.length > 0 && <ActionButton key={chosen.map((r) => r.id).join()} label={`Approve ${count}`} primary confirm={`Approve ${total && `${total} in `}${count}? Check each one against the bank, the receipt or the person's papers first.`} run={run} />}
       {failed.length > 0 && (
         <div role="alert" className="text-destructive space-y-1 text-sm">
           <p className="font-medium">{failed.length} could not be approved.</p>

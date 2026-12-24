@@ -1,4 +1,4 @@
-import { parseBankCsv, parseClubMoney, parseContributions, parseFeePayments, parsePeopleCsv } from "@cop/contracts";
+import { parseBankCsv, parseClubMoney, parseContributions, parseEntries, parseFeePayments, parsePeopleCsv, parseShareholders } from "@cop/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { notify } from "../src/modules/notifications/service";
 import { env } from "cloudflare:workers";
@@ -33,7 +33,7 @@ describe("money files", () => {
   it.each([
     ["9,,500,2026-12-01,Cash,R-1", "Member number: Nobody"], [",Karim,500,2026-12-01,Cash,R-1", "Member number: Fill"], ["2,Rahim,500,2026-12-01,Cash,R-1", "Name: Number 2 is Karim"],
     ["2,,0,2026-12-01,Cash,R-1", "Amount"], ["2,,-5,2026-12-01,Cash,R-1", "Amount"], ["2,,1.234,2026-12-01,Cash,R-1", "Amount"], ["2,,10000000.01,2026-12-01,Cash,R-1", "Amount: A fee"],
-    ["2,,500,01/12/2026,Cash,R-1", "Date: Write"], ["2,,500,2026-12-25,Cash,R-1", "Date: This day"], ["2,,500,2026-12-01,Gold,R-1", "How"], ["2,,500,2026-12-01,Cash,", "Reference"],
+    ["2,,500,01/12/2026,Cash,R-1", "Date: Write"], ["2,,500,2026-12-25,Cash,R-1", "Date: This day"], ["2,,500,2026-12-01,Gold,R-1", "How"], ["2,,500,2026-12-01,Cash,", "Reference"], ["2,,500,2026-12-01,Cash,1.23457E+17", "Reference: Excel"],
     ["2,,500,2026-12-01,Cash,R-1\nM-1,,500,2026-12-01,cash,r-1", "Reference: Line 2"],
   ])("refuses %j", (line, start) => {
     const last = fees(line).at(-1);
@@ -94,5 +94,44 @@ describe("the same file twice", () => {
     await env.DB.prepare("UPDATE notifications SET read_at = 1 WHERE org_id = ?").bind(f.o.org).run();
     await send("m4");
     expect(await count()).toBe(3);
+  });
+});
+
+describe("shareholder files", () => {
+  const read = (lines: string) => parseShareholders(`Legal name,Kind,ID number,Member email\n${lines}`, [{ id: "m1", email: "rina@example.com" }]).rows;
+  it("keeps an ID that only looks like a long number", () => expect(read("Rina,person,9E40512345,")[0]?.value?.identityNumber).toBe("9E40512345"));
+  it("reads people and companies, and links a member", () => {
+    expect(read("Rina Akter,Person,19901234567890123,RINA@example.com\nMeghna Ltd,company,,").map((r) => r.value)).toEqual([
+      { legalName: "Rina Akter", kind: "person", identityNumber: "19901234567890123", membershipId: "m1" }, { legalName: "Meghna Ltd", kind: "entity", identityNumber: "", membershipId: null },
+    ]);
+  });
+  it.each([
+    ["R,person,,", "Legal name: Write"], ["Rina,,,", "Kind"], ["Rina,person,1.99012E+16,", "ID number: Excel"], ["Rina,person,,no@example.com", "Member email: No active"],
+    ["Rina,person,,\nrina,person,,", "Legal name: Line 2"], ["Rina,person,A-1,\nKarim,person,a1,", "ID number: Line 2"], ["Rina,person,,rina@example.com\nKarim,person,,rina@example.com", "Member email: Line 2"],
+  ])("refuses %j", (lines, start) => {
+    const last = read(lines).at(-1);
+    expect(last?.value).toBeNull();
+    expect(last?.error?.startsWith(start), last?.error ?? "").toBe(true);
+  });
+});
+
+describe("entry files", () => {
+  const accounts = [{ id: "bank", code: "1010", name: "Bank", control: false }, { id: "rent", code: "5100", name: "Rent", control: false }, { id: "fees", code: "4200", name: "Fees", control: true }];
+  const read = (lines: string) => parseEntries(`Entry,Date,Description,Fund,Account,Debit,Credit\n${lines}`, accounts, [{ id: "f1", name: "Main fund" }]).rows;
+  it("joins the lines with one number into one entry", () => {
+    const rows = read('1,2026-12-01,Office rent,,5100,"1,000.50",\n2,2026-12-02,Hall,main fund,rent,300,0\n1,,,,Bank,,1000.5\n2,2026-12-02,,,1010,,300');
+    expect(rows.map((r) => [r.line, r.error, r.more?.length])).toEqual([[2, null, 1], [3, null, 1]]);
+    expect(rows[0]?.value).toEqual({ date: "2026-12-01", description: "Office rent", amount: "100050", lines: [{ accountId: "rent", poolId: null, debit: "100050", credit: null }, { accountId: "bank", poolId: null, debit: null, credit: "100050" }] });
+    expect(rows[1]?.value?.lines.map((l) => l.poolId)).toEqual(["f1", "f1"]);
+  });
+  const good = "1,2026-12-01,Rent,,5100,100,\n";
+  it.each([
+    [`${good}1,,,,1010,,99`, 2, "Debits are ৳100.00 and credits are ৳99.00"], [good, 2, "An entry needs"], [`${good},,,,1010,,100`, 3, "Entry"], [`${good}1,2026-12-02,,,1010,,100`, 3, "Date: Entry 1"],
+    [`${good}1,,,,4200,,100`, 3, "Account: 4200"], [`${good}1,,,,9999,,100`, 3, "Account: Nothing"], [`${good}1,,,,1010,100,100`, 3, "Each line"], [`${good}1,,,,1010,,`, 3, "Each line"], [`${good}1,,,,1010,,-100`, 3, "Credit"],
+    [`${good}1,,,Other,1010,,100`, 2, "Fund: Use"], ["1,01/12/2026,Rent,,5100,100,\n1,,,,1010,,100", 2, "Date: Write"], [`${good}1,,,,1010,,100\n2,2026-12-01,RENT,,5100,100,\n2,,,,1010,,100`, 4, "The entry on line 2"],
+  ])("refuses %j", (lines, line, start) => {
+    const wrong = read(lines).filter((r) => r.error);
+    expect(wrong.at(-1)?.line).toBe(line);
+    expect(wrong.at(-1)?.error?.startsWith(start), wrong.at(-1)?.error ?? "").toBe(true);
   });
 });

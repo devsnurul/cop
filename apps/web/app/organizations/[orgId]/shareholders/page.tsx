@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table } from "@/components/ui/data";
 import { callApi } from "@/lib/api";
 import { SHAREHOLDER_STATUS } from "@/lib/shareholder-status";
+import { UploadShareholders } from "./upload";
 
 const newShareholder = z.object({
   membershipId: z.string(), kind: z.enum(["person", "entity"]), legalName: z.string().trim().min(2, "Enter at least 2 characters."), identityNumber: z.string(),
@@ -37,8 +38,8 @@ export default function Page() {
     <Badge key="status" variant={SHAREHOLDER_STATUS[s.status].variant}>{SHAREHOLDER_STATUS[s.status].label}</Badge>,
   ];
   return (
-    <Section title="Register" action={can("shareholder.create") ? <Register /> : undefined}>
-      <Loaded query={shareholders} empty={`No shareholders yet. Everyone who puts in money needs a record here.${can("shareholder.create") ? " Use Register a shareholder to add the first one." : ""}`}>
+    <Section title="Register" action={can("shareholder.create") ? <div className="flex flex-wrap gap-2">{shareholders.data && <UploadShareholders list={shareholders.data} />}<Register /></div> : undefined}>
+      <Loaded query={shareholders} empty={`No shareholders yet. Everyone who puts in money needs a record here.${can("shareholder.create") ? " Use Register a shareholder to add the first one, or upload a file." : ""}`}>
         {(list) => {
           const found = list.filter((s) => (!status || s.status === status) && matches(s.legalName, search));
           return (

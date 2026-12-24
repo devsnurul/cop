@@ -17,8 +17,12 @@ const PAID = {
 type Paid = { amount: string; date: string; method: Method; reference: string };
 
 /** `value` is null when `error` says what is wrong. `shown` is what the file says, for the person to check. */
-export type UploadRow<T> = { line: number; shown: string[]; value: T | null; error: string | null };
+export type UploadRow<T> = { line: number; shown: string[]; /** The other lines of the file that belong to it. */ more?: string[][]; value: T | null; error: string | null };
 export type Upload<T> = { rows: UploadRow<T>[]; unused: string[] };
+
+/** Excel keeps 15 digits of a number. It writes a longer one like 1.99012E+16, and the last digits are gone. */
+const isDamaged = (text: string) => /^\d(\.\d+)?e\+\d{2}$/i.test(text);
+const RETYPE = "Excel changed this long number. Format the column as Text, then type the number again.";
 
 /** `make` adds what is special about this kind of money, or gives back a sentence about what is wrong. */
 function readMoney<K extends string, T>(file: SheetFile, own: Columns<K>, today: string, make: (cells: Record<K, string>, paid: Paid) => T | string): Upload<Paid & T> {
@@ -36,6 +40,7 @@ function readMoney<K extends string, T>(file: SheetFile, own: Columns<K>, today:
     if (cells.date > today) return wrong("Date: This day is in the future.");
     if (!method) return wrong("How: Write bank transfer, cheque, cash, bKash, Nagad or other.");
     if (cells.reference.length < 2 || cells.reference.length > 100) return wrong("Reference: Enter the bank or receipt reference.");
+    if (isDamaged(cells.reference)) return wrong(`Reference: ${RETYPE}`);
     const paid = { amount, date: cells.date, method, reference: cells.reference };
     const made = make(cells, paid);
     if (typeof made === "string") return wrong(made);
@@ -95,4 +100,93 @@ export function parseContributions(file: SheetFile, today: string, shareholders:
     if (fits) fits.left -= BigInt(amount);
     return { poolId: fund.id, shareholderId: who.id, commitmentId: fits?.id ?? null };
   });
+}
+
+const SHAREHOLDER_COLUMNS = {
+  name: ["Legal name", "Name", "Full name", "Full legal name", "Shareholder"], kind: ["Kind", "Type", "Person or company"],
+  identity: ["ID number", "National ID", "NID", "NID number", "Passport", "Passport number", "Registration number", "Identity number"], email: ["Member email", "Email", "Sign-in email"],
+} satisfies Columns<string>;
+export const SHAREHOLDER_UPLOAD_HEAD = Object.values(SHAREHOLDER_COLUMNS).map(([name]) => name);
+const SHAREHOLDER_KINDS = { person: ["person", "individual"], entity: ["company", "group", "companyorgroup", "entity", "organization"] };
+export type NewShareholder = { legalName: string; kind: "person" | "entity"; identityNumber: string; membershipId: string | null };
+/** People and companies to register. An email links the record to a member who signs in here. */
+export function parseShareholders(file: SheetFile, members: { id: string; email: string }[]): Upload<NewShareholder> {
+  const { rows, unused } = arrange(file, SHAREHOLDER_COLUMNS);
+  const seen = new Map<string, number>();
+  const read = rows.map(({ line, cells, error }): UploadRow<NewShareholder> => {
+    const shown = Object.keys(SHAREHOLDER_COLUMNS).map((key) => cells?.[key as keyof typeof SHAREHOLDER_COLUMNS] ?? "");
+    const wrong = (why: string) => ({ line, shown, value: null, error: why });
+    if (error || !cells) return wrong(error ?? "");
+    const kind = (["person", "entity"] as const).find((k) => SHAREHOLDER_KINDS[k].includes(plain(cells.kind)));
+    const member = cells.email ? members.find((m) => m.email.toLowerCase() === cells.email.toLowerCase()) : null;
+    if (cells.name.length < 2 || cells.name.length > 200) return wrong("Legal name: Write 2 to 200 letters.");
+    if (!kind) return wrong("Kind: Write person or company.");
+    if (isDamaged(cells.identity)) return wrong(`ID number: ${RETYPE}`);
+    if (cells.identity.length > 50) return wrong("ID number: It can have at most 50 letters and digits.");
+    if (member === undefined) return wrong(`Member email: No active member signs in with ${cells.email}. Leave it empty for someone who does not sign in.`);
+    for (const [column, value] of [["Legal name", cells.name], ["ID number", cells.identity], ["Member email", cells.email]] as const) {
+      const key = `${column} ${plain(value)}`;
+      const before = value && seen.get(key);
+      if (before) return wrong(`${column}: Line ${before} has the same one.${column === "Legal name" ? " Register two people with one name by hand." : ""}`);
+      if (value) seen.set(key, line);
+    }
+    return { line, shown, value: { legalName: cells.name, kind, identityNumber: cells.identity, membershipId: member?.id ?? null }, error: null };
+  });
+  return { rows: read, unused };
+}
+
+const ENTRY_COLUMNS = {
+  entry: ["Entry", "Entry number", "Entry no", "Voucher", "Voucher number", "Voucher no"], date: ["Date", "Entry date"], description: ["Description", "Details", "Narration", "Particulars"],
+  fund: ["Fund", "Fund name", "Belongs to"], account: ["Account", "Account code"], debit: ["Debit", "Debit (BDT)", "Dr"], credit: ["Credit", "Credit (BDT)", "Cr"],
+} satisfies Columns<string>;
+export const ENTRY_UPLOAD_HEAD = Object.values(ENTRY_COLUMNS).map(([name]) => name);
+type EntryCells = Record<keyof typeof ENTRY_COLUMNS, string>;
+export type NewEntry = { date: string; description: string; amount: string; lines: { accountId: string; poolId: string | null; debit: string | null; credit: string | null }[] };
+/** Accounting entries. Lines with the same entry number are one entry. Its date, description and fund can stand on one of its lines only. */
+export function parseEntries(file: SheetFile, accounts: { id: string; code: string; name: string; control: boolean }[], funds: { id: string; name: string }[]): Upload<NewEntry> {
+  const { rows, unused } = arrange(file, ENTRY_COLUMNS);
+  const groups = new Map<string, typeof rows>();
+  // A line without a number stays on its own, so it is reported and never joins another entry.
+  for (const row of rows) {
+    const number = row.cells?.entry.toLowerCase() || `line ${row.line}`;
+    groups.set(number, [...(groups.get(number) ?? []), row]);
+  }
+  const seen = new Map<string, number>();
+  const read = [...groups.values()].map((group): UploadRow<NewEntry> => {
+    const [shown = [], ...more] = group.map(({ cells }) => Object.keys(ENTRY_COLUMNS).map((key) => cells?.[key as keyof EntryCells] ?? ""));
+    const first = group[0]?.line ?? 0;
+    const wrong = (why: string, line = first) => ({ line, shown, more, value: null, error: why });
+    const lines: NewEntry["lines"] = [];
+    const said = { date: "", description: "", fund: "" };
+    let [debits, credits] = [0n, 0n];
+    for (const { line, cells, error } of group) {
+      if (error || !cells) return wrong(error ?? "", line);
+      if (!cells.entry) return wrong("Entry: Give every line the number of its entry, such as 1.", line);
+      for (const key of ["date", "description", "fund"] as const) {
+        if (cells[key] && said[key] && cells[key] !== said[key]) return wrong(`${ENTRY_COLUMNS[key][0]}: Entry ${cells.entry} has two different ones.`, line);
+        said[key] ||= cells[key];
+      }
+      const [account, another] = accounts.filter((a) => [a.code, a.name, `${a.code} ${a.name}`].some((name) => plain(name) === plain(cells.account)));
+      if (!account || another) return wrong(cells.account ? `Account: Nothing is called "${cells.account}". Use a code or a name from the Accounts tab.` : "Account: Fill it in.", line);
+      if (account.control) return wrong(`Account: ${account.code} ${account.name} follows other records, such as payments. It can't be changed by hand.`, line);
+      const [debit, credit] = [parseTaka(cells.debit || "0"), parseTaka(cells.credit || "0")];
+      if (debit === null || credit === null) return wrong(`${debit === null ? "Debit" : "Credit"}: Write it as 5000 or 1,250.50.`, line);
+      if ((debit === "0") === (credit === "0")) return wrong("Each line has a debit or a credit, not both.", line);
+      debits += BigInt(debit);
+      credits += BigInt(credit);
+      lines.push({ accountId: account.id, poolId: null, debit: debit === "0" ? null : debit, credit: credit === "0" ? null : credit });
+    }
+    if (!isDay(said.date)) return wrong("Date: Write the date as 2026-01-31.");
+    if (said.description.length < 3 || said.description.length > 500) return wrong("Description: Say what the entry is for, in 3 to 500 letters.");
+    const [fund, sameName] = said.fund ? funds.filter((f) => plain(f.name) === plain(said.fund)) : [];
+    if (said.fund && (!fund || sameName)) return wrong(`Fund: ${funds.length > 0 ? `Use one of these, or leave it empty: ${funds.map((f) => f.name).join(", ")}.` : "Leave it empty. There is no fund you can choose."}`);
+    if (lines.length < 2 || lines.length > 100) return wrong("An entry needs 2 to 100 lines. Give all lines of one entry the same number.");
+    if (debits !== credits) return wrong(`Debits are ৳${formatTaka(String(debits))} and credits are ৳${formatTaka(String(credits))}. They must be equal.`);
+    const key = `${said.date} ${debits} ${said.description.toLowerCase()}`;
+    const before = seen.get(key);
+    if (before) return wrong(`The entry on line ${before} has the same date, description and total. If this is another one, change its description.`);
+    seen.set(key, first);
+    return { line: first, shown, more, value: { date: said.date, description: said.description, amount: String(debits), lines: lines.map((l) => ({ ...l, poolId: fund?.id ?? null })) }, error: null };
+  });
+  return { rows: read, unused };
 }

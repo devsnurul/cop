@@ -59,13 +59,18 @@ export const Wrong = ({ rows }: { rows: { line: number; error: string | null }[]
 const STOPS = ["STEP_UP_REQUIRED", "UNREACHABLE", "UNAUTHENTICATED", "MFA_REQUIRED", "NOT_ALLOWED", undefined];
 const ALREADY = ["ALREADY_RECORDED", "ALREADY_WAITING"];
 type Answer = { kind: "sent" | "already" | "refused"; about: string };
-type Money = { amount: string; reference: string };
 
-/** A file with money in it. Every line becomes a request of its own, with the same checks as one typed by hand. */
-export function MoneyUpload<T extends Money>({ about, head, sample, name, path, parse, toBody }: {
+const REFERENCE_HERE = "the reference is already here. If that is a different payment, give it its own reference.";
+
+/** A file of things that need approval. Every line, or entry, becomes a request of its own, with the same checks as one typed by hand. */
+export function RequestUpload<T extends object>({ about, head, sample, name, path, parse, toBody, unit = ["line", "lines"], because = REFERENCE_HERE }: {
   about: string; head: string[]; sample: string[]; name: string; path: string; parse: (file: SheetFile) => Upload<T>;
   /** What the API needs for one line. It may look something up first. */
   toBody: (value: T) => object | Promise<object>;
+  /** What one request is called, and several. */
+  unit?: [string, string];
+  /** Why something counts as sent before. */
+  because?: string;
 }) {
   const { organization } = useOrganization();
   const close = useClosePanel();
@@ -84,7 +89,8 @@ export function MoneyUpload<T extends Money>({ about, head, sample, name, path, 
   const rows = file?.upload.rows ?? [];
   const wrong = rows.filter((r) => r.error).length;
   const ready = rows.length > 0 && wrong === 0 && rows.length <= MAX_MONEY_LINES;
-  const total = `৳${formatTaka(add(rows.map((r) => r.value?.amount ?? "0")).toString())}`;
+  const amounts = rows.flatMap((r) => (r.value && "amount" in r.value && typeof r.value.amount === "string" ? [r.value.amount] : []));
+  const total = amounts.length > 0 ? `, ৳${formatTaka(add(amounts).toString())} together` : "";
   const count = (kind: Answer["kind"]) => [...answers.values()].filter((a) => a.kind === kind).length;
   const [sent, already, failed] = [count("sent"), count("already"), count("refused")];
   const problems = rows.map((r) => ({ line: r.line, error: answers.get(r.line)?.about || null }));
@@ -110,26 +116,28 @@ export function MoneyUpload<T extends Money>({ about, head, sample, name, path, 
 
   return (
     <>
-      <p className="text-sm">{about} Columns: {head.join(", ").toLowerCase()}. Each line waits until someone else approves it. A file can have {MAX_MONEY_LINES} lines.</p>
+      <p className="text-sm">{about} Columns: {head.join(", ").toLowerCase()}. Each {unit[0]} waits until someone else approves it. A file can have {MAX_MONEY_LINES} {unit[1]}.</p>
       <ChooseFile sample={[head.join(","), ...sample]} name={name} onChoose={choose} />
       {file && rows.length === 0 && <p role="alert" className="text-destructive text-sm">There are no lines in this file.</p>}
       {rows.length > 0 && (
         <>
           <Unused columns={file?.upload.unused ?? []} />
           <p role="status" className={ready && failed + already === 0 ? "text-sm font-medium" : "text-destructive text-sm font-medium"}>
-            {rows.length > MAX_MONEY_LINES ? `This file has ${rows.length} lines. Split it into files of ${MAX_MONEY_LINES}.`
-              : wrong > 0 ? `${wrong} of ${rows.length} lines need a correction. Change the file and choose it again. Nothing was sent yet.`
-              : answers.size > 0 ? `${sent} of ${rows.length} sent.${already > 0 ? ` ${already} not sent, because the reference is already here. If that is a different payment, give it its own reference.` : ""}${failed > 0 ? ` ${failed} could not be sent. Correct them in the file and choose it again. Lines that were sent are not sent twice.` : ""}`
-              : `${rows.length} ${rows.length === 1 ? "line is" : "lines are"} ready, ${total} together. Check them before you send them.`}
+            {rows.length > MAX_MONEY_LINES ? `This file has ${rows.length} ${unit[1]}. Split it into files of ${MAX_MONEY_LINES}.`
+              : wrong > 0 ? `${wrong} of ${rows.length} ${unit[1]} need a correction. Change the file and choose it again. Nothing was sent yet.`
+              : answers.size > 0 ? `${sent} of ${rows.length} sent.${already > 0 ? ` ${already} not sent, because ${because}` : ""}${failed > 0 ? ` ${failed} could not be sent. Correct them in the file and choose it again. What was sent is not sent twice.` : ""}`
+              : `${rows.length} ${rows.length === 1 ? `${unit[0]} is` : `${unit[1]} are`} ready${total}. Check them before you send them.`}
           </p>
           <Wrong rows={wrong > 0 ? rows : problems} />
           {ready && sent + already < rows.length && <ActionButton key={file?.id} label={failed > 0 ? "Try the rest again" : answers.size > 0 ? "Send the rest" : "Send for approval"} primary run={send} />}
-          <Table text head={head} keys={rows.map((r) => String(r.line))} rows={rows.slice(0, MAX_MONEY_LINES).map((r) => r.shown)} />
+          <Table text head={head} rows={rows.slice(0, MAX_MONEY_LINES).flatMap((r) => [r.shown, ...(r.more ?? [])])} />
         </>
       )}
     </>
   );
 }
 
+/** For `toBody`, when it finds that a line was sent before. */
+export const alreadyHere = (message: string) => new ApiFailure("ALREADY_RECORDED", message);
 /** For `toBody`, when a line can't be sent and the others can. */
 export const lineFailure = (message: string) => new ApiFailure("LINE", message);

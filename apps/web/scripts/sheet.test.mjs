@@ -38,7 +38,7 @@ test("other files are told apart by their content", async () => {
   assert.match((await readSheetFile(new Blob([new Uint8Array([0x4e, 0xe9, 0x0a])]))).error, /letters/);
   assert.match((await readSheetFile(workbook([["Empty", ""]]))).error, /empty/);
   assert.match((await readSheetFile(new Blob([new Uint8Array(5_000_001)]))).error, /5 MB/);
-  assert.deepEqual([1250.5, -115, 1e15, true, null, " a \n b "].map(cellText), ["1250.5", "-115", "1000000000000000", "true", "", "a b"]);
+  assert.deepEqual([1250.5, -115, 999999999999999, 19901234567890123, true, null, " a \n b "].map(cellText), ["1250.5", "-115", "999999999999999", "1.9901234567890124e+16", "true", "", "a b"]);
 });
 
 /** Runs public/sw.js with a pretend browser. */

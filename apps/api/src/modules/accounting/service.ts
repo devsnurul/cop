@@ -115,6 +115,28 @@ export async function mustBeOpen(db: D1Database, orgId: string, date: string) {
   if (period.status === "closed") throw new AppError(409, "PERIOD_CLOSED", "This date is in a closed period.");
 }
 
+/**
+ * An entry has no reference, so its date, description and total stand for it. This makes it safe to upload a file again.
+ * shortcut: two equal requests sent at the same moment both wait, and the approver sees both. Add a unique index if that happens.
+ */
+async function mustBeNew(db: D1Database, orgId: string, { date, description }: EntryInput, amount: bigint) {
+  const same = await db
+    .prepare(
+      `SELECT r.status FROM approval_requests r
+       WHERE r.org_id = ? AND r.operation = 'journal_entry' AND r.status IN ('pending', 'approved') AND r.amount = ?
+         AND r.payload_json ->> 'date' = ? AND lower(r.payload_json ->> 'description') = lower(?)
+         AND NOT EXISTS (SELECT 1 FROM journal_entries e JOIN journal_entries x ON x.org_id = e.org_id AND x.reversal_of = e.id
+                         WHERE e.org_id = r.org_id AND e.source_type = 'manual' AND e.source_id = r.id)`,
+    )
+    .bind(orgId, Number(amount), date, description)
+    .first<{ status: string }>();
+  if (!same) return;
+  const other = "If this is another one, change its description.";
+  throw same.status === "pending"
+    ? new AppError(409, "ALREADY_WAITING", `An entry with this date, description and total already waits for approval. ${other}`)
+    : new AppError(409, "ALREADY_RECORDED", `An entry with this date, description and total is already posted. ${other}`);
+}
+
 export async function askEntry(db: D1Database, ctx: AuditContext, access: Access, input: EntryInput) {
   await mustBeOpen(db, access.orgId, input.date);
   const accounts = new Map((await listAccounts(db, access.orgId)).map((a) => [a.id, a]));
@@ -132,10 +154,9 @@ export async function askEntry(db: D1Database, ctx: AuditContext, access: Access
     .bind(access.orgId, JSON.stringify(poolIds))
     .first<{ n: number }>();
   if (pools?.n !== poolIds.length) throw new AppError(422, "UNKNOWN_POOL", "One of these funds does not exist.");
-  return prepareRequest(db, ctx, {
-    orgId: access.orgId, operation: "journal_entry", payload: { ...input, lines }, createdBy: access.userId,
-    amount: lines.reduce((sum, l) => sum + BigInt(l.debit ?? "0"), 0n),
-  });
+  const amount = lines.reduce((sum, l) => sum + BigInt(l.debit ?? "0"), 0n);
+  await mustBeNew(db, access.orgId, input, amount);
+  return prepareRequest(db, ctx, { orgId: access.orgId, operation: "journal_entry", payload: { ...input, lines }, createdBy: access.userId, amount });
 }
 export function postManualEntry(db: D1Database, { orgId, id, payload, createdBy }: ApprovedRequest) {
   const { date, description, lines } = payload as EntryInput;

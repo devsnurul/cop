@@ -154,6 +154,12 @@ Built in this order, because each step depends on the one before.
 - [ ] Upload tried with files saved by Microsoft Excel and Google Sheets
 - [ ] Installed on a real Android phone and a real iPhone
 
+### v1.4.0, uploads for shareholders and entries
+
+- [x] Excel and CSV upload for shareholders and accounting entries
+- [x] An equal entry is refused while the first waits or is posted, and shareholders in the register are skipped
+- [x] Shareholder registrations and entries can be approved together
+
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 
 ## Needed from the owner

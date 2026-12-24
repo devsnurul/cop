@@ -55,6 +55,18 @@ describe("entries", () => {
     expect((await o.decide(owner, own.data.id)).code).toBe("SELF_APPROVAL_NOT_ALLOWED");
   });
 
+  it("refuse the same entry again, while it waits and once it is posted, until it is reversed", async () => {
+    const first = await ask(entry("100"));
+    expect((await ask({ ...entry("100"), description: "TEST entry" })).code).toBe("ALREADY_WAITING");
+    await o.decide(owner, first.data.id);
+    expect((await ask(entry("100"))).code).toBe("ALREADY_RECORDED");
+    for (const other of [entry("101"), entry("100", "2026-08-11"), { ...entry("100"), description: "Another" }]) expect((await ask(other)).status).toBe(200);
+    const [posted] = await entries();
+    const reversal = await accountant.client.post(path(`/entries/${String(posted?.id)}/reverse`), { date: "2026-08-12", reason: "Wrong account" });
+    await o.decide(owner, reversal.data.id);
+    expect((await ask(entry("100"))).status).toBe(200);
+  });
+
   it("refuse anything unbalanced, unknown, inexact or controlled", async () => {
     const [debit, credit] = entry("100").lines;
     const bad = async (lines: object[]) => (await ask({ ...entry("100"), lines })).code;

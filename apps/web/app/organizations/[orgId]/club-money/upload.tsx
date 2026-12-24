@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Loaded } from "@/components/app-ui";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { PanelButton } from "@/components/panel";
-import { MoneyUpload } from "@/components/upload";
+import { RequestUpload } from "@/components/upload";
 import { todayIn } from "@/lib/dates";
 
 export const UploadMoney = () => <PanelButton label="Upload a file" title="Upload income and spending from a file" icon={FileUp} wide><Records /></PanelButton>;
@@ -21,7 +21,7 @@ function Records() {
         const [income, spending] = [codeOf("income"), codeOf("expense")];
         if (!income && !spending) return <p>Accounting is not set up yet, or it has no account for this. Someone who manages the books can do that under Accounting.</p>;
         return (
-          <MoneyUpload
+          <RequestUpload
             about="Donations, sponsors, rent, equipment and similar. Upload membership fees on the Fees page."
             head={CLUB_UPLOAD_HEAD}
             sample={[...(income ? [`Income,${income},Donation from a sponsor,5000,${today},Bank transfer,BANK-1001`] : []), ...(spending ? [`Spending,${spending},New footballs,1200,${today},Cash,RECEIPT-1002`] : [])]}

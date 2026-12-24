@@ -16,6 +16,13 @@ Groups keep their records in Excel. Typing a hundred payments by hand is slow. T
 - **An approver can tick several payments** and approve them together. Each is still decided and logged on its own. Only what is on the screen can be ticked.
 - **The service worker keeps only the offline page and its styles.** Records are not stored on the device, because phones are shared and lost.
 
+## Added in v1.4.0: shareholders and accounting entries
+
+- **An entry has no reference**, so its date, description and total stand for it. The API refuses an equal one, also when it is typed by hand. A reversed entry does not count.
+- **A shareholder is recognised by name in the browser.** The API does not refuse a name, because two people can share one. They are registered by hand.
+- **Excel keeps 15 digits of a number**, so a 17-digit national ID in a number cell loses its end. Such a cell is refused, because these details can't be changed later.
+- **An approver can tick these two kinds too**, on the same terms as payments.
+
 ## Consequences
 
 - Sending 100 lines takes about a minute, and the page must stay open. If it is closed, the same file can be uploaded again.

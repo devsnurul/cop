@@ -2,10 +2,10 @@ import type { SheetFile } from "@cop/contracts";
 
 const MOST_BYTES = 5_000_000;
 
-/** What someone sees in an Excel cell, as text. Excel keeps 15 digits, so 0.1 + 0.2 is 0.3 here too. */
+/** What someone sees in an Excel cell, as text. Excel keeps 15 digits, so 0.1 + 0.2 is 0.3 here too, and a longer number is written like 1.99e+16 to show that it is not exact. */
 export const cellText = (cell: unknown): string =>
   cell instanceof Date ? cell.toISOString().slice(0, 10)
-  : typeof cell === "number" ? String(Number(cell.toPrecision(15)))
+  : typeof cell === "number" ? (Math.abs(cell) >= 1e15 ? cell.toExponential() : String(Number(cell.toPrecision(15))))
   : typeof cell === "string" ? cell.replace(/\s+/g, " ").trim()
   : typeof cell === "boolean" ? String(cell)
   : "";
