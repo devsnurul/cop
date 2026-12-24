@@ -1,0 +1,26 @@
+// Lucide, as on the website. One file each, so only the icons in use get into the app.
+export { default as BadgeCheck } from "lucide-react-native/icons/badge-check";
+export { default as Banknote } from "lucide-react-native/icons/banknote";
+export { default as Bell } from "lucide-react-native/icons/bell";
+export { default as Building2 } from "lucide-react-native/icons/building-2";
+export { default as CalendarDays } from "lucide-react-native/icons/calendar-days";
+export { default as Check } from "lucide-react-native/icons/check";
+export { default as ChevronDown } from "lucide-react-native/icons/chevron-down";
+export { default as ChevronLeft } from "lucide-react-native/icons/chevron-left";
+export { default as ChevronRight } from "lucide-react-native/icons/chevron-right";
+export { default as ChevronsUpDown } from "lucide-react-native/icons/chevrons-up-down";
+export { default as CircleCheck } from "lucide-react-native/icons/circle-check";
+export { default as CircleCheckBig } from "lucide-react-native/icons/circle-check-big";
+export { default as CloudOff } from "lucide-react-native/icons/cloud-off";
+export { default as ExternalLink } from "lucide-react-native/icons/external-link";
+export { default as HandCoins } from "lucide-react-native/icons/hand-coins";
+export { default as House } from "lucide-react-native/icons/house";
+export { default as Megaphone } from "lucide-react-native/icons/megaphone";
+export { default as PiggyBank } from "lucide-react-native/icons/piggy-bank";
+export { default as ReceiptText } from "lucide-react-native/icons/receipt-text";
+export { default as Search } from "lucide-react-native/icons/search";
+export { default as ShieldAlert } from "lucide-react-native/icons/shield-alert";
+export { default as UsersRound } from "lucide-react-native/icons/users-round";
+export { default as Wallet } from "lucide-react-native/icons/wallet";
+export { default as X } from "lucide-react-native/icons/x";
+export type { LucideIcon } from "lucide-react-native";

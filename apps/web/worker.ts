@@ -1,11 +1,25 @@
 type Fetcher = { fetch(request: Request): Promise<Response> };
+type Files = { get(name: string): Promise<{ body: ReadableStream; size: number; httpEtag: string } | null> };
+
+const APK = "/download/joint-venture.apk";
 
 /** Runs only for the paths in "run_worker_first" in wrangler.jsonc, and when no file has the address. Every other file is served without it. */
 const worker = {
-  async fetch(request: Request, env: { API: Fetcher; ASSETS: Fetcher }): Promise<Response> {
+  async fetch(request: Request, env: { API: Fetcher; ASSETS: Fetcher; DOWNLOADS?: Files }): Promise<Response> {
     const url = new URL(request.url);
     // The API shares this hostname, so session cookies are first-party and no CORS is needed. AI apps look for the second kind at the root of the site.
     if (/^\/(api\/|\.well-known\/oauth-)/.test(url.pathname)) return env.API.fetch(request);
+    // Too large for the site's own files. Only this one name is ever read from the storage.
+    const apk = url.pathname === APK && (request.method === "GET" || request.method === "HEAD") ? await env.DOWNLOADS?.get("joint-venture.apk") : null;
+    if (apk) {
+      const headers = {
+        "Content-Type": "application/vnd.android.package-archive", "Content-Disposition": 'attachment; filename="joint-venture.apk"',
+        "Content-Length": String(apk.size), "ETag": apk.httpEtag, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
+      };
+      if (request.method === "GET") return new Response(apk.body, { headers });
+      await apk.body.cancel();
+      return new Response(null, { headers });
+    }
     // Without "%24" the file server answers with a redirect first.
     url.pathname = pageFile(url.pathname).replaceAll("$", "%24");
     const file = await env.ASSETS.fetch(new Request(url, request));

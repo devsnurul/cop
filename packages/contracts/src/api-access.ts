@@ -52,6 +52,8 @@ export const mobileAuthorizeSchema = z.object({
   codeChallenge: z.string().length(43).regex(base64url),
   /** Comes back with the code, so the app can tell that the answer belongs to its own question. */
   state: z.string().min(8).max(200),
+  /** The app needs a check from the last five minutes, for an action that answered STEP_UP_REQUIRED. */
+  recent: z.boolean().optional(),
 });
 export const mobileTokenRequestSchema = z.object({
   code: z.string().min(1).max(200),

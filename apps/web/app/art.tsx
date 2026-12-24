@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 const LEFT = "M12 4h12v26l22-9v34l-22-9v26H12a8 8 0 0 1-8-8V12a8 8 0 0 1 8-8Z";
 const RIGHT = "M28 4h28a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8H28V51.500l22 9v-45l-22 9Z";
@@ -115,4 +116,17 @@ export const Joint = () => (
   <div className="mx-auto max-w-6xl px-4 sm:px-8" aria-hidden>
     <svg viewBox="0 0 160 36" className="fill-background relative mx-auto -mt-9 block h-9"><path d="M14 36 0 0h160l-14 36Z" /></svg>
   </div>
+);
+
+/** A phone with the logo on its home screen, among other apps. */
+export const Phone = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 132 224" fill="currentColor" aria-hidden className={cn("text-primary", className)}>
+    <rect x="3" y="3" width="126" height="218" rx="20" className="fill-card" stroke="currentColor" strokeWidth="4" />
+    <rect x="50" y="13" width="32" height="6" rx="3" className="opacity-35" />
+    {[0, 1, 2, 3].flatMap((row) => [0, 1, 2].map((col) => (row === 1 && col === 1) ? null : <rect key={`${row}${col}`} x={18 + col * 35} y={36 + row * 42} width="26" height="26" rx="7" className="opacity-15" />))}
+    <g transform="translate(46 71) scale(1.25)">
+      <path d="M9 3h2.5v10L20 9.500v13L11.500 19v10H9a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6Z" />
+      <path className="join opacity-60" d="M13.500 3H23a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-9.500v-7.020L22 25.480V6.520L13.500 10.020Z" />
+    </g>
+  </svg>
 );

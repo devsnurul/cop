@@ -5,7 +5,7 @@ import { randomToken, sha256, toBase64url } from "../../platform/crypto";
 import { AppError } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
 import type { Auth } from "../authentication/auth";
-import type { CurrentSession } from "../authentication/session";
+import { mustBeRecent, type CurrentSession } from "../authentication/session";
 import { SIGNED_IN } from "./service";
 
 const CODE_MS = 2 * 60 * 1000;
@@ -20,6 +20,7 @@ function mustBeOurApp(env: Env, redirectUri: string) {
 /** In the browser, where the person has already signed in and completed 2FA. */
 export async function createCode(env: Env, session: CurrentSession, input: z.output<typeof mobileAuthorizeSchema>) {
   mustBeOurApp(env, input.redirectUri);
+  if (input.recent) mustBeRecent(session);
   const code = randomToken();
   await env.DB.prepare("INSERT INTO sign_in_codes (code_hash, session_id, redirect_uri, code_challenge, expires_at) VALUES (?, ?, ?, ?, ?)")
     .bind(await sha256(code), session.id, input.redirectUri, input.codeChallenge, Date.now() + CODE_MS)

@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/.next/**", "**/out/**", "**/.wrangler/**", "**/worker-configuration.d.ts", "**/cloudflare-env.d.ts", "**/next-env.d.ts"],
+    ignores: ["**/.next/**", "**/out/**", "**/.wrangler/**", "**/worker-configuration.d.ts", "**/cloudflare-env.d.ts", "**/next-env.d.ts", "apps/mobile/**"],
   },
   {
     files: ["apps/web/**/*.{ts,tsx}"],

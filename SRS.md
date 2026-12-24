@@ -4,7 +4,7 @@ Status: proposed (Phase 1).
 
 ## 1. Purpose and scope
 
-Joint Venture lets independent organizations manage members, shareholders, pooled and individual investments, accounting and profit distribution. Sports clubs, social clubs and associations use it for their member register, fees, money, events, teams and committee. Each organization's data is private to it. The web application comes first, and a mobile application will later use the same API.
+Joint Venture lets independent organizations manage members, shareholders, pooled and individual investments, accounting and profit distribution. Sports clubs, social clubs and associations use it for their member register, fees, money, events, teams and committee. Each organization's data is private to it. A web application and a phone app for Android and iPhone use the same API.
 
 **Out of scope:** acting as a bank, wallet or custodian; executing trades; giving investment advice; filing taxes.
 
@@ -71,6 +71,8 @@ Joint Venture lets independent organizations manage members, shareholders, poole
 | UPL-2 | Each uploaded money line is a request of its own, with the same checks as one typed by hand, and a second person approves it. A payment reference that already waits or is recorded is refused, so the same file twice adds nothing twice. | 9 |
 | UPL-3 | Upload of shareholders and accounting entries, up to 100 of each in a file. Someone who is already in the register is skipped. An entry with the same date, description and total as one that waits or is posted is refused, unless that one was reversed. An ID number that Excel shortened is refused. | 9 |
 | UPL-4 | Opening balances from old books, by file. One request for each fund, and one for the organization itself. It posts one balanced entry and gives the holders their units. It works once, and only while the fund is empty. It can be reversed, with its units, until something else happens in the fund. | 9 |
+| MOB-1 | A phone app for Android and iPhone: what a person owns or owes, approvals, money, fees, events, people and notices. It has no rules of its own: the API checks every action. | 9 |
+| MOB-2 | Sign-in happens in the phone's browser and needs a press of a button. A recent check stays a rule of the server. | 9 |
 | APP-1 | The website can be installed as an app (PWA). Without a connection it shows an offline page. It never keeps records of a group on the device. | 9 |
 
 Audit events are not a separate phase. Every feature writes them from Phase 3 onward.

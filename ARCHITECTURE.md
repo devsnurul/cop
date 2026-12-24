@@ -5,7 +5,7 @@ Status: approved and built, except online payments (section on payment providers
 ## 1. Overview
 
 ```
-Browser, and later the mobile app
+Browser, and the phone app (apps/mobile)
         │  https://app.example.com
         ▼
   Web Worker                 plain files built with Next.js, screens only
@@ -19,7 +19,7 @@ Browser, and later the mobile app
         └◄── Cron            deadlines, outbox, checks, backups
 ```
 
-There are two Workers on one hostname. The website is plain files, so most pages need no code to run. The web Worker passes `/api/*` to the API Worker over a service binding, a private link inside Cloudflare, and serves one built page for every organization. See [ADR-0008](ADR/0008-static-site-and-free-trial.md). The API has no public address of its own, and no domain is needed to start. The web app has no database access and no business rules. It calls the same API the mobile app will use. Sharing a hostname means session cookies are first-party and browsers need no cross-origin setup.
+There are two Workers on one hostname. The website is plain files, so most pages need no code to run. The web Worker passes `/api/*` to the API Worker over a service binding, a private link inside Cloudflare, and serves one built page for every organization. See [ADR-0008](ADR/0008-static-site-and-free-trial.md). The API has no public address of its own, and no domain is needed to start. The web app has no database access and no business rules. It calls the same API as the phone app. Sharing a hostname means session cookies are first-party and browsers need no cross-origin setup.
 
 ## 2. Repository layout
 

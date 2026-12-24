@@ -8,9 +8,9 @@ const allow = (value: string) => Object.assign(testEnv, { MOBILE_REDIRECT_URIS: 
 beforeEach(() => allow(`${APP}, https://app.example/done`));
 afterEach(() => allow(""));
 
-async function start(browser: Client, redirectUri = APP) {
+async function start(browser: Client, redirectUri = APP, extra = {}) {
   const codeVerifier = randomToken();
-  const asked = await browser.post("/auth/mobile/authorize", { redirectUri, codeChallenge: toBase64url(await sha256(codeVerifier)), state: "state-12345" });
+  const asked = await browser.post("/auth/mobile/authorize", { redirectUri, codeChallenge: toBase64url(await sha256(codeVerifier)), state: "state-12345", ...extra });
   const url = asked.status === 200 ? new URL(String(asked.data.url)) : null;
   return { asked, url, codeVerifier, code: url?.searchParams.get("code") ?? "" };
 }
@@ -92,6 +92,14 @@ describe("mobile sign-in", () => {
     allow("");
     expect((await start(client)).asked.status).toBe(404);
     expect((await exchange({ code: "x", codeVerifier: randomToken(), redirectUri: APP })).status).toBe(404);
+  });
+
+  it("gives a code after a recent check only, when the app needs one", async () => {
+    const { client } = await signedIn();
+    expect((await start(client, APP, { recent: true })).code).not.toBe("");
+    await env.DB.prepare("UPDATE sessions SET verified_at = 1").run();
+    expect((await start(client, APP, { recent: true })).asked.code).toBe("STEP_UP_REQUIRED");
+    expect((await start(client)).code).not.toBe("");
   });
 
   it("follows the website's rules for 2FA and recent checks", async () => {

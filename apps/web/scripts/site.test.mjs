@@ -34,6 +34,19 @@ test("a missing file is the page for that, without the headers of the address th
   assert.deepEqual([reply.status, reply.headers.get("cache-control"), await reply.text()], [404, "max-age=0", "not found page"]);
 });
 
+test("the Android app is the only file read from the download storage", async () => {
+  const asked = [];
+  const DOWNLOADS = { get: (name) => (asked.push(name), Promise.resolve({ body: new Blob(["apk"]).stream(), size: 3, httpEtag: '"e"' })) };
+  const ASSETS = { fetch: () => Promise.resolve(new Response("page")) };
+  const ask = (path, method = "GET", env = { ASSETS, DOWNLOADS }) => worker.fetch(new Request(`https://a.example/download/${path}`, { method }), env);
+  const apk = await ask("joint-venture.apk");
+  assert.deepEqual([apk.headers.get("content-type"), apk.headers.get("content-length"), await apk.text()], ["application/vnd.android.package-archive", "3", "apk"]);
+  assert.equal(await (await ask("joint-venture.apk", "HEAD")).text(), "");
+  for (const [path, method] of [["other.apk"], ["joint-venture.apk", "POST"]]) assert.equal(await (await ask(path, method)).text(), "page");
+  assert.equal(await (await ask("joint-venture.apk", "GET", { ASSETS })).text(), "page");
+  assert.deepEqual(asked, ["joint-venture.apk", "joint-venture.apk"]);
+});
+
 test("a time typed in the organization's timezone is sent as UTC, also when the clocks change", () => {
   const cases = [["2026-12-24T18:30", "Asia/Dhaka", "2026-12-24T12:30:00.000Z"], ["2026-12-24T03:00", "Asia/Dhaka", "2026-12-23T21:00:00.000Z"], ["2026-03-29T03:30", "Europe/Berlin", "2026-03-29T01:30:00.000Z"], ["2026-03-29T01:30", "Europe/Berlin", "2026-03-29T00:30:00.000Z"], ["2026-03-08T12:00", "America/New_York", "2026-03-08T16:00:00.000Z"]];
   for (const [local, zone, utc] of cases) {
