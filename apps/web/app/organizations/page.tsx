@@ -1,23 +1,32 @@
 "use client";
 
-import { applicationSchema, applySchema, createdSchema, createOrganizationSchema, doneSchema, messageSchema, myOrganizationSchema, type Application } from "@cop/contracts";
+import { applicationSchema, applySchema, createdSchema, createOrganizationSchema, doneSchema, messageSchema, type Application } from "@cop/contracts";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { ActionButton, Disclosure, formatDate, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { ApplicationMessages, APPLICATION_STATUS } from "@/components/application-messages";
+import { Initial } from "@/components/brand";
 import { SignedIn } from "@/components/signed-in";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { callApi } from "@/lib/api";
+import { useOrganizations } from "@/lib/session";
 
 const newOrganization = createOrganizationSchema.extend({ timezone: z.string() });
 
 export default function Page() {
   return (
-    <SignedIn title="Organizations">
+    <SignedIn title="Organizations" about="The groups you belong to.">
       {() => (
         <>
           <MyOrganizations />
+          <div className="grid items-start gap-6 md:grid-cols-2">
+            <Create />
+            <Join />
+          </div>
           <MyApplications />
         </>
       )}
@@ -26,25 +35,37 @@ export default function Page() {
 }
 
 function MyOrganizations() {
-  const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => callApi("GET", "/organizations", z.array(myOrganizationSchema)) });
+  const organizations = useOrganizations();
   return (
-    <Section title="Your organizations">
-      <Loaded query={organizations} empty="You don't belong to an organization yet. Create one, or apply to join below.">
-        {(list) => (
-          <ul className="divide-y">
-            {list.map((organization) => (
-              <li key={organization.id} className="flex items-center justify-between gap-4 py-3">
-                <Link href={`/organizations/${organization.id}`} className="font-medium underline-offset-4 hover:underline">
-                  {organization.name}
-                </Link>
-                {organization.status === "suspended" ? <Badge variant="destructive">Suspended</Badge> : <span className="text-muted-foreground text-sm">{organization.slug}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Loaded>
+    <Loaded query={organizations} empty="You don't belong to an organization yet. Create one, or apply to join one.">
+      {(list) => (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {list.map((organization) => (
+            <li key={organization.id}>
+              <Link href={`/organizations/${organization.id}`} prefetch={false} className="group block h-full rounded-xl">
+                <Card className="group-hover:border-primary h-full flex-row items-center gap-4 px-4 transition-colors sm:px-6">
+                  <Initial name={organization.name} className="size-11 text-lg" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-lg font-semibold">{organization.name}</span>
+                    {organization.status === "suspended" ? <Badge variant="destructive">Suspended</Badge> : <span className="text-muted-foreground block truncate text-sm">{organization.slug}</span>}
+                  </span>
+                  <ArrowRight aria-hidden className="text-muted-foreground group-hover:text-primary size-5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </Card>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Loaded>
+  );
+}
+
+function Create() {
+  const router = useRouter();
+  return (
+    <Section title="Start a new one">
+      <p className="text-muted-foreground text-sm">You become its owner. You need a second person with approval rights before anything can be approved.</p>
       <Disclosure label="Create an organization">
-        <p className="text-sm">You become its owner. You need a second person with approval rights before anything can be approved.</p>
         <SaveForm
           schema={newOrganization}
           submitLabel="Create"
@@ -52,20 +73,42 @@ function MyOrganizations() {
           fields={[
             { name: "name", label: "Name" },
             { name: "slug", label: "Short name", hint: "People use it to apply. Lowercase letters, numbers and dashes. It can't be changed later." },
-            { name: "timezone", label: "Timezone", value: "Asia/Dhaka" },
+            { name: "timezone", label: "Timezone", value: "Asia/Dhaka", options: Intl.supportedValuesOf("timeZone").map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") })) },
           ]}
-          onSubmit={(values) => callApi("POST", "/organizations", createdSchema, values)}
+          onSubmit={async (values) => {
+            const { id } = await callApi("POST", "/organizations", createdSchema, values);
+            router.push(`/organizations/${id}`);
+          }}
         />
       </Disclosure>
     </Section>
   );
 }
 
+const Join = () => (
+  <Section title="Join one">
+    <p className="text-muted-foreground text-sm">Ask the group for its short name. Someone there reviews your application.</p>
+    <Disclosure label="Apply to join">
+      <SaveForm
+        schema={applySchema}
+        submitLabel="Send application"
+        done="Your application was sent."
+        fields={[
+          { name: "slug", label: "Short name of the organization" },
+          { name: "message", label: "Message", multiline: true, hint: "Say who you are, so they recognize you." },
+        ]}
+        onSubmit={(values) => callApi("POST", "/membership-applications", createdSchema, values)}
+      />
+    </Disclosure>
+  </Section>
+);
+
 function MyApplications() {
   const applications = useQuery({ queryKey: ["applications"], queryFn: () => callApi("GET", "/membership-applications", z.array(applicationSchema)) });
+  if (applications.data?.length === 0) return null;
   return (
     <Section title="Your applications">
-      <Loaded query={applications} empty="You have no applications.">
+      <Loaded query={applications}>
         {(list) => (
           <ul className="divide-y">
             {list.map((application) => (
@@ -76,18 +119,6 @@ function MyApplications() {
           </ul>
         )}
       </Loaded>
-      <Disclosure label="Apply to join an organization">
-        <SaveForm
-          schema={applySchema}
-          submitLabel="Send application"
-          done="Your application was sent."
-          fields={[
-            { name: "slug", label: "Short name of the organization", hint: "Ask the organization for it." },
-            { name: "message", label: "Message", multiline: true },
-          ]}
-          onSubmit={(values) => callApi("POST", "/membership-applications", createdSchema, values)}
-        />
-      </Disclosure>
     </Section>
   );
 }

@@ -1,34 +1,222 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatTaka } from "@cop/contracts";
+import { ArrowRight, Plus } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { Logo, Mark } from "@/components/brand";
+import { EXAMPLE, Flow } from "@/components/flow";
+import { ThemeButton } from "@/components/theme";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ServiceStatus } from "./service-status";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Facts, Table } from "@/components/ui/data";
+import { DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { Joint, STEP_ART } from "./art";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const taka = (poisha: string) => `৳${formatTaka(poisha)}`;
+
+const FEATURES = [
+  ["Different amounts, paid in parts", "One person agrees to 50,000 and pays 20,000 today. The record shows what came in and what is still to come."],
+  ["Fair entry for people who join later", "New units are bought at the fund's value today, so a late joiner doesn't take the gain of the people who were there first."],
+  ["Two people for every money decision", "Nobody can approve their own request. Your group decides who must agree, and from what amount."],
+  ["Profit split to the last poisha", "Only realized profit can be shared. The parts always add up exactly to the approved amount."],
+  ["Books that balance", "Double-entry accounting runs underneath. A posted entry can't be edited, only reversed."],
+  ["Bank matching", "Compare the ledger with your bank statement, line by line."],
+  ["Statements for everyone", "Balance sheet, income, cash flow, and a personal statement for each shareholder. Export as CSV or save as PDF."],
+  ["Private documents", "Keep agreements and receipts in one place. A second person checks each one."],
+];
+
+const STEPS = [
+  ["Create your organization", "Give it a name. You become the owner."],
+  ["Bring people in", "Members apply with your short name. You approve them and give each one a role."],
+  ["Open a fund and record money", "Enter what each person paid. Someone else confirms it, and units are issued."],
+  ["Invest and share", "Record what you bought and what it is worth. When profit is real, split it."],
+];
+
+const SAFEGUARDS = [
+  ["Separate by design", "Each organization sees only its own data. The app gives the people who run this site no way to open your financial records."],
+  ["A second check for sensitive actions", "Approving money or changing roles asks you to confirm that it is you. You can also protect sign-in with an authenticator app."],
+  ["A log nobody can edit", "Changes record who made them and when. The app has no way to change or remove an entry in the log."],
+];
+
+const QUESTIONS = [
+  [`Does ${SITE_NAME} hold our money?`, "No. It is record-keeping software. It is not a bank, a wallet or an investment adviser. Your money stays in your group's own bank account."],
+  ["Can members pay online?", "No. People pay by bank transfer, cheque or cash, as they do now. You record the payment and someone else confirms it."],
+  ["Is it ready for real money?", "This is a free trial release. Try it with sample figures first. An independent security test and a review by an accountant have not been done yet."],
+  ["What does it cost?", "The trial is free. Paid plans may come later."],
+  ["Can I be a member of more than one group?", "Yes. One account can belong to several organizations, with a different role in each."],
+  ["Can we take our records out?", "Yes. Reports export as CSV files that open in Excel, and your browser can save them as PDF."],
+];
+
+const STRUCTURED = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "SoftwareApplication", name: SITE_NAME, url: SITE_URL, description: DESCRIPTION, applicationCategory: "FinanceApplication", operatingSystem: "Any, in a web browser", inLanguage: "en" },
+    { "@type": "FAQPage", mainEntity: QUESTIONS.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })) },
+  ],
+};
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-8 px-6 py-12">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Combination of Power</h1>
-        <p className="text-muted-foreground">
-          Shared investments, managed together.
-        </p>
-      </header>
-      <div className="flex gap-3">
-        <Button asChild>
-          <Link href="/login">Sign in</Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link href="/register">Create an account</Link>
-        </Button>
-      </div>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED).replaceAll("<", "\\u003c") }} />
+      <main>
+        <div data-theme="dark" className="stage text-foreground">
+          <header className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-4 sm:px-8">
+            <Link href="/"><Logo /></Link>
+            <nav aria-label="Page" className="text-muted-foreground ml-auto flex gap-6 pr-4 text-sm max-md:hidden">
+              <a href="#features" className="hover:text-foreground">Features</a>
+              <a href="#how" className="hover:text-foreground">How it works</a>
+              <a href="#security" className="hover:text-foreground">Security</a>
+              <a href="#questions" className="hover:text-foreground">Questions</a>
+            </nav>
+            <Button asChild variant="ghost" className="max-md:ml-auto"><Link href="/login" prefetch={false}>Sign in</Link></Button>
+          </header>
+          <div className="mx-auto max-w-6xl px-4 pt-12 pb-24 sm:px-8 sm:pt-20 sm:pb-32">
+            <div className="grid items-end gap-6 lg:grid-cols-[3fr_2fr] lg:gap-16">
+              <h1 className="text-[clamp(2.75rem,7.5vw,5.25rem)] leading-[0.98] font-semibold tracking-[-0.035em]">Pool money together. Know who owns&nbsp;what.</h1>
+              <div className="space-y-6 lg:pb-2">
+                <p className="text-muted-foreground text-lg leading-relaxed">One shared record for investment groups in Bangladesh. See who paid in, where the money is invested, and what each person gets back.</p>
+                <div className="flex flex-wrap gap-3">
+                  <Button asChild size="lg"><Link href="/register" prefetch={false}>Create an account <ArrowRight aria-hidden /></Link></Button>
+                  <Button asChild size="lg" variant="ghost" className="max-sm:px-0"><a href="#how">How it works</a></Button>
+                </div>
+              </div>
+            </div>
+            <div className="pt-14 sm:pt-20"><Flow /></div>
+          </div>
+        </div>
+        <Joint />
+
+        <div className="mx-auto max-w-6xl space-y-24 px-4 pt-16 pb-24 sm:space-y-36 sm:px-8 sm:pt-24 sm:pb-36">
+          <section aria-labelledby="product" className="space-y-10">
+            <Heading id="product" title="Everyone reads the same numbers">These are the app&apos;s own building blocks, filled with example data.</Heading>
+            <Preview />
+          </section>
+
+          <section aria-labelledby="features" className="grid gap-10 lg:grid-cols-[2fr_3fr] lg:gap-16">
+            <div className="lg:sticky lg:top-16 lg:self-start">
+              <Heading id="features" title="Built for how groups really invest">People join at different times and pay different amounts. The record keeps it fair.</Heading>
+            </div>
+            <dl className="divide-y border-y">
+              {FEATURES.map(([name, text]) => (
+                <div key={name} className="grid gap-1 py-5 sm:grid-cols-2 sm:gap-8">
+                  <dt className="font-semibold">{name}</dt>
+                  <dd className="text-muted-foreground text-sm leading-relaxed">{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section aria-labelledby="how" className="space-y-12">
+            <Heading id="how" title="From the first deposit to shared profit" />
+            <ol className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map(([name, text], i) => (
+                <li key={name} className="space-y-2">
+                  {STEP_ART[i]}
+                  <h3 className="pt-3 text-lg font-semibold">{i + 1}. {name}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="security" className="space-y-10">
+            <Heading id="security" title="Trust the group. Check the record.">The system enforces the rules, whatever anyone&apos;s role is.</Heading>
+            <div className="grid gap-8 border-t pt-8 md:grid-cols-3">
+              {SAFEGUARDS.map(([name, text]) => (
+                <div key={name} className="space-y-2">
+                  <h3 className="text-lg font-semibold">{name}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section aria-labelledby="questions" className="grid gap-8 lg:grid-cols-[2fr_3fr] lg:gap-16">
+            <Heading id="questions" title="Questions" />
+            <div className="divide-y border-y">
+              {QUESTIONS.map(([question, answer]) => (
+                <details key={question} className="group">
+                  <summary className="flex list-none items-center justify-between gap-4 py-4 font-medium">
+                    {question}
+                    <Plus aria-hidden className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-45" />
+                  </summary>
+                  <p className="text-muted-foreground max-w-prose pb-5 leading-relaxed">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section data-theme="dark" aria-labelledby="start" className="stage text-foreground relative overflow-hidden">
+          <Mark className="absolute top-1/2 -right-16 h-[28rem] -translate-y-1/2 opacity-15 max-md:hidden" />
+          <div className="relative mx-auto max-w-6xl space-y-8 px-4 py-20 sm:px-8 sm:py-28">
+            <h2 id="start" className="max-w-xl text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">Try it with your own group.</h2>
+            <Button asChild size="lg"><Link href="/register" prefetch={false}>Create an account <ArrowRight aria-hidden /></Link></Button>
+          </div>
+        </section>
+      </main>
+      <footer className="text-muted-foreground mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 py-6 text-sm sm:px-8">
+        <p>{SITE_NAME} keeps records. It does not hold money, and it is not a bank or an investment adviser.</p>
+        <ThemeButton />
+      </footer>
+    </>
+  );
+}
+
+function Heading({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="max-w-2xl space-y-3">
+      <h2 id={id} className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h2>
+      {children && <p className="text-muted-foreground text-lg leading-relaxed">{children}</p>}
+    </div>
+  );
+}
+
+/** The same components as the signed-in pages. */
+function Preview() {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader>
-          <CardTitle>Service status</CardTitle>
-          <CardDescription>Live checks of the services the platform runs on.</CardDescription>
+          <CardTitle><h3>Shop fund</h3></CardTitle>
+          <CardDescription>Example data</CardDescription>
         </CardHeader>
-        <CardContent>
-          <ServiceStatus />
+        <CardContent className="space-y-6">
+          <Facts items={[["Worth now", "৳1,14,000.00"], ["Cash", "৳28,000.00"], ["Capital paid in", "৳1,00,000.00"], ["Investments, value now", "৳86,000.00"], ["Profit that can be shared", "৳8,000.00"], ["Gain on paper, not realized", "৳6,000.00"]]} />
+          <Table
+            head={["Shareholder", "Units", "Part", "Paid", "Still to pay"]}
+            rows={EXAMPLE.map((p) => [p.name, p.percent * 10, `${p.percent}.00%`, taka(p.paid), p.name === "Imran" ? "৳5,000.00" : "৳0.00"])}
+            foot={["Total", "1,000", "100.00%", "৳1,00,000.00", "৳5,000.00"]}
+          />
         </CardContent>
       </Card>
-    </main>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:max-lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle><h3>Share ৳8,000.00 of profit</h3></CardTitle>
+            <CardDescription>Example data. Nusrat asked, so she can&apos;t approve it.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y text-sm">
+              <li className="flex items-center justify-between py-2.5">Tanvir, finance manager <Badge variant="success">Approved</Badge></li>
+              <li className="flex items-center justify-between py-2.5">Farhana, owner <Badge variant="warning">Waiting</Badge></li>
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle><h3>Payment from Imran</h3></CardTitle>
+            <CardDescription>Example data. The journal entry behind it.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table head={["Account", "Debit", "Credit"]} rows={[["Bank", "15,000.00", ""], ["Capital", "", "15,000.00"]]} foot={["Total", "15,000.00", "15,000.00"]} />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }

@@ -9,11 +9,12 @@ import { SignedIn } from "@/components/signed-in";
 import { useStepUp } from "@/components/step-up";
 import { Badge } from "@/components/ui/badge";
 import { callApi } from "@/lib/api";
+import { ServiceStatus } from "../service-status";
 
 const reasonForm = z.object({ reason: z.string().trim().min(3, "Give a reason.") });
 
 export default function Page() {
-  return <SignedIn title="Platform administration">{() => <><Overview /><Organizations /><Recoveries /></>}</SignedIn>;
+  return <SignedIn title="Platform administration" about="Health, organizations and 2FA resets.">{() => <><Overview /><Section title="Service status"><ServiceStatus /></Section><Organizations /><Recoveries /></>}</SignedIn>;
 }
 
 function Overview() {

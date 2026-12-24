@@ -15,7 +15,7 @@ const KINDS: Record<NotificationKind, string> = {
 
 export default function Page() {
   return (
-    <SignedIn title="Notifications">
+    <SignedIn title="Notifications" about="What changed in your organizations and in your account.">
       {() => (
         <>
           <List />

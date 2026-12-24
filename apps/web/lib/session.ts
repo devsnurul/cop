@@ -1,0 +1,36 @@
+"use client";
+
+import { meSchema, myOrganizationSchema, notificationListSchema, organizationDetailsSchema, ruleSchema, type Permission } from "@cop/contracts";
+import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import { callApi, codeOf } from "@/lib/api";
+
+export const useMe = () =>
+  useQuery({
+    queryKey: ["me"],
+    queryFn: () => callApi("GET", "/users/me", meSchema),
+    retry: (count, error) => codeOf(error) === "UNREACHABLE" && count < 2,
+  });
+
+export const useOrganizations = () => useQuery({ queryKey: ["organizations"], queryFn: () => callApi("GET", "/organizations", z.array(myOrganizationSchema)) });
+
+/** The same list as the notifications page, so opening that page needs no second request. */
+export const useNotifications = () =>
+  useQuery({ queryKey: ["notifications"], queryFn: () => callApi("GET", "/notifications", notificationListSchema), refetchInterval: 120_000, retry: false });
+
+/** An organization and what this person may do in it. The shell and the page share one request. */
+export function useAccess(orgId: string, enabled = true) {
+  const load = useQuery({
+    queryKey: ["organization", orgId],
+    queryFn: async () => {
+      const base = `/organizations/${orgId}`;
+      const [organization, rules] = await Promise.all([callApi("GET", base, organizationDetailsSchema), callApi("GET", `${base}/permissions/me`, z.array(ruleSchema))]);
+      return { organization, rules };
+    },
+    enabled: enabled && orgId !== "",
+    retry: false,
+  });
+  /** Only decides what to show. The API checks every action itself. */
+  const can = (permission: Permission) => load.data?.rules.some((rule) => rule.permission === permission && rule.effect === "allow") ?? false;
+  return { load, can };
+}

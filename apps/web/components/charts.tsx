@@ -33,7 +33,7 @@ function Frame({ title, head, names, rows, height, children }: { title: string; 
   return (
     <figure className="space-y-3">
       <figcaption className="font-medium">{title}</figcaption>
-      <div aria-hidden style={{ height }}>{children}</div>
+      <div aria-hidden className="reveal" style={{ height }}>{children}</div>
       <Disclosure label="Show as a table">
         <Table head={[head, ...names]} rows={rows.map((r) => [r.label, ...r.amounts.map(taka)])} />
       </Disclosure>

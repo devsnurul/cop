@@ -30,7 +30,7 @@ function Payouts() {
   const payouts = useOrgQuery("/payouts", z.array(payoutSchema));
   return (
     <Section title="Money to shareholders">
-      <p className="text-muted-foreground text-sm">CoP doesn&apos;t move money. Pay from your bank, then report it here.</p>
+      <p className="text-muted-foreground text-sm">Joint Venture doesn&apos;t move money. Pay from your bank, then report it here.</p>
       <Loaded query={payouts} empty="Nothing is owed or paid yet.">
         {(list) => (
           <ul className="divide-y">

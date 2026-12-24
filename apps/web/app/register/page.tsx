@@ -18,25 +18,25 @@ export default function Page() {
     );
   }
   return (
-    <AuthPage title="Create an account">
+    <AuthPage title="Create an account" description="Then start an organization, or join one.">
       <SignInMethods>
-      <SimpleForm
-        schema={registerSchema}
-        submitLabel="Create account"
-        fields={[
-          { name: "name", label: "Full name", autoComplete: "name" },
-          { name: "email", label: "Email", type: "email", autoComplete: "username" },
-          { name: "password", label: "Password", type: "password", autoComplete: "new-password", hint: "At least 12 characters. A few random words work well." },
-        ]}
-        onSubmit={async (values) => {
-          await callApi("POST", "/auth/register", doneSchema, values);
-          setSentTo(values.email);
-        }}
-      />
+        <SimpleForm
+          schema={registerSchema}
+          submitLabel="Create account"
+          fields={[
+            { name: "name", label: "Full name", autoComplete: "name" },
+            { name: "email", label: "Email", type: "email", autoComplete: "username" },
+            { name: "password", label: "Password", type: "password", autoComplete: "new-password", hint: "At least 12 characters. A few random words work well." },
+          ]}
+          onSubmit={async (values) => {
+            await callApi("POST", "/auth/register", doneSchema, values);
+            setSentTo(values.email);
+          }}
+        />
       </SignInMethods>
-      <p className="text-sm">
+      <p className="text-muted-foreground text-sm">
         Already have an account?{" "}
-        <Link className="underline underline-offset-4" href="/login">
+        <Link className="text-primary font-medium underline-offset-4 hover:underline" href="/login">
           Sign in
         </Link>
       </p>

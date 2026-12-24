@@ -10,7 +10,7 @@ import { LoginForm } from "./login-form";
 
 export default function Page() {
   return (
-    <AuthPage title="Sign in">
+    <AuthPage title="Sign in" description="Welcome back.">
       {/* The address is known only in the browser, because this page is built ahead of time. */}
       <Suspense>
         <GoogleError />
@@ -18,10 +18,10 @@ export default function Page() {
       <SignInMethods>
         <LoginForm />
         <div className="flex justify-between text-sm">
-          <Link className="underline underline-offset-4" href="/forgot-password">
+          <Link className="text-primary font-medium underline-offset-4 hover:underline" href="/forgot-password">
             Forgot password?
           </Link>
-          <Link className="underline underline-offset-4" href="/register">
+          <Link className="text-primary font-medium underline-offset-4 hover:underline" href="/register">
             Create an account
           </Link>
         </div>

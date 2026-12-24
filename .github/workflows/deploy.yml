@@ -61,7 +61,10 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      # Sets the site address in search data, and keeps staging out of search engines.
       - run: npm run build -w @cop/web
+        env:
+          SITE_URL: ${{ vars.APP_URL }}
       # The token is given only to the steps that need it, never to the install or build.
       - name: Record the restore point
         working-directory: apps/api

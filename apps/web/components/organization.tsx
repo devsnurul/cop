@@ -1,16 +1,17 @@
 "use client";
 
-import { organizationDetailsSchema, ruleSchema, type OrganizationDetails, type Permission } from "@cop/contracts";
+import type { OrganizationDetails, Permission } from "@cop/contracts";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, use, type ReactNode } from "react";
-import { z, type ZodType } from "zod";
-import { Failure } from "@/components/app-ui";
-import { useMe } from "@/components/signed-in";
-import { Skeleton } from "@/components/ui/skeleton";
+import type { ZodType } from "zod";
+import { Failure, Loading, PageHeading } from "@/components/app-ui";
+import { Button } from "@/components/ui/button";
 import { callApi, codeOf } from "@/lib/api";
+import { findPage } from "@/lib/navigation";
 import { useIds } from "@/lib/path";
+import { useAccess, useMe } from "@/lib/session";
 
 type Current = {
   organization: OrganizationDetails;
@@ -37,72 +38,27 @@ export function useOrgQuery<T extends ZodType>(path: string, schema: T, enabled 
   });
 }
 
-const PAGES: { path: string; label: string; needs: Permission | null }[] = [
-  { path: "", label: "Overview", needs: null },
-  { path: "/approvals", label: "Approvals", needs: null },
-  { path: "/funds", label: "Funds", needs: "fund.read" },
-  { path: "/investments", label: "Investments", needs: "investment.read" },
-  { path: "/payments", label: "Payments", needs: "contribution.read" },
-  { path: "/distributions", label: "Profit sharing", needs: "distribution.read" },
-  { path: "/reports", label: "Reports", needs: "report.read" },
-  { path: "/accounting", label: "Accounting", needs: "journal_entry.read" },
-  { path: "/reconciliation", label: "Bank matching", needs: "payment.reconcile" },
-  { path: "/shareholders", label: "Shareholders", needs: "shareholder.read" },
-  { path: "/ownership", label: "Ownership", needs: "ownership.read" },
-  { path: "/members", label: "Members", needs: "member.read" },
-  { path: "/documents", label: "Documents", needs: null },
-  { path: "/roles", label: "Roles", needs: "role.read" },
-  { path: "/audit", label: "Audit log", needs: "audit_log.read" },
-  { path: "/settings", label: "Settings", needs: null },
-];
-
 export function OrganizationFrame({ children }: { children: ReactNode }) {
-  const { orgId } = useIds();
+  const { orgId, itemId } = useIds();
   const pathname = usePathname();
   const me = useMe();
-  const base = `/organizations/${orgId}`;
-  const load = useQuery({
-    queryKey: ["organization", orgId],
-    queryFn: async () => {
-      const [organization, rules] = await Promise.all([callApi("GET", base, organizationDetailsSchema), callApi("GET", `${base}/permissions/me`, z.array(ruleSchema))]);
-      return { organization, rules };
-    },
-    retry: false,
-  });
-  if (load.isPending || !me.data) return <Skeleton role="status" aria-label="Loading" className="h-40 w-full" />;
+  const { load, can } = useAccess(orgId);
+  if (load.isPending || !me.data) return <Loading page />;
   if (load.isError) {
+    const setUp = codeOf(load.error) === "MFA_SETUP_REQUIRED";
     return (
       <>
         <Failure error={load.error} />
-        <p>
-          <Link href={codeOf(load.error) === "MFA_SETUP_REQUIRED" ? "/security" : "/organizations"} className="underline underline-offset-4">
-            {codeOf(load.error) === "MFA_SETUP_REQUIRED" ? "Set up 2FA" : "Back to your organizations"}
-          </Link>
-        </p>
+        <Button asChild variant="outline">
+          <Link href={setUp ? "/security" : "/organizations"}>{setUp ? "Set up 2FA" : "Back to your organizations"}</Link>
+        </Button>
       </>
     );
   }
-  const { organization, rules } = load.data;
-  const can = (permission: Permission) => rules.some((rule) => rule.permission === permission && rule.effect === "allow");
+  const page = findPage(pathname.slice(`/organizations/${orgId}`.length));
   return (
-    <OrganizationContext value={{ organization, userId: me.data.id, can }}>
-      <h1 className="text-2xl font-semibold tracking-tight">{organization.name}</h1>
-      <nav aria-label="Organization" className="flex flex-wrap gap-x-5 gap-y-2 border-b text-sm">
-        {PAGES.filter((page) => !page.needs || can(page.needs)).map((page) => {
-          const current = page.path === "" ? pathname === base : pathname.startsWith(base + page.path);
-          return (
-            <Link
-              key={page.path}
-              href={base + page.path}
-              prefetch={false} // Every page has all these links, and the free plan counts each request.
-              aria-current={current ? "page" : undefined}
-              className={`-mb-px border-b-2 pb-2 ${current ? "border-primary font-medium" : "text-muted-foreground hover:text-foreground border-transparent"}`}
-            >
-              {page.label}
-            </Link>
-          );
-        })}
-      </nav>
+    <OrganizationContext value={{ organization: load.data.organization, userId: me.data.id, can }}>
+      {page && <PageHeading title={(itemId && page.item) || page.label} about={itemId ? undefined : page.about} />}
       {children}
     </OrganizationContext>
   );

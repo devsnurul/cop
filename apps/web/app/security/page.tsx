@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { callApi } from "@/lib/api";
 
 export default function Page() {
-  return <SignedIn title="My account">{(me) => <Settings me={me} />}</SignedIn>;
+  return <SignedIn title="My account" about="How you sign in, and where you are signed in.">{(me) => <Settings me={me} />}</SignedIn>;
 }
 
 function Settings({ me }: { me: Me }) {

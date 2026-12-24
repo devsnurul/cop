@@ -1,47 +1,72 @@
 @import "tailwindcss";
 
+/* The script in layout.tsx sets data-theme before the first paint. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  color-scheme: light dark;
-  --radius: 0.625rem;
-  --background: oklch(0.985 0.003 250);
-  --foreground: oklch(0.21 0.03 260);
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: oklch(0.982 0.003 165);
+  --foreground: oklch(0.22 0.018 170);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
-  --primary: oklch(0.42 0.09 170);
-  --primary-foreground: oklch(0.985 0.01 170);
-  --secondary: oklch(0.94 0.03 170);
-  --secondary-foreground: oklch(0.32 0.07 170);
-  --muted-foreground: oklch(0.48 0.03 257);
-  --accent: oklch(0.95 0.01 250);
+  --sidebar: oklch(0.964 0.005 165);
+  --primary: oklch(0.41 0.078 167);
+  --primary-foreground: oklch(0.99 0.005 165);
+  --secondary: oklch(0.945 0.025 167);
+  --secondary-foreground: oklch(0.34 0.065 167);
+  --muted-foreground: oklch(0.49 0.018 170);
+  --accent: oklch(0.948 0.008 165);
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.53 0.21 27);
-  --border: oklch(0.9 0.012 255);
-  --input: var(--border);
-  --ring: oklch(0.6 0.08 170);
+  --success: oklch(0.45 0.1 155);
+  --warning: oklch(0.48 0.1 65);
+  --destructive: oklch(0.51 0.19 27);
+  --border: oklch(0.91 0.007 165);
+  /* The edge of a control needs 3:1 against the page, so it is darker than other lines. */
+  --input: oklch(0.65 0.012 165);
+  --ring: oklch(0.52 0.09 167);
   --chart-1: #257de0;
   --chart-2: #f47230;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.17 0.02 260);
-    --foreground: oklch(0.96 0.005 250);
-    --card: oklch(0.22 0.022 260);
-    --primary: oklch(0.78 0.11 170);
-    --primary-foreground: oklch(0.2 0.04 170);
-    --secondary: oklch(0.32 0.05 170);
-    --secondary-foreground: oklch(0.93 0.04 170);
-    --muted-foreground: oklch(0.73 0.025 255);
-    --accent: oklch(0.29 0.025 260);
-    --destructive: oklch(0.7 0.17 25);
-    --border: oklch(1 0 0 / 12%);
-    --ring: oklch(0.55 0.08 170);
-    --chart-1: #338ced;
-    --chart-2: #e76624;
-  }
+/* Also works on a part of a page, such as the top of the landing page. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: oklch(0.17 0.01 170);
+  --foreground: oklch(0.95 0.006 165);
+  --card: oklch(0.207 0.012 170);
+  --sidebar: oklch(0.148 0.009 170);
+  --primary: oklch(0.8 0.1 165);
+  --primary-foreground: oklch(0.2 0.04 167);
+  --secondary: oklch(0.31 0.045 167);
+  --secondary-foreground: oklch(0.92 0.04 165);
+  --muted-foreground: oklch(0.72 0.014 170);
+  --accent: oklch(0.265 0.014 170);
+  --success: oklch(0.8 0.12 155);
+  --warning: oklch(0.82 0.11 80);
+  --destructive: oklch(0.73 0.15 25);
+  --border: oklch(0.3 0.013 170);
+  --input: oklch(0.54 0.015 170);
+  --ring: oklch(0.7 0.09 165);
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+}
+
+/* The dark parts of the landing page and the side of the sign-in pages. */
+.stage {
+  --background: oklch(0.235 0.036 172);
+  --muted-foreground: oklch(0.77 0.02 170);
+  --accent: oklch(0.34 0.045 171);
+  --border: oklch(0.38 0.04 171);
+  background: linear-gradient(oklch(0.32 0.052 170), var(--background) 65%);
 }
 
 @theme inline {
+  --font-sans: var(--font-taka), var(--font-anek), "Noto Sans Bengali", "Nirmala UI", system-ui, sans-serif;
+  /* Anek is drawn a little smaller than most typefaces, so each step is a pixel larger than Tailwind's. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
@@ -49,6 +74,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-sidebar: var(--sidebar);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -56,6 +82,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -65,12 +93,147 @@
 @layer base {
   * {
     border-color: var(--border);
+    scrollbar-color: var(--border) transparent;
+    scrollbar-width: thin;
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 2rem;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  input,
+  select,
+  textarea {
+    border-color: var(--input);
+    accent-color: var(--primary);
+  }
+  ::placeholder {
+    color: var(--muted-foreground);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    flex: none;
+    width: 1.0625rem;
+    height: 1.0625rem;
+  }
+  select {
+    appearance: none;
+    padding-inline-end: 2rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237b8782' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  dialog::backdrop {
+    background: oklch(0.12 0.01 170 / 55%);
+  }
+}
+
+@layer components {
+  /* A lit top edge and a hairline of shade give depth without a heavy shadow. */
+  [data-slot="card"] {
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 4%),
+      0 1px 2px oklch(0.2 0.02 170 / 4%);
+  }
+  main [data-slot="card"] {
+    animation: rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  main [data-slot="card"]:nth-of-type(2) {
+    animation-delay: 60ms;
+  }
+  main [data-slot="card"]:nth-of-type(n + 3) {
+    animation-delay: 120ms;
+  }
+  .reveal {
+    animation: reveal 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  .reveal-late {
+    animation-delay: 0.55s;
+  }
+  .join {
+    animation: join 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  .pop,
+  dialog[open] {
+    animation: pop 0.16s ease-out;
+  }
+  dialog.drawer[open] {
+    animation: slide 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  dialog[open]::backdrop {
+    animation: fade 0.16s ease-out;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes join {
+  from {
+    transform: translateX(8px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
   }
 }
 
 /* "Save as PDF" keeps the report and leaves out the controls. */
 @media print {
-  :root {
+  :root,
+  :root[data-theme="dark"] {
     color-scheme: light;
     --background: white;
     --foreground: black;
@@ -80,13 +243,19 @@
   }
   header,
   nav,
+  aside,
   details,
+  dialog,
   button {
     display: none !important;
+  }
+  main {
+    padding: 0 !important;
   }
   [data-slot="card"] {
     border: 0;
     box-shadow: none;
+    animation: none !important;
     break-inside: avoid;
   }
 }

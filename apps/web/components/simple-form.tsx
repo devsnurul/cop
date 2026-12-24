@@ -28,7 +28,7 @@ export type SimpleFormProps<T extends FieldValues> = {
   onSubmit: (values: T) => Promise<unknown>;
 };
 
-const BOX = "w-full rounded-md border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive";
+const BOX = "w-full rounded-md border bg-card px-3 text-base aria-invalid:border-destructive";
 
 /** Checks input with the same schema as the API, and shows the API's errors next to the right field. */
 export function SimpleForm<T extends FieldValues>({
@@ -55,7 +55,7 @@ export function SimpleForm<T extends FieldValues>({
   });
 
   return (
-    <form noValidate className="space-y-4" onSubmit={(event) => void submit(event)}>
+    <form noValidate className="max-w-md space-y-4" onSubmit={(event) => void submit(event)}>
       {errors.root?.message && (
         <Alert variant="destructive">
           <AlertDescription>{errors.root.message}</AlertDescription>
@@ -101,7 +101,7 @@ export function SimpleForm<T extends FieldValues>({
           </div>
         );
       })}
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
+      <Button type="submit" className="min-w-32" disabled={isSubmitting}>
         {isSubmitting ? "Please wait…" : submitLabel}
       </Button>
     </form>

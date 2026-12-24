@@ -7,12 +7,14 @@ import { formatDate, Loaded, Section } from "@/components/app-ui";
 import { Bars, Columns, Trend } from "@/components/charts";
 import { Facts, Table, taka } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
+import { SetupChecklist } from "@/components/setup-checklist";
 import { Statement } from "@/components/statement";
 
 export default function Page() {
   const { can } = useOrganization();
   return (
     <>
+      <SetupChecklist />
       <Announcements />
       <MyStatements />
       {can("report.read") && <Numbers />}
