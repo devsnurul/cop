@@ -4,7 +4,7 @@ It was called Combination of Power up to v1.0.0. Package, Worker and database na
 
 A multi-tenant platform for organizations that pool money, invest it, and share the results. It covers membership, shareholding, pooled and individual investments, double-entry accounting, approvals, profit distribution and reporting. The base currency is BDT.
 
-**Status: v1.0.0, released 2026-12-24. Everything in Phases 1 to 7 that needs no outside account is built. It runs on a staging site with sample data, and in production. v1.0.0 is a free trial release: Google sign-in only, no emails, and not for real money yet. Not included: online payments, .xlsx files and virus scanning.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+**Status: v1.1.0, released 2026-12-24, live at https://jointventure.space. Everything in Phases 1 to 7 that needs no outside account is built, plus a platform admin panel, invitation links, API keys and an MCP server for AI tools. It is a free trial release: Google sign-in only, no emails, and not for real money yet. Not included: online payments, .xlsx files, virus scanning and billing.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Documents
 
