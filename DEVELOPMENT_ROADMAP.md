@@ -124,7 +124,8 @@ Built in this order, because each step depends on the one before.
 - [x] Invitation links
 - [x] API keys, MCP server and OAuth for AI apps, sign-in for a mobile app (off until an app exists)
 - [x] Two rounds of internal security review. This does not replace an independent test.
-- [ ] Google confirmation tried with a real account
+- [x] Google confirmation tried with a real account on staging (2026-12-24)
+- [x] Released to https://jointventure.space (2026-12-24)
 - [ ] Claude and ChatGPT connected to the live site
 - [ ] Mobile sign-in page on the website, when there is an app
 - [ ] A privacy policy approved by the owner, so Google can open sign-in to everyone
