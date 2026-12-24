@@ -21,10 +21,11 @@ export type CurrentSession = {
 export const auditContext = (c: Context<AppEnv>): AuditContext => ({
   requestId: c.get("requestId"),
   ip: c.req.header("cf-connecting-ip") ?? null,
+  via: c.get("credential")?.label,
 });
 
-export function getAuth(c: Context<AppEnv>, google = false): Auth {
-  return createAuth(c.env, { ...auditContext(c), google, waitUntil: (work) => c.executionCtx.waitUntil(work) });
+export function getAuth(c: Context<AppEnv>, load: { google?: boolean; oauth?: boolean } = {}): Auth {
+  return createAuth(c.env, { ...auditContext(c), ...load, bearer: c.get("cookieless") ?? false, waitUntil: (work) => c.executionCtx.waitUntil(work) });
 }
 
 export function copyCookies(c: Context<AppEnv>, headers: Headers): void {
@@ -40,7 +41,10 @@ type Row = {
 };
 
 async function loadSession(c: Context<AppEnv>): Promise<CurrentSession | null> {
-  if (!c.req.header("cookie")) return null;
+  const credential = c.get("credential");
+  if (credential) return credential.session;
+  // At most one of the two is here: see credentials.ts.
+  if (!c.req.header("cookie") && !c.req.header("authorization")) return null;
   const { headers, response } = await getAuth(c).api.getSession({ headers: c.req.raw.headers, returnHeaders: true });
   copyCookies(c, headers);
   if (!response) return null;

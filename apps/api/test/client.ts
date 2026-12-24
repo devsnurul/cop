@@ -6,10 +6,19 @@ import type { Email } from "../src/platform/email";
 
 const app = createApp();
 export const mails: Email[] = [];
+/** What Cloudflare's limiter would say about API keys. It records what was counted. */
+export const keyLimit = { success: true, keys: [] as string[] };
 export const testEnv = {
   ...env,
   AUTH_SECRET: "test-secret-that-is-long-enough-for-the-library",
   TOTP_ENCRYPTION_KEYS: JSON.stringify({ 1: btoa("k".repeat(32)) }),
+  MOBILE_REDIRECT_URIS: "",
+  KEY_LIMIT: {
+    limit: ({ key }: { key: string }) => {
+      keyLimit.keys.push(key);
+      return Promise.resolve({ success: keyLimit.success });
+    },
+  },
   GOOGLE_CLIENT_ID: "test-client",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
   EMAIL: {
@@ -27,20 +36,22 @@ export type Reply = { status: number; code?: string; data: Record<string, never>
 export class Client {
   cookies = new Map<string, string>();
 
-  async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply> {
+  async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, without: string[] = []): Promise<Reply> {
     const ctx = createExecutionContext();
+    const sent = new Headers({
+      origin: env.APP_URL,
+      "idempotency-key": crypto.randomUUID(),
+      ...(body === undefined || body instanceof FormData || body instanceof URLSearchParams ? {} : { "content-type": "application/json" }),
+      ...(this.cookies.size ? { cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") } : {}),
+      ...headers,
+    });
+    for (const name of without) sent.delete(name);
     const response = await app.fetch(
       new Request(path.startsWith("http") ? path : `${env.APP_URL}/api/v1${path}`, {
         method,
         redirect: "manual",
-        headers: {
-          origin: env.APP_URL,
-          "idempotency-key": crypto.randomUUID(),
-          ...(body === undefined || body instanceof FormData ? {} : { "content-type": "application/json" }),
-          ...(this.cookies.size ? { cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") } : {}),
-          ...headers,
-        },
-        ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }),
+        headers: sent,
+        ...(body === undefined ? {} : { body: body instanceof FormData || body instanceof URLSearchParams ? body : JSON.stringify(body) }),
       }),
       testEnv,
       ctx,
@@ -66,6 +77,13 @@ export class Client {
   post = (path: string, body?: unknown) => this.call("POST", path, body);
   login = (email: string, password = PASSWORD) => this.post("/auth/login", { email, password });
 }
+
+/** An app or script: a token in the header, no cookies and no Origin. */
+export const withToken = (token: string, client = new Client()) => ({
+  call: (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => client.call(method, path, body, { authorization: `Bearer ${token}`, ...headers }, ["origin"]),
+  get(path: string) { return this.call("GET", path); },
+  post(path: string, body?: unknown) { return this.call("POST", path, body); },
+});
 
 export const newEmail = () => `${crypto.randomUUID()}@example.com`;
 export const mailsTo = (email: string) => mails.filter((m) => m.to === email);

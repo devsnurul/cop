@@ -9,7 +9,7 @@ Status: implemented, except online payments (their webhooks, credentials and `PA
 | Library | Better Auth for passwords, sessions, email verification and OAuth. 2FA is a small module of our own on a vetted TOTP library. See [ADR-0004](ADR/0004-authentication.md). |
 | Password hashing | scrypt from the runtime's native `node:crypto`, N=16384, r=8, p=5. Workers does not support native Argon2. |
 | Sessions | Random token in a `__Host-` cookie: `HttpOnly`, `Secure`, `SameSite=Lax`. Only its hash is stored. Checked in D1 on each request, so revocation is immediate. |
-| Mobile, later | The same sessions through a bearer token |
+| Mobile | The same sessions through a bearer token. See "Mobile, keys and AI tools" below. |
 | Password lockout | Counted per email in D1, before the password is checked. After five wrong attempts sign-in locks for 1 minute, doubling up to 1 hour. It starts short because anyone who knows an email can cause it. Responses never reveal whether an account exists. |
 | Password reset | Single-use token, hashed, valid 30 minutes. Revokes all other sessions. Does not bypass 2FA. |
 | Email change | Needs a fresh check (see step-up below) and a link sent to the new address. The change happens 72 hours after the request. Until then the old address stays in use, including for password reset, and it can cancel. Cancelling signs out every device. |
@@ -25,6 +25,27 @@ With no `EMAIL_FROM`, passwords and email changes are off and Google is the only
 - Accounts are identified by provider and provider subject, never by email.
 - If the email already belongs to an account, sign-in stops and asks the user to sign in to that account first, then link.
 - The last remaining sign-in method cannot be unlinked.
+
+### Mobile, keys and AI tools
+
+See [ADR-0011](ADR/0011-api-keys-mobile-and-ai-access.md).
+
+**Origin and cookies.** A cookie request that changes something needs the site's own Origin. A request with `Authorization: Bearer` first loses its cookies, and only then may skip that check. A wrong token gets 401 and never falls back to a cookie. Four addresses called by apps have no cookies and no Origin either, because they come before there is a token: `/auth/mobile/token` and `/auth/oauth2/token`, `register` and `revoke`. What allows a request there is in the request itself.
+
+**API keys.** 256 random bits, shown once, stored as a SHA-256 hash, at most one year. Creating one needs a recent check. Each use checks again:
+
+- the key is not stopped or expired, and its owner is active and still a member
+- the organization is active, and the owner has 2FA if it requires that
+- the route is on the list in `credentials.ts`. Everything else refuses keys: approving, paying, distributing, roles, members, policies, documents, exports, keys and `/platform`.
+- the owner's permissions now, reduced to reading and, for `draft`, three kinds of request. Identity numbers are always hidden.
+
+A key may make 60 requests a minute. Whoever may suspend members can see and stop every key of the organization. Ending a membership stops its keys for good. Creating, stopping and refused use are logged, refused use at most once a minute for each key. A request drafted with a key records which key.
+
+**Mobile sign-in.** The code has 256 random bits, works once, lasts two minutes, ends when the browser signs out, and needs the PKCE secret (S256). Addresses must match `MOBILE_REDIRECT_URIS` exactly; it is empty, so this is off. The app's session keeps the browser's real 2FA and check times, so it is never more trusted than the browser was.
+
+**AI apps (OAuth 2.1).** The person must choose the organization and scope on our own page every time, after a recent check, and an app can't ask for that page to be skipped. Tokens work only at `/api/v1/mcp`, are stored as hashes and last one hour. A refresh token lasts 30 days and is replaced at each use; using an old one again ends the connection. A connection must be confirmed again after a year. The name an app shows is its own claim, so the page also shows where the person will be sent. Addresses that an app supplies for keys, logos or logout are dropped, because the server must not fetch them.
+
+**AI tools and untrusted text.** Text typed by users can try to give an AI orders. Tools say that it is data. The real protection is that no tool can approve or pay, and that another person checks each draft.
 
 ### Two-factor authentication
 
@@ -128,7 +149,8 @@ Access to an organization's data for support is not built. It would require a wr
 | Threat | Control |
 |---|---|
 | Cross-tenant access | Tenant context in every repository method, composite foreign keys, isolation tests |
-| CSRF | `SameSite` cookies, plus `Origin` check on every state-changing request |
+| CSRF | `SameSite` cookies, plus `Origin` check on every state-changing request that could carry a cookie |
+| Leaked API key or misled AI | One organization, reading and drafts only, an allow-list of routes, expiry, instant stop |
 | XSS | React escaping, a content security policy that allows only this site's files and the hashed scripts of each built page, no raw HTML |
 | SQL injection | Bound parameters only |
 | SSRF | Outbound calls only to configured hosts. Users cannot supply a URL to fetch. |
@@ -157,7 +179,7 @@ No malware scanner is included with R2. Until one is chosen, files show as "not 
 
 | Name | Purpose |
 |---|---|
-| `AUTH_SECRET` | Signs cookies and email confirmation links, and hides emails in the sign-in log |
+| `AUTH_SECRET` | Signs cookies, email confirmation links and AI apps' connection requests, encrypts the secrets of AI apps, and hides emails in the sign-in log |
 | `TOTP_ENCRYPTION_KEYS` | Versioned keys for TOTP secrets |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
 | `PAYMENT_CREDENTIAL_KEYS` | Versioned keys that encrypt each organization's payment credentials |
@@ -173,6 +195,7 @@ Each organization connects its **own** merchant account, so members' money goes 
 | An account may be taken over | Suspend the membership (Members), or deactivate the user on the platform page | Read the audit log for that person. Reverse wrong entries, never edit them. |
 | The daily check finds a problem | Suspend the organization on the platform page, so nothing moves | Compare with the last backup. A rule was bypassed, so check who used the Cloudflare account. |
 | A Cloudflare or GitHub token leaked | Revoke it there first | Create a new one, then review recent deployments and database queries. |
+| An API key leaked | Stop it in the organization's settings | Read the audit log for `api_key` and for `via` with that key. |
 | `AUTH_SECRET` leaked | Replace it. Everyone is signed out. | |
 | `TOTP_ENCRYPTION_KEYS` leaked | Add a new key version. Keep the old one until everyone has set up 2FA again. | Ask everyone to set up 2FA again. |
 | Personal data was exposed | Close the access | Tell the affected organizations, and ask a lawyer about the duty to report. |

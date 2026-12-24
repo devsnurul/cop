@@ -106,15 +106,15 @@ export async function shareholderStatement(db: D1Database, access: Access, perso
     db
       .prepare(
         `SELECT * FROM (
-           SELECT c.received_on AS date, 'contribution' AS kind, p.name AS fund, c.pool_id AS poolId, c.amount, c.reference AS note, c.created_at FROM contributions c JOIN pools p ON p.org_id = c.org_id AND p.id = c.pool_id WHERE c.org_id = ?1 AND c.shareholder_id = ?2
+           SELECT c.received_on AS date, 'contribution' AS kind, p.name AS fund, c.pool_id AS poolId, c.amount, c.reference AS note, 1 AS paid, c.created_at FROM contributions c JOIN pools p ON p.org_id = c.org_id AND p.id = c.pool_id WHERE c.org_id = ?1 AND c.shareholder_id = ?2
            UNION ALL
-           SELECT COALESCE(o.paid_on, o.due_on), o.kind, p.name, o.pool_id, o.amount, CASE WHEN o.paid_on IS NULL THEN 'Not paid yet' ELSE COALESCE(o.reference, '') END, o.created_at
+           SELECT COALESCE(o.paid_on, o.due_on), o.kind, p.name, o.pool_id, o.amount, CASE WHEN o.paid_on IS NULL THEN 'Not paid yet' ELSE COALESCE(o.reference, '') END, o.paid_on IS NOT NULL, o.created_at
            FROM payouts o LEFT JOIN pools p ON p.org_id = o.org_id AND p.id = o.pool_id WHERE o.org_id = ?1 AND o.shareholder_id = ?2)
          ORDER BY date DESC, created_at DESC`,
       )
       .bind(orgId, person.id),
   ]);
-  type Move = { date: string; kind: "contribution" | "withdrawal" | "capital_return" | "distribution"; fund: string | null; poolId: string | null; amount: number; note: string };
+  type Move = { date: string; kind: "contribution" | "withdrawal" | "capital_return" | "distribution"; fund: string | null; poolId: string | null; amount: number; note: string; paid: number };
   const moves = (movements?.results ?? []) as Move[];
   const owed = (await listCommitments(db, access)).filter((c) => c.shareholderId === person.id);
   const funds = await Promise.all(
@@ -131,7 +131,7 @@ export async function shareholderStatement(db: D1Database, access: Access, perso
   );
   return {
     legalName: person.legal_name, date, funds, shares: (shares?.results ?? []) as ShareholderStatement["shares"],
-    movements: moves.map(({ poolId: _pool, amount, ...m }) => ({ ...m, amount: String(amount) })),
+    movements: moves.map(({ date: on, kind, fund, amount, note, paid }) => ({ date: on, kind, fund, amount: String(amount), note, paid: paid === 1 })),
   };
 }
 

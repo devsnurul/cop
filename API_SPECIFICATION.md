@@ -1,5 +1,7 @@
 # API Specification
 
+Building an app or connecting an AI tool? Start with [docs/api-guide.md](docs/api-guide.md).
+
 Status: proposed (Phase 1). From Phase 2, the OpenAPI document generated from the Zod schemas is the exact reference. This file covers conventions and scope.
 
 ## 1. Conventions
@@ -8,8 +10,8 @@ Status: proposed (Phase 1). From Phase 2, the OpenAPI document generated from th
 |---|---|
 | Base path | `/api/v1` |
 | Organization | In the path: `/organizations/{orgId}/...`. Never taken from the body or remembered in the session. |
-| Authentication | Session cookie on the web, bearer token on mobile |
-| Money | String of minor units plus currency: `{"amount": "10000000", "currency": "BDT"}` is 100,000.00 BDT |
+| Authentication | Session cookie on the web. `Authorization: Bearer` with a session token on mobile, or with an API key. |
+| Money | String of poisha, always BDT: `"amount": "10000000"` is 100,000.00 BDT |
 | Units and shares | Strings, for the same reason: JSON numbers can lose precision |
 | Dates | Instants are ISO 8601 UTC. Accounting dates are `YYYY-MM-DD`. |
 | Pagination | `?limit=50&cursor=...`, maximum 100 |
@@ -44,7 +46,7 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 |---|---|
 | 400 | Invalid input |
 | 401 | Not signed in |
-| 403 | Not allowed, or `MFA_REQUIRED` (enter the 2FA code), `MFA_SETUP_REQUIRED` (this organization requires 2FA), `STEP_UP_REQUIRED` (confirm it is you) |
+| 403 | Not allowed, `KEY_NOT_ALLOWED` (an API key can't do this), or `MFA_REQUIRED` (enter the 2FA code), `MFA_SETUP_REQUIRED` (this organization requires 2FA), `STEP_UP_REQUIRED` (confirm it is you) |
 | 404 | Not found, or belongs to another organization |
 | 409 | State changed, duplicate, or rule conflict such as `PLAN_LIMIT_REACHED`, `PERIOD_CLOSED`, `HOLDINGS_FROZEN` or `VALUATION_CHANGED` |
 | 422 | Valid input that breaks a business rule, such as `INSUFFICIENT_BALANCE`, `INSUFFICIENT_UNITS`, `VALUATION_TOO_OLD` or `EXCEEDS_DISTRIBUTABLE` |
@@ -59,6 +61,10 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 | `/auth/*` | providers, register, verify email, login, logout, password forgot, reset, change and confirm, Google start, link, confirm, unlink and callback. `google/start` and `google/confirm` take `returnTo`, a path on this site. `google/confirm` passes step-up for someone without 2FA. `providers` says whether Google and email are available. Without email, the password and email change addresses answer 404. |
 | `/auth/mfa/*` | enroll, confirm, verify, recovery codes, disable, lost (ask for a reset), lost/stop |
 | `/auth/email-change/*` | request, confirm, cancel |
+| `/auth/mobile/*` | `authorize` (the website asks for a one-time code), `token` (the app exchanges it for a session). 404 until `MOBILE_REDIRECT_URIS` is set. |
+| `/auth/connect/*` | `view` (what an AI app asks for), `decide` (connect it to one organization, or refuse) |
+| `/auth/oauth2/*` | `authorize`, `token`, `register`, `revoke`, for AI apps. They follow OAuth 2.1, not the replies above. Found through `/.well-known/oauth-protected-resource/api/v1/mcp` and `/.well-known/oauth-authorization-server/api/v1/auth`. |
+| `/mcp` | AI tools (Model Context Protocol, POST only). Takes an API key or an AI app's token, never a cookie. |
 | `/users/me` | profile (not email, with `platformAdmin`), sessions, linked identities |
 | `/invitations` | `view` and `accept`, with the token in the body |
 | `/announcements` | what the platform tells this person now |
@@ -91,9 +97,11 @@ Every command that moves money or changes holdings only creates an approval requ
 | `/announcements` | list, send |
 | `/approvals` | list, decide, cancel, `policies`, `security` (the 2FA rule), `valuation-limit`, `delegations` |
 | `/analytics/dashboard` | totals, 12 months, risks and an estimate |
-| `/reports` | `statements`, `shareholders/{id}`, `export/{name}` (CSV) |
+| `/reports` | `statements`, `shareholders/{id}` (each movement says `paid`), `export/{name}` (CSV) |
 | `/documents` | list, upload, versions, review, download link |
 | `/permissions` | `me`, roles, and each member's roles and grants |
+| `/api-keys` | list (own, or everyone's for whoever may suspend members), create (the reply is the only time the key is shown), `{id}/revoke` |
+| `/connected-apps` | list AI apps, `{id}/revoke` |
 | `/audit-logs` | list, newest first. Export is under `/reports/export/audit-log`. |
 
 ### Platform, under `/platform`

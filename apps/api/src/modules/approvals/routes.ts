@@ -5,7 +5,7 @@ import type { AppEnv } from "../../app";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import { auditContext } from "../authentication/session";
-import { authorize, requireMember, requireMemberRecentCheck } from "../authorization/access";
+import { authorize, loadRules, requireMember, requireMemberRecentCheck } from "../authorization/access";
 import * as service from "./service";
 
 const base = "/organizations/{orgId}/approvals" as const;
@@ -25,7 +25,12 @@ export const approvals = new OpenAPIHono<AppEnv>({ defaultHook })
       request: { params: org, query: z.object({ status: contracts.approvalRequestSchema.shape.status.default("pending") }) },
       responses: responds(contracts.approvalListSchema),
     }),
-    async (c) => reply(c, await service.listRequests(c.env.DB, c.get("access"), c.req.valid("query").status)),
+    async (c) => {
+      const access = c.get("access");
+      // A key has no permission to approve, but it may show what waits for its owner.
+      const rules = c.get("credential") ? await loadRules(c.env.DB, access.orgId, access.membershipId) : access.rules;
+      return reply(c, await service.listRequests(c.env.DB, { ...access, rules }, c.req.valid("query").status));
+    },
   )
   .openapi(write(`${base}/{id}/decide`, "Approve or reject", one, contracts.decisionSchema, contracts.decisionResultSchema), async (c) =>
     reply(c, { status: await service.decideRequest(c.env.DB, auditContext(c), c.get("access"), c.req.valid("param").id, c.req.valid("json")) }),

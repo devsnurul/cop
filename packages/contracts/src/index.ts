@@ -35,3 +35,4 @@ export * from "./capital";
 export * from "./reports";
 export * from "./csv";
 export * from "./platform";
+export * from "./api-access";

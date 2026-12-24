@@ -1,6 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError, getOAuthState } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { bearer } from "better-auth/plugins/bearer";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { drizzle } from "drizzle-orm/d1";
 import { auditInsert, type AuditContext } from "../../platform/audit";
@@ -9,12 +10,13 @@ import { guard, runGuarded } from "../../platform/guard";
 import { errorFields, log } from "../../platform/log";
 import * as schema from "../../platform/schema";
 import { hashPassword, verifyPassword } from "./password";
+import { oauthServer } from "./oauth-server";
 import { hashSessionTokens } from "./token-adapter";
 
 export const AUTH_PATH = "/api/v1/auth";
 const DAY = 24 * 60 * 60;
 
-type Deps = AuditContext & { waitUntil: (work: Promise<unknown>) => void; google?: boolean };
+type Deps = AuditContext & { waitUntil: (work: Promise<unknown>) => void; google?: boolean; bearer?: boolean; oauth?: boolean };
 
 const withoutTokens = {
   accessToken: null,
@@ -31,7 +33,7 @@ const withoutTokens = {
 export function createAuth(env: Env, deps: Deps) {
   // Better Auth's built-in Google provider sends no nonce, so Google uses the OpenID Connect adapter.
   // The adapter fetches Google's settings when it is created, so only the Google routes load it.
-  const plugins =
+  const google =
     deps.google && env.GOOGLE_CLIENT_SECRET
       ? [
           genericOAuth({
@@ -49,6 +51,12 @@ export function createAuth(env: Env, deps: Deps) {
           }),
         ]
       : [];
+  const plugins = [
+    ...google,
+    // Reads the session token from the Authorization header. credentials.ts removed the cookies before this.
+    ...(deps.bearer ? [bearer()] : []),
+    ...(deps.oauth ? [oauthServer] : []),
+  ];
   const audit = (action: string, actorId: string, metadata: Record<string, unknown> = {}) =>
     auditInsert(env.DB, deps, { action, actorId, resourceType: "user", resourceId: actorId, metadata });
   // Tokens go in the part of the link after "#", which browsers never send to a server or its logs.
@@ -65,6 +73,12 @@ export function createAuth(env: Env, deps: Deps) {
       account: schema.authAccounts,
       session: schema.sessions,
       verification: schema.verifications,
+      oauthClient: schema.oauthClients,
+      oauthResource: schema.oauthResources,
+      oauthClientResource: schema.oauthClientResources,
+      oauthConsent: schema.oauthConsents,
+      oauthRefreshToken: schema.oauthRefreshTokens,
+      oauthAccessToken: schema.oauthAccessTokens,
     },
   });
 

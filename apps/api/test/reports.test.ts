@@ -53,6 +53,21 @@ it("give a shareholder their own statement and nobody else's", async () => {
   }
 });
 
+it("say in a statement which money has really moved", async () => {
+  const f = await busyFund();
+  const share = (amount: number) => f.must("/distributions", { targetType: "pool", targetId: f.fund, declared: taka(amount), payOn: day(), reason: "Profit" });
+  await share(40);
+  await f.must("/payouts/pay", { payoutId: (await f.payouts()).find((p) => p.legalName === "Own")?.id, paidOn: day(), method: "bank_transfer", reference: "OUT-R2" });
+  await share(80);
+  const { movements } = (await get(f, `/reports/shareholders/${f.own}`, f.member)).data as unknown as { movements: Row[] };
+  expect(movements).toHaveLength(3);
+  expect(movements).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: "distribution", amount: taka(10), paid: true, note: "OUT-R2" }),
+    expect.objectContaining({ kind: "distribution", amount: taka(20), paid: false, note: "Not paid yet" }),
+    expect.objectContaining({ kind: "contribution", amount: taka(1000), paid: true }),
+  ]));
+});
+
 it("export with permission, on the record, and safely for spreadsheets", async () => {
   const f = await busyFund();
   await f.must("/expenses", { poolId: f.fund, amount: "5", date: day(), description: "=HYPERLINK(\"x\")" });

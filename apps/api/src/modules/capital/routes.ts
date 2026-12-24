@@ -4,7 +4,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { AppEnv } from "../../app";
 import { auditInsert, type AuditContext } from "../../platform/audit";
-import { once } from "../../platform/idempotency";
+import { IDEMPOTENCY_HEADER, once } from "../../platform/idempotency";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import * as bank from "../accounting/reconciliation";
@@ -32,7 +32,7 @@ function command<const P extends string, B extends z.ZodType<object>>(
   about: (db: D1Database, orgId: string, input: z.output<B>) => Target | Promise<Target>,
   run: (env: Scope, input: z.output<B>) => Promise<Reply>,
 ) {
-  const route = createRoute({ method: "post", path: `${base}${path}`, summary, middleware: requireMemberRecentCheck, request: { params: org, ...jsonBody(body) }, responses: responds(contracts.createdSchema) });
+  const route = createRoute({ method: "post", path: `${base}${path}`, summary, middleware: requireMemberRecentCheck, parameters: [IDEMPOTENCY_HEADER], request: { params: org, ...jsonBody(body) }, responses: responds(contracts.createdSchema) });
   app.openapi(route, (async (c: Context<AppEnv>) => {
     const input = c.req.valid("json" as never) as z.output<B>;
     const { orgId } = c.get("access");

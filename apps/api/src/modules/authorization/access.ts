@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../../app";
 import { auditInsert } from "../../platform/audit";
 import { AppError } from "../../platform/errors";
+import { allowedRules, type Credential } from "../authentication/credentials";
 import { auditContext, requireRecentCheck, requireSession, type CurrentSession } from "../authentication/session";
 import { decide, type Actor, type Target } from "./decide";
 import { BUILT_IN_ROLES, type SystemRoleKey } from "./roles";
@@ -63,7 +64,8 @@ export async function loadRules(db: D1Database, orgId: string, membershipId: str
   ];
 }
 
-async function loadAccess(db: D1Database, session: CurrentSession, orgId: string): Promise<Access> {
+export async function loadAccess(db: D1Database, session: CurrentSession, orgId: string, credential?: Credential): Promise<Access> {
+  if (credential && credential.orgId !== orgId) throw new AppError(404, "NOT_FOUND", "Not found.");
   const row = await db
     .prepare(
       `SELECT m.id, o.status, o.timezone, o.require_mfa FROM memberships m JOIN organizations o ON o.id = m.org_id
@@ -77,14 +79,15 @@ async function loadAccess(db: D1Database, session: CurrentSession, orgId: string
   if (!session.mfaEnabled && row.require_mfa === 1) {
     throw new AppError(403, "MFA_SETUP_REQUIRED", "This organization asks every member to use 2FA. Turn it on to continue.");
   }
-  const rules = await loadRules(db, orgId, row.id);
+  const own = await loadRules(db, orgId, row.id);
+  const rules = credential ? allowedRules(own, credential.scope) : own;
   return { orgId, membershipId: row.id, userId: session.userId, timezone: row.timezone, rules };
 }
 
 /** For every route under /organizations/{orgId}. Loads what the user may do there. */
 export const requireMember: MiddlewareHandler<AppEnv> = async (c, next) => {
   await requireSession(c, async () => {
-    c.set("access", await loadAccess(c.env.DB, c.get("session"), c.req.param("orgId") ?? ""));
+    c.set("access", await loadAccess(c.env.DB, c.get("session"), c.req.param("orgId") ?? "", c.get("credential")));
     await next();
   });
 };
@@ -92,7 +95,7 @@ export const requireMember: MiddlewareHandler<AppEnv> = async (c, next) => {
 /** The same, and also needs a check from the last five minutes. For sensitive actions. */
 export const requireMemberRecentCheck: MiddlewareHandler<AppEnv> = async (c, next) => {
   await requireRecentCheck(c, async () => {
-    c.set("access", await loadAccess(c.env.DB, c.get("session"), c.req.param("orgId") ?? ""));
+    c.set("access", await loadAccess(c.env.DB, c.get("session"), c.req.param("orgId") ?? "", c.get("credential")));
     await next();
   });
 };

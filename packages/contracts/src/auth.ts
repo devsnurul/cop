@@ -15,8 +15,8 @@ export const recoveryCodeSchema = z.object({ code: z.string().trim().min(1, "Ent
 
 export const doneSchema = z.object({ done: z.literal(true) });
 export const loginResultSchema = z.object({ mfaRequired: z.boolean() });
-/** A page of this site to come back to after Google. Never another site. */
-export const returnToSchema = z.object({ returnTo: z.string().max(500).regex(/^\/(?![/\\])[^\\\s]*$/, "Give a page of this site, such as /security.") });
+/** A page of this site to come back to after Google. Never another site. Long enough for /connect, which carries an app's whole request. */
+export const returnToSchema = z.object({ returnTo: z.string().max(4100).regex(/^\/(?![/\\])[^\\\s]*$/, "Give a page of this site, such as /security.") });
 export const redirectSchema = z.object({ url: z.url() });
 /** `email` is off when the site cannot send email. Then there are no passwords, because nobody could confirm or reset one. */
 export const providersSchema = z.object({ google: z.boolean(), email: z.boolean() });

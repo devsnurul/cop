@@ -1025,3 +1025,166 @@ export const notificationOptOuts = sqliteTable(
   { userId: text("user_id").notNull().references(() => users.id), kind: text("kind").notNull() },
   (t) => [primaryKey({ columns: [t.userId, t.kind] })],
 );
+
+/** For one organization, on behalf of the person who made it. What it may do is checked on every use: see authentication/credentials.ts. */
+export const apiKeys = sqliteTable(
+  "api_keys",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    userId: text("user_id").notNull().references(() => users.id),
+    name: text("name").notNull(),
+    keyHash: text("key_hash").notNull().unique(),
+    /** The first characters, so a person can recognise the key. */
+    prefix: text("prefix").notNull(),
+    scope: text("scope", { enum: ["read", "draft"] }).notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+    /** The last refused use that was recorded. At most one a minute is, so a broken script cannot fill the audit log. */
+    refusedAt: integer("refused_at"),
+    revokedAt: integer("revoked_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.id] }), index("api_keys_latest").on(t.orgId, t.createdAt)],
+);
+
+/** One-time codes that hand a sign-in from the browser to the mobile app. They end with the browser's session. */
+export const signInCodes = sqliteTable(
+  "sign_in_codes",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+    redirectUri: text("redirect_uri").notNull(),
+    codeChallenge: text("code_challenge").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [index("sign_in_codes_session").on(t.sessionId)],
+);
+
+// Property names in the next six tables are the ones Better Auth's OAuth provider expects. Lists and objects are JSON text.
+
+/** AI apps that registered themselves. Being here gives an app nothing: a person must connect it first. */
+export const oauthClients = sqliteTable("oauth_clients", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id").notNull().unique(),
+  clientSecret: text("client_secret_ciphertext"),
+  clientDiscoveryId: text("client_discovery_id"),
+  disabled: integer("disabled", { mode: "boolean" }).default(false),
+  skipConsent: integer("skip_consent", { mode: "boolean" }),
+  enableEndSession: integer("enable_end_session", { mode: "boolean" }),
+  subjectType: text("subject_type"),
+  scopes: text("scopes"),
+  clientCredentialsScopes: text("client_credentials_scopes"),
+  userId: text("user_id").references(() => users.id),
+  name: text("name"),
+  uri: text("uri"),
+  icon: text("icon"),
+  contacts: text("contacts"),
+  tos: text("tos"),
+  policy: text("policy"),
+  softwareId: text("software_id"),
+  softwareVersion: text("software_version"),
+  softwareStatement: text("software_statement"),
+  redirectUris: text("redirect_uris").notNull(),
+  postLogoutRedirectUris: text("post_logout_redirect_uris"),
+  backchannelLogoutUri: text("backchannel_logout_uri"),
+  backchannelLogoutSessionRequired: integer("backchannel_logout_session_required", { mode: "boolean" }),
+  tokenEndpointAuthMethod: text("token_endpoint_auth_method"),
+  applicationType: text("application_type"),
+  jwks: text("jwks"),
+  jwksUri: text("jwks_uri"),
+  grantTypes: text("grant_types"),
+  responseTypes: text("response_types"),
+  requirePKCE: integer("require_pkce", { mode: "boolean" }),
+  dpopBoundAccessTokens: integer("dpop_bound_access_tokens", { mode: "boolean" }).default(false),
+  referenceId: text("reference_id"),
+  metadata: text("metadata"),
+  createdAt: time("created_at"),
+  updatedAt: time("updated_at"),
+}, (t) => [index("oauth_clients_created").on(t.createdAt), index("oauth_clients_user").on(t.userId)]);
+
+/** What a token may be used for. Only the MCP address is here. */
+export const oauthResources = sqliteTable("oauth_resources", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull().unique(),
+  name: text("name").notNull(),
+  accessTokenTtl: integer("access_token_ttl"),
+  refreshTokenTtl: integer("refresh_token_ttl"),
+  signingAlgorithm: text("signing_algorithm"),
+  signingKeyId: text("signing_key_id"),
+  allowedScopes: text("allowed_scopes"),
+  customClaims: text("custom_claims"),
+  dpopBoundAccessTokensRequired: integer("dpop_bound_access_tokens_required", { mode: "boolean" }).default(false),
+  disabled: integer("disabled", { mode: "boolean" }).default(false),
+  policyVersion: integer("policy_version").default(1),
+  metadata: text("metadata"),
+  createdAt: time("created_at"),
+  updatedAt: time("updated_at"),
+});
+
+export const oauthClientResources = sqliteTable(
+  "oauth_client_resources",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id").notNull().references(() => oauthClients.clientId, { onDelete: "cascade" }),
+    resourceId: text("resource_id").notNull().references(() => oauthResources.identifier, { onDelete: "cascade" }),
+    metadata: text("metadata"),
+    createdAt: time("created_at"),
+  },
+  (t) => [uniqueIndex("oauth_client_resources_pair").on(t.clientId, t.resourceId)],
+);
+
+// Functions, because a column object that two tables share gives both the same index name.
+const oauthGrant = () => ({
+  id: text("id").primaryKey(),
+  clientId: text("client_id").notNull().references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** The organization. */
+  referenceId: text("org_id").references(() => organizations.id),
+  resources: text("resources"),
+  requestedUserInfoClaims: text("requested_user_info_claims"),
+  scopes: text("scopes").notNull(),
+  createdAt: time("created_at").notNull(),
+});
+
+/** An app that a person connected to one organization. Deleting the row stops every token of it at once. */
+export const oauthConsents = sqliteTable("oauth_consents", {
+  ...oauthGrant(),
+  updatedAt: time("updated_at").notNull(),
+  lastUsedAt: integer("last_used_at"),
+  refusedAt: integer("refused_at"),
+}, (t) => [
+  uniqueIndex("oauth_consents_one").on(t.clientId, t.userId, t.referenceId),
+  index("oauth_consents_org").on(t.referenceId, t.createdAt),
+  index("oauth_consents_user").on(t.userId),
+]);
+
+const oauthToken = () => ({
+  ...oauthGrant(),
+  token: text("token_hash").notNull().unique(),
+  sessionId: text("session_id").references(() => sessions.id, { onDelete: "set null" }),
+  authorizationCodeId: text("authorization_code_hash"),
+  confirmation: text("confirmation"),
+  expiresAt: time("expires_at").notNull(),
+  revoked: time("revoked_at"),
+});
+
+export const oauthRefreshTokens = sqliteTable("oauth_refresh_tokens", {
+  ...oauthToken(),
+  authTime: time("auth_time"),
+  rotatedAt: time("rotated_at"),
+  // Encrypted. Kept for a few seconds, so an app that lost the answer to a refresh can ask again.
+  rotationReplayResponse: text("rotation_replay_ciphertext"),
+  rotationReplayExpiresAt: time("rotation_replay_expires_at"),
+}, (t) => [
+  index("oauth_refresh_tokens_client").on(t.clientId, t.userId), index("oauth_refresh_tokens_user").on(t.userId), index("oauth_refresh_tokens_session").on(t.sessionId),
+  index("oauth_refresh_tokens_code").on(t.authorizationCodeId),
+]);
+
+export const oauthAccessTokens = sqliteTable("oauth_access_tokens", {
+  ...oauthToken(),
+  refreshId: text("refresh_id").references(() => oauthRefreshTokens.id, { onDelete: "cascade" }),
+}, (t) => [
+  index("oauth_access_tokens_client").on(t.clientId, t.userId), index("oauth_access_tokens_user").on(t.userId), index("oauth_access_tokens_session").on(t.sessionId),
+  index("oauth_access_tokens_code").on(t.authorizationCodeId), index("oauth_access_tokens_refresh").on(t.refreshId),
+]);

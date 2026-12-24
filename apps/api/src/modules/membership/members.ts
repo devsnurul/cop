@@ -4,6 +4,7 @@ import { AppError } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
 import type { Access } from "../authorization/access";
 import { mustManage } from "../authorization/service";
+import { endConnections } from "../api-access/service";
 
 export async function listMembers(db: D1Database, orgId: string): Promise<Member[]> {
   // shortcut: no paging up to 500 members, add it before an organization grows past that.
@@ -35,6 +36,7 @@ export async function setMemberStatus(db: D1Database, ctx: AuditContext, access:
     db.prepare("UPDATE memberships SET status = ?, ended_at = ? WHERE org_id = ? AND id = ?").bind(status, status === "ended" ? Date.now() : null, access.orgId, id),
     ...(status === "ended"
       ? [
+          ...endConnections(db, access.orgId, id),
           remove("membership_roles", "membership_id"),
           remove("permission_grants", "membership_id"),
           remove("approval_delegations", "from_membership_id"),

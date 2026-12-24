@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { AppError } from "../src/platform/errors";
+import { Client } from "./client";
 
 const get = (path: string, init?: RequestInit, bindings: Partial<Env> = {}) =>
   createApp().request(path, init, { ...env, ...bindings });
@@ -65,5 +66,23 @@ describe("requests", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     const doc = await res.json<{ paths: Record<string, unknown> }>();
     expect(Object.keys(doc.paths)).toContain("/api/v1/health");
+  });
+
+  it("says truthfully in the API document who may call each operation", async () => {
+    type Operation = { security: object[]; tags: string[]; parameters?: { name: string }[]; "x-api-key-scope"?: string; requestBody?: { content: Record<string, { example?: object }> } };
+    const doc = await (await get("/api/v1/openapi.json")).json<{ paths: Record<string, Record<string, Operation>>; components: { securitySchemes: object } }>();
+    expect(Object.keys(doc.components.securitySchemes)).toEqual(["cookie", "bearer"]);
+    for (const [path, methods] of Object.entries(doc.paths)) {
+      for (const [method, { security, tags }] of Object.entries(methods)) {
+        const { status } = await new Client().call(method.toUpperCase(), path.replace("/api/v1", "").replaceAll(/\{\w+\}/g, "x"), method === "get" || method === "delete" ? undefined : {});
+        expect([method, path, status === 401]).toEqual([method, path, security.length > 0]);
+        expect([path, tags]).toEqual([path, [expect.any(String)]]);
+      }
+    }
+    const contributions = doc.paths["/api/v1/organizations/{orgId}/contributions"];
+    expect(contributions?.get).toMatchObject({ "x-api-key-scope": "read" });
+    expect(contributions?.post).toMatchObject({ "x-api-key-scope": "draft", parameters: expect.arrayContaining([expect.objectContaining({ name: "Idempotency-Key" })]) as object[] });
+    expect(contributions?.post?.requestBody?.content["application/json"]?.example).toMatchObject({ amount: "5000000" });
+    expect(doc.paths["/api/v1/organizations/{orgId}/payouts/pay"]?.post).not.toHaveProperty("x-api-key-scope");
   });
 });

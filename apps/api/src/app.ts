@@ -13,18 +13,26 @@ import { approvals } from "./modules/approvals/routes";
 import { documents } from "./modules/documents/routes";
 import { shareholders } from "./modules/shareholders/routes";
 import { authentication } from "./modules/authentication/routes";
+import { challenge, MCP_PATH, readCredential, type Credential } from "./modules/authentication/credentials";
 import type { CurrentSession } from "./modules/authentication/session";
+import { apiAccess, discovery } from "./modules/api-access/routes";
+import { mcp } from "./modules/mcp/routes";
 import { platformAdministration } from "./modules/platform-administration/routes";
 import { accounting } from "./modules/accounting/routes";
 import { capital } from "./modules/capital/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { reporting } from "./modules/reporting/routes";
 import { ownership } from "./modules/ownership/routes";
+import { describeApi } from "./platform/api-document";
 import { AppError, brokenRule, errorBody } from "./platform/errors";
 import { errorFields, log } from "./platform/log";
 import { defaultHook } from "./platform/validation";
 
-export type AppEnv = { Bindings: Env; Variables: RequestIdVariables & { session: CurrentSession; access: Access } };
+export type AppEnv = {
+  Bindings: Env;
+  /** `credential` is set for an API key or a connected app. `cookieless` means the request's cookies were removed. */
+  Variables: RequestIdVariables & { session: CurrentSession; access: Access; credential?: Credential; cookieless?: boolean };
+};
 
 const MAX_JSON_BYTES = 1024 * 1024;
 
@@ -46,6 +54,7 @@ export function createApp() {
       ms: Date.now() - start,
     });
   });
+  app.use(readCredential);
   const limit = (maxSize: number) =>
     bodyLimit({ maxSize, onError: (c) => c.json(errorBody(String(c.get("requestId")), "BODY_TOO_LARGE", "The request is too large."), 413) });
   const [json, upload] = [limit(MAX_JSON_BYTES), limit(MAX_FILE_BYTES + MAX_JSON_BYTES)];
@@ -53,8 +62,9 @@ export function createApp() {
   app.use((c, next) => (isUpload(c.req.header("content-type")) ? upload : json)(c, next));
 
   // Browsers send Origin on every state-changing request, so a missing one is refused too.
+  // A request whose cookies were removed cannot act for whoever is signed in on that browser, so it needs none.
   app.use(async (c, next) => {
-    if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("origin") !== c.env.APP_URL) {
+    if (!c.get("cookieless") && c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("origin") !== c.env.APP_URL) {
       throw new AppError(403, "ORIGIN_NOT_ALLOWED", "This request did not come from the Joint Venture website.");
     }
     await next();
@@ -66,6 +76,8 @@ export function createApp() {
     const id = c.get("requestId");
     const error = brokenRule(thrown) ?? thrown;
     if (error instanceof AppError) {
+      // An AI app learns from this where to ask for access.
+      if (error.status === 401 && c.req.path === MCP_PATH) c.header("WWW-Authenticate", challenge(c.env));
       return c.json(errorBody(id, error.code, error.message, error.fields), error.status);
     }
     if (error instanceof HTTPException && error.status < 500) {
@@ -89,6 +101,11 @@ export function createApp() {
   app.route("/api/v1", reporting);
   app.route("/api/v1", notificationRoutes);
   app.route("/api/v1", platformAdministration);
-  app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "Joint Venture API", version: "1" } });
+  app.route("/api/v1", apiAccess);
+  app.route("/api/v1", mcp((request, c) => app.fetch(request, c.env, c.executionCtx)));
+  app.route("/", discovery);
+  // Built once, because it takes far more work than any other answer.
+  let document: ReturnType<typeof describeApi> | undefined;
+  app.get("/api/v1/openapi.json", (c) => c.json((document ??= describeApi(app, c.env.APP_URL))));
   return app;
 }

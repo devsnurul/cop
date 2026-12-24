@@ -14,7 +14,11 @@ const reply = <T>(c: Context<AppEnv>, data: T) => c.json({ data, meta: { request
 export const organizations = new OpenAPIHono<AppEnv>({ defaultHook })
   .openapi(
     createRoute({ method: "get", path: "/organizations", summary: "My organizations", middleware: requireSession, responses: responds(z.array(contracts.myOrganizationSchema)) }),
-    async (c) => reply(c, await service.listMine(c.env.DB, c.get("session").userId)),
+    async (c) => {
+      const mine = await service.listMine(c.env.DB, c.get("session").userId);
+      const credential = c.get("credential");
+      return reply(c, credential ? mine.filter((o) => o.id === credential.orgId) : mine);
+    },
   )
   .openapi(
     createRoute({ method: "post", path: "/organizations", summary: "Create an organization", middleware: requireRecentCheck, request: jsonBody(contracts.createOrganizationSchema), responses: responds(contracts.createdSchema) }),

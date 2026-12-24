@@ -1,4 +1,9 @@
-export type AuditContext = { requestId: string; ip: string | null };
+export type AuditContext = {
+  requestId: string;
+  ip: string | null;
+  /** The API key or connected app that acted for the person. */
+  via?: string | undefined;
+};
 
 export type AuditEvent = {
   action: string;
@@ -29,7 +34,7 @@ export function auditInsert(db: D1Database, ctx: AuditContext, event: AuditEvent
       event.result ?? "ok",
       ctx.requestId,
       ctx.ip,
-      JSON.stringify(event.metadata ?? {}),
+      JSON.stringify({ ...event.metadata, ...(ctx.via ? { via: ctx.via } : {}) }),
       Date.now(),
     );
 }

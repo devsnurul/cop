@@ -31,6 +31,7 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 | `auth_accounts` | user_id, provider, provider_subject, password_hash; unique (provider, provider_subject) |
 | `sessions` | user_id, token_hash, expires_at, mfa_verified_at, verified_at (last password or 2FA check), ip, user_agent. Ending a session deletes it. |
 | `verifications` | identifier_hash, value, expires_at. Deleted when used. |
+| `sign_in_codes` | code_hash, session_id, redirect_uri, code_challenge, expires_at. For the mobile app. Deleted when used, and with the browser's session. |
 | `totp_credentials` | user_id, secret_ciphertext (starts with its key version), confirmed_at, last_used_step |
 | `recovery_codes` | user_id, code_hash, used_at |
 | `attempt_locks` | key (`mfa:` user or `password:` email hash), failed_count, locked_until |
@@ -45,6 +46,11 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 | `organizations` | name, slug, legal_type, status, base_currency, timezone, fiscal_year_start, require_mfa (off by default), plan_key (`free` by default) |
 | `plans` | key, name, max_members, max_funds, max_storage_bytes, active, price (poisha, may be null). Never deleted. |
 | `invitations` (org) | token_hash (unique), role_id, max_uses, uses, expires_at, revoked_at, created_by |
+| `api_keys` (org) | user_id, name, key_hash (unique), prefix, scope (`read`/`draft`), expires_at, last_used_at, refused_at, revoked_at. The two use times change at most once a minute. |
+| `oauth_clients` | AI apps that registered themselves. Deleted after a day if nobody connected them. |
+| `oauth_consents` (org) | client_id, user_id, scopes, last_used_at; one per app, person and organization. Deleting it stops the app's tokens. |
+| `oauth_access_tokens`, `oauth_refresh_tokens` (org) | client_id, user_id, token_hash (unique), scopes, resources, expires_at |
+| `oauth_resources`, `oauth_client_resources` | what a token may be used for. Only the MCP address. |
 | `org_policies` (org) | key, value_json, version (2FA enforcement, retention, maximum valuation age) |
 | `memberships` (org) | user_id, status, department, joined_at, ended_at; unique (org_id, user_id) |
 | `membership_applications` (org) | user_id, approval_request_id, status; one open per person. The approval holds the reviewer and reason. |

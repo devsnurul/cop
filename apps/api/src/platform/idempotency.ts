@@ -4,6 +4,12 @@ import { sha256 } from "./crypto";
 import { AppError } from "./errors";
 import { runGuarded } from "./guard";
 
+/** For the API document. `once` checks it. */
+export const IDEMPOTENCY_HEADER = {
+  name: "Idempotency-Key", in: "header" as const, required: true, schema: { type: "string" as const, pattern: "^[\\w-]{16,64}$" },
+  description: "A new random UUID for each new command. Send the same one when you repeat a command because its answer was lost, and it will not happen twice.",
+};
+
 /**
  * For commands with a financial effect. The browser sends an Idempotency-Key. The first use saves the answer in the
  * same batch as the effect, and a repeat gets that answer back without acting again.

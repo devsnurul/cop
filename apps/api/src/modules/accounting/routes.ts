@@ -2,7 +2,7 @@ import * as contracts from "@cop/contracts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { AppEnv } from "../../app";
-import { once } from "../../platform/idempotency";
+import { IDEMPOTENCY_HEADER, once } from "../../platform/idempotency";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import { auditContext } from "../authentication/session";
@@ -21,6 +21,9 @@ const read = <const P extends string, Q extends z.ZodObject, R extends z.ZodType
   createRoute({ method: "get", path, summary, middleware: requireMember, request: { params: org, query }, responses: responds(data) });
 const write = <const P extends string, Q extends z.ZodObject, B extends z.ZodType, R extends z.ZodType>(path: P, summary: string, params: Q, body: B, data: R) =>
   createRoute({ method: "post", path, summary, middleware: requireMemberRecentCheck, request: { params, ...jsonBody(body) }, responses: responds(data) });
+/** The same, for a command that `once` protects. */
+const command = <const P extends string, Q extends z.ZodObject, B extends z.ZodType>(path: P, summary: string, params: Q, body: B) =>
+  createRoute({ method: "post", path, summary, middleware: requireMemberRecentCheck, parameters: [IDEMPOTENCY_HEADER], request: { params, ...jsonBody(body) }, responses: responds(createdSchema) });
 const none = z.object({});
 
 const setup = new OpenAPIHono<AppEnv>({ defaultHook })
@@ -55,7 +58,7 @@ const setup = new OpenAPIHono<AppEnv>({ defaultHook })
       return reply(c, done);
     },
   )
-  .openapi(write(`${base}/periods/{id}/reopen`, "Ask to reopen a period", one, contracts.reasonSchema, createdSchema), async (c) => {
+  .openapi(command(`${base}/periods/{id}/reopen`, "Ask to reopen a period", one, contracts.reasonSchema), async (c) => {
     const { id: periodId } = c.req.valid("param");
     const access = await authorize(c, "period.close", { resourceId: periodId });
     const input = c.req.valid("json");
@@ -73,7 +76,7 @@ const journal = new OpenAPIHono<AppEnv>({ defaultHook })
       return reply(c, await service.listEntries(c.env.DB, orgId, c.req.valid("query")));
     },
   )
-  .openapi(write(`${base}/entries`, "Ask to post an entry", org, contracts.entryInputSchema, createdSchema), async (c) => {
+  .openapi(command(`${base}/entries`, "Ask to post an entry", org, contracts.entryInputSchema), async (c) => {
     const access = await authorize(c, "journal_entry.create", {});
     const input = c.req.valid("json");
     return reply(c, await once(c, input, async () => {
@@ -81,7 +84,7 @@ const journal = new OpenAPIHono<AppEnv>({ defaultHook })
       return { statements: request.statements, result: { id: request.id } };
     }));
   })
-  .openapi(write(`${base}/entries/{id}/reverse`, "Ask to reverse an entry", one, contracts.reversalInputSchema, createdSchema), async (c) => {
+  .openapi(command(`${base}/entries/{id}/reverse`, "Ask to reverse an entry", one, contracts.reversalInputSchema), async (c) => {
     const { id: entryId } = c.req.valid("param");
     const access = await authorize(c, "journal_entry.create", { resourceId: entryId });
     const input = c.req.valid("json");

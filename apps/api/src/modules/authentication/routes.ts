@@ -16,7 +16,7 @@ const done = { done: true as const };
 const reply = <T>(c: Context<AppEnv>, data: T) => c.json({ data, meta: { requestId: c.get("requestId") } }, 200);
 
 // Approximate, per location. The exact limits are the attempt counts in the database.
-const limitByIp: MiddlewareHandler<AppEnv> = async (c, next) => {
+export const limitByIp: MiddlewareHandler<AppEnv> = async (c, next) => {
   const ip = c.req.header("cf-connecting-ip");
   if (ip && !(await c.env.AUTH_LIMIT.limit({ key: ip })).success) {
     throw new AppError(429, "TOO_MANY_REQUESTS", "Too many requests. Wait a minute and try again.");
@@ -50,7 +50,7 @@ function requireGoogle(c: Context<AppEnv>) {
 async function linkGoogle(c: Context<AppEnv>, returnTo: string, additionalData: { confirmSession?: string } = {}) {
   requireGoogle(c);
   const page = `${c.env.APP_URL}${returnTo}`;
-  const { headers, response } = await getAuth(c, true).api.linkSocialAccount({
+  const { headers, response } = await getAuth(c, { google: true }).api.linkSocialAccount({
     body: { provider: "google", callbackURL: page, errorCallbackURL: page, additionalData },
     headers: c.req.raw.headers,
     returnHeaders: true,
@@ -114,7 +114,7 @@ const accounts = new OpenAPIHono<AppEnv>({ defaultHook })
     }),
     async (c) => {
       requireGoogle(c);
-      const { headers, response } = await getAuth(c, true).api.signInSocial({
+      const { headers, response } = await getAuth(c, { google: true }).api.signInSocial({
         body: { provider: "google", callbackURL: `${c.env.APP_URL}${c.req.valid("json").returnTo ?? "/security"}`, errorCallbackURL: `${c.env.APP_URL}/login` },
         headers: c.req.raw.headers,
         returnHeaders: true,
@@ -139,7 +139,7 @@ const accounts = new OpenAPIHono<AppEnv>({ defaultHook })
 // The address registered with Google. Better Auth checks state, nonce and PKCE here.
 accounts.get("/auth/callback/google", (c) => {
   requireGoogle(c);
-  return getAuth(c, true).handler(c.req.raw);
+  return getAuth(c, { google: true }).handler(c.req.raw);
 });
 
 const twoFactor = new OpenAPIHono<AppEnv>({ defaultHook })

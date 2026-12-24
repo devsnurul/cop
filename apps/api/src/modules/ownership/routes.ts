@@ -2,7 +2,7 @@ import * as contracts from "@cop/contracts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { AppEnv } from "../../app";
-import { once } from "../../platform/idempotency";
+import { IDEMPOTENCY_HEADER, once } from "../../platform/idempotency";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import { auditContext } from "../authentication/session";
@@ -45,7 +45,7 @@ export const ownership = new OpenAPIHono<AppEnv>({ defaultHook })
     },
   )
   .openapi(
-    createRoute({ method: "post", path: `${base}/changes`, summary: "Ask to issue, transfer or cancel shares", middleware: requireMemberRecentCheck, request: { params: org, ...jsonBody(contracts.shareChangeSchema) }, responses: responds(contracts.createdSchema) }),
+    createRoute({ method: "post", path: `${base}/changes`, summary: "Ask to issue, transfer or cancel shares", middleware: requireMemberRecentCheck, parameters: [IDEMPOTENCY_HEADER], request: { params: org, ...jsonBody(contracts.shareChangeSchema) }, responses: responds(contracts.createdSchema) }),
     async (c) => {
       const access = await authorize(c, "ownership.create", {});
       const input = c.req.valid("json");
