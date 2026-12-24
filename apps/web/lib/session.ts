@@ -22,8 +22,8 @@ export const useNotifications = () =>
 export const useAnnouncements = (enabled: boolean) =>
   useQuery({ queryKey: ["announcements"], queryFn: () => callApi("GET", "/announcements", z.array(currentAnnouncementSchema)), enabled, staleTime: 10 * 60_000, retry: false });
 
-/** An organization and what this person may do in it. The shell and the page share one request. */
-export function useAccess(orgId: string, enabled = true) {
+/** An organization and what this person may do in it. The shell and the page share one request, sent together with the one for the person. */
+export function useAccess(orgId: string) {
   const load = useQuery({
     queryKey: ["organization", orgId],
     queryFn: async () => {
@@ -31,7 +31,7 @@ export function useAccess(orgId: string, enabled = true) {
       const [organization, rules] = await Promise.all([callApi("GET", base, organizationDetailsSchema), callApi("GET", `${base}/permissions/me`, z.array(ruleSchema))]);
       return { organization, rules };
     },
-    enabled: enabled && orgId !== "",
+    enabled: orgId !== "",
     retry: false,
   });
   /** Only decides what to show. The API checks every action itself. */

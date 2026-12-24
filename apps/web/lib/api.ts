@@ -1,4 +1,5 @@
 import { apiErrorSchema, healthResponseSchema, pageMetaSchema, type HealthResponse } from "@cop/contracts";
+import { preload } from "react-dom";
 import { z, type ZodType } from "zod";
 
 /** A failed health check answers 503 with the same body, so both statuses are read. */
@@ -55,6 +56,14 @@ async function request(method: Method, path: string, body?: unknown): Promise<un
   if (!failure.success) throw new ApiFailure("UNREACHABLE", UNREACHABLE);
   const { code, message, fields } = failure.data.error;
   throw new ApiFailure(code, message, fields);
+}
+
+/**
+ * Puts a request in the built page, so the browser sends it while the scripts still load. The same request made later from code uses that answer.
+ * For a component that always needs it. It does nothing in the browser.
+ */
+export function askEarly(...paths: string[]) {
+  if (typeof window === "undefined") for (const path of paths) preload(`/api/v1${path}`, { as: "fetch", crossOrigin: "anonymous" });
 }
 
 export async function callApi<T extends ZodType>(method: Method, path: string, schema: T, body?: unknown): Promise<z.output<T>> {

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { callApi, codeOf, messageOf, openPage } from "@/lib/api";
 import { keepInvitation, keepPage, keptInvitation } from "@/lib/keep";
 import { useMe } from "@/lib/session";
-import { LoginForm } from "../login/login-form";
+import { LoginForm } from "../login/lazy-form";
 
 const TITLE = "You are invited";
 

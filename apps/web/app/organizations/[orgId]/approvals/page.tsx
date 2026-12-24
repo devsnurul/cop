@@ -76,7 +76,7 @@ function Request({ request, roles }: { request: ApprovalRequest; roles: Role[] }
     <li className="space-y-4 py-6 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
         <div className="min-w-0">
-          <h3 className="text-lg leading-snug font-semibold">{NAMES[request.operation]}</h3>
+          <h2 className="text-lg leading-snug font-semibold">{NAMES[request.operation]}</h2>
           <p className="text-muted-foreground text-sm">Asked by {request.createdByName}, {formatDate(request.createdAt)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

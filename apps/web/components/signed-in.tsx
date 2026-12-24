@@ -5,7 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Failure, Loading, PageHeading, Retry } from "@/components/app-ui";
 import { StepUp } from "@/components/step-up";
-import { codeOf } from "@/lib/api";
+import { askEarly, codeOf } from "@/lib/api";
 import { currentPage, forgetPage, keepPage } from "@/lib/keep";
 import { useMe } from "@/lib/session";
 
@@ -13,6 +13,7 @@ const REDIRECTS: Record<string, string> = { UNAUTHENTICATED: "/login", MFA_REQUI
 
 /** The frame of every private page. Sends people to sign in or to finish 2FA first. */
 export function SignedIn({ title, about, children }: { title?: string; about?: string; children: (me: Me) => ReactNode }) {
+  askEarly("/users/me", "/organizations");
   const me = useMe();
   const code = codeOf(me.error);
   const redirect = code ? REDIRECTS[code] : undefined;

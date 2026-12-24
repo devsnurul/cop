@@ -26,7 +26,7 @@
   --input: oklch(0.65 0.012 165);
   --ring: oklch(0.52 0.09 167);
   --chart-1: #257de0;
-  --chart-2: #f47230;
+  --chart-2: #f16d28;
 }
 
 /* Also works on a part of a page, such as the top of the landing page. */
@@ -99,6 +99,10 @@
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 2rem;
+  }
+  /* The bar at the top of the private pages must not cover what gets the focus. */
+  html:has(#content) {
+    scroll-padding-top: 5rem;
   }
   h1,
   h2,

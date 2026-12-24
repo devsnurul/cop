@@ -7,3 +7,11 @@
 
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+# These names stay the same when the picture changes, so a day is long enough.
+/icon*
+  Cache-Control: public, max-age=86400
+/apple-icon.png
+  Cache-Control: public, max-age=86400
+/opengraph-image.png
+  Cache-Control: public, max-age=86400

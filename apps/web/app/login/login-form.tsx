@@ -5,7 +5,7 @@ import { SimpleForm } from "@/components/simple-form";
 import { callApi, openPage } from "@/lib/api";
 import { pageToOpen } from "@/lib/keep";
 
-export function LoginForm() {
+export default function LoginForm() {
   return (
     <SimpleForm
       schema={loginSchema}

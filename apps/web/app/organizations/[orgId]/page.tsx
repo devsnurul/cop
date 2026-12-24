@@ -2,27 +2,29 @@
 
 import { announcementListSchema, approvalListSchema, shareholderSchema } from "@cop/contracts";
 import { ArrowRight } from "lucide-react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { z } from "zod";
 import { formatDate, Loading, Section } from "@/components/app-ui";
 import { taka } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
-import { SetupChecklist } from "@/components/setup-checklist";
+import { SetupChecklist, useSetup } from "@/components/setup-checklist";
 import { Statement } from "@/components/statement";
 import { Tabs } from "@/components/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NAMES } from "./approvals/describe";
-
-// The charts are heavy, and most shareholders never see them. So they load only for people who may read the reports.
-const Numbers = dynamic(() => import("./numbers").then((m) => m.Numbers), { loading: () => <Loading page /> });
+import { Numbers } from "./numbers";
 
 export default function Page() {
   const { organization, can } = useOrganization();
   const shareholders = useOrgQuery("/shareholders", z.array(shareholderSchema), can("shareholder.read"));
   const mine = (shareholders.data ?? []).filter((s) => s.membershipId === organization.myMembershipId && s.status === "active");
+  const setup = useSetup();
+  const waiting = useWaiting();
+  useAnnouncements(); // Asked for now, so it doesn't wait for the others.
+  // These stand above the rest, or decide if there are tabs. Shown later, they would push down what someone is already reading.
+  if (setup === "loading" || waiting.isPending || shareholders.isLoading) return <Loading page />;
   const tabs = [
     ...(can("report.read") ? [{ value: "organization", label: "The organization", content: <Numbers /> }] : []),
     ...(mine.length > 0 ? [{ value: "mine", label: "My share", content: mine.map((s) => <Statement key={s.id} shareholderId={s.id} own />) }] : []),
@@ -30,24 +32,27 @@ export default function Page() {
   return (
     <>
       <div className="space-y-6 empty:hidden print:hidden">
-        <SetupChecklist />
+        {setup && <SetupChecklist setup={setup} />}
         <Waiting />
       </div>
       <Tabs label="Overview" tabs={tabs} />
-      {tabs.length === 0 && (shareholders.isLoading ? <Loading page /> : (
+      {tabs.length === 0 && (
         <Section title="Welcome">
           <p>You are a member. What you can do here depends on the role someone gives you. A shareholder record is separate from membership.</p>
         </Section>
-      ))}
+      )}
       <div className="empty:hidden print:hidden"><Announcements /></div>
     </>
   );
 }
 
+const useWaiting = () => useOrgQuery("/approvals?status=pending", approvalListSchema);
+const useAnnouncements = () => useOrgQuery("/announcements", announcementListSchema);
+
 /** What this person can decide now, and what they asked for themselves. */
 function Waiting() {
   const { organization, userId } = useOrganization();
-  const list = useOrgQuery("/approvals?status=pending", approvalListSchema).data ?? [];
+  const list = useWaiting().data ?? [];
   if (list.length === 0) return null;
   return (
     <Card className="border-primary/40">
@@ -74,7 +79,7 @@ function Waiting() {
 }
 
 function Announcements() {
-  const list = useOrgQuery("/announcements", announcementListSchema).data ?? [];
+  const list = useAnnouncements().data ?? [];
   if (list.length === 0) return null;
   return (
     <Section title="Announcements">

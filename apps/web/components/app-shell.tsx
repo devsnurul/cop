@@ -34,7 +34,7 @@ const LINE = "bg-border -mx-1.5 my-1.5 h-px";
 export function AppShell({ me, title, children }: { me: Me | undefined; title: string | undefined; children: ReactNode }) {
   const pathname = usePathname();
   const { orgId, itemId } = useIds();
-  const { load, can } = useAccess(orgId, Boolean(me));
+  const { load, can } = useAccess(orgId);
   const [searching, setSearching] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const inPlatform = me?.platformAdmin === true && /^\/platform(\/|$)/.test(pathname);

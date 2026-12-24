@@ -25,9 +25,10 @@ export function setTheme(theme: Theme) {
   window.dispatchEvent(new Event("storage"));
 }
 
+/** The script in app/layout.tsx does the work. */
 export function ThemeButton() {
   return (
-    <Button variant="ghost" size="icon" aria-label="Switch between light and dark" onClick={() => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}>
+    <Button variant="ghost" size="icon" aria-label="Switch between light and dark" data-switch-theme>
       <Moon aria-hidden className="dark:hidden" />
       <Sun aria-hidden className="hidden dark:block" />
     </Button>

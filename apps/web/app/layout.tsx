@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { DESCRIPTION, IS_STAGING, SITE_NAME, SITE_URL } from "@/lib/site";
+import { DESCRIPTION, IS_STAGING, OPEN_GRAPH, SITE_NAME, SITE_URL } from "@/lib/site";
 import { TO_HTTPS } from "@/lib/to-https";
 import "./globals.css";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: { default: `${SITE_NAME}: shared records for investment groups`, template: `%s | ${SITE_NAME}` },
   description: DESCRIPTION,
   applicationName: SITE_NAME,
-  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_GB" },
+  openGraph: OPEN_GRAPH,
   twitter: { card: "summary_large_image" },
   ...(IS_STAGING ? { robots: { index: false, follow: false } } : {}),
 };
@@ -33,6 +33,12 @@ const THEME = `{
   apply();
   system.addEventListener(\`change\`, apply);
   addEventListener(\`storage\`, apply);
+  // The theme button works from here, so a page without any other script can have one.
+  addEventListener(\`click\`, (event) => {
+    if (!event.target.closest(\`[data-switch-theme]\`)) return;
+    try { localStorage.setItem(\`theme\`, page.dataset.theme === \`dark\` ? \`light\` : \`dark\`) } catch {}
+    apply();
+  });
 }`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {

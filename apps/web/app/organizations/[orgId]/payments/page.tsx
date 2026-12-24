@@ -129,7 +129,7 @@ function Commitments({ person }: { person: string }) {
               <li key={c.id} className="space-y-3 py-4 first:pt-0">
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0">
-                    <h3 className="font-medium break-words">{c.legalName}</h3>
+                    <h2 className="font-medium break-words">{c.legalName}</h2>
                     <p className="text-muted-foreground text-sm">{c.poolName}, due {formatDay(c.dueDate)}</p>
                   </div>
                   <div className="flex items-center gap-3">
@@ -175,7 +175,7 @@ function Contributions({ person }: { person: string }) {
             {(c) => (
               <li key={c.id} className="space-y-2 py-4 first:pt-0">
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
-                  <h3 className="min-w-0 font-medium break-words">{c.legalName}</h3>
+                  <h2 className="min-w-0 font-medium break-words">{c.legalName}</h2>
                   <div className="flex items-center gap-3">
                     {c.awaitingUnits && <Badge variant="warning">Waiting for units</Badge>}
                     <p className="text-lg font-semibold tabular-nums">{taka(c.amount)}</p>
@@ -224,7 +224,7 @@ function Payouts({ person }: { person: string }) {
             {(p) => (
               <li key={p.id} className="space-y-2 py-4 first:pt-0">
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
-                  <h3 className="min-w-0 font-medium break-words">{p.legalName}</h3>
+                  <h2 className="min-w-0 font-medium break-words">{p.legalName}</h2>
                   <div className="flex items-center gap-3">
                     <Badge variant={p.paidOn ? "success" : p.dueOn < today ? "destructive" : "warning"}>{p.paidOn ? "Paid" : p.dueOn < today ? "Overdue" : "To pay"}</Badge>
                     <p className="text-lg font-semibold tabular-nums">{taka(p.amount)}</p>

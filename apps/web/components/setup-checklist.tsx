@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-/** The first steps of a new organization, for the people who can do them all. It disappears when they are done. */
-export function SetupChecklist() {
+/** The first steps of a new organization, for the people who can do them all. Null when they are done, hidden or not for this person. */
+export function useSetup() {
   const { organization, can } = useOrganization();
   const key = `setup-hidden-${organization.id}`;
   const [hidden, setHidden] = useState(() => {
@@ -22,27 +22,26 @@ export function SetupChecklist() {
     }
   });
   const show = !hidden && (["member.read", "application.approve", "shareholder.create", "fund.create", "contribution.create", "report.read"] as const).every(can);
-  const members = useOrgQuery("/memberships", z.array(memberSchema), show).data;
-  const shareholders = useOrgQuery("/shareholders", z.array(shareholderSchema), show).data;
-  const funds = useOrgQuery("/funds", z.array(fundSchema), show).data;
-  const dashboard = useOrgQuery("/analytics/dashboard", dashboardSchema, show).data;
-  if (!show || !members || !shareholders || !funds || !dashboard) return null;
+  const members = useOrgQuery("/memberships", z.array(memberSchema), show);
+  const shareholders = useOrgQuery("/shareholders", z.array(shareholderSchema), show);
+  const funds = useOrgQuery("/funds", z.array(fundSchema), show);
+  const dashboard = useOrgQuery("/analytics/dashboard", dashboardSchema, show);
+  if (!show) return null;
+  if (members.isPending || shareholders.isPending || funds.isPending || dashboard.isPending) return "loading";
+  if (!members.data || !shareholders.data || !funds.data || !dashboard.data) return null;
 
   const steps = [
     { done: true, title: "Create the organization", text: "", path: "" },
     {
-      done: members.some((m) => m.id !== organization.myMembershipId && m.status === "active" && m.roles.length > 0),
+      done: members.data.some((m) => m.id !== organization.myMembershipId && m.status === "active" && m.roles.length > 0),
       title: "Add a second person and give them a role",
       text: `They apply with the short name "${organization.slug}". Nobody can approve their own request, so you need someone else for every money decision.`,
       path: "/members",
     },
-    { done: shareholders.length > 0, title: "Register the shareholders", text: "Everyone who puts in money needs a shareholder record.", path: "/shareholders" },
-    { done: funds.length > 0, title: "Open a fund", text: "This is where the money comes together.", path: "/funds" },
-    { done: dashboard.totals.capital !== "0", title: "Record the first payment", text: "Open the fund and enter what someone paid in.", path: "/funds" },
+    { done: shareholders.data.length > 0, title: "Register the shareholders", text: "Everyone who puts in money needs a shareholder record.", path: "/shareholders" },
+    { done: funds.data.length > 0, title: "Open a fund", text: "This is where the money comes together.", path: "/funds" },
+    { done: dashboard.data.totals.capital !== "0", title: "Record the first payment", text: "Open the fund and enter what someone paid in.", path: "/funds" },
   ];
-  const done = steps.filter((s) => s.done).length;
-  if (done === steps.length) return null;
-  const next = steps.find((s) => !s.done);
   const hide = () => {
     try {
       localStorage.setItem(key, "1");
@@ -51,11 +50,17 @@ export function SetupChecklist() {
     }
     setHidden(true);
   };
+  return steps.every((s) => s.done) ? null : { steps, hide };
+}
+
+export function SetupChecklist({ setup: { steps, hide } }: { setup: Exclude<ReturnType<typeof useSetup>, "loading" | null> }) {
+  const { organization } = useOrganization();
+  const next = steps.find((s) => !s.done);
   return (
     <Card>
       <CardHeader>
         <CardTitle><h2>Set up {organization.name}</h2></CardTitle>
-        <CardDescription>{done} of {steps.length} steps done</CardDescription>
+        <CardDescription>{steps.filter((s) => s.done).length} of {steps.length} steps done</CardDescription>
         <CardAction><Button variant="ghost" size="sm" onClick={hide}>Hide</Button></CardAction>
       </CardHeader>
       <CardContent>

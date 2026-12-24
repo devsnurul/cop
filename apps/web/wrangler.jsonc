@@ -3,16 +3,16 @@
   "name": "cop-web",
   "main": "worker.ts",
   "compatibility_date": "2026-05-01",
-  // The site is plain files. They are free to serve and use no processing time. The Worker runs only for the paths listed here.
-  "assets": { "directory": "out", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/.well-known/oauth-*", "/organizations/*"] },
+  // The site is plain files. They are free to serve and use no processing time. The Worker runs only for the paths listed here, and for an address without a file.
+  "assets": { "directory": "out", "binding": "ASSETS", "not_found_handling": "none", "run_worker_first": ["/api/*", "/.well-known/oauth-*", "/organizations/*"] },
   "observability": { "enabled": true },
   "services": [{ "binding": "API", "service": "cop-api" }],
   "env": {
     "staging": { "services": [{ "binding": "API", "service": "cop-api-staging" }] },
     "production": {
-      // The workers.dev address stays on, as a way in if the domain has a problem.
+      // The workers.dev address and www stay on, and a script in every page leads from them to the main address (lib/to-https.ts).
       "workers_dev": true,
-      "routes": [{ "pattern": "jointventure.space", "custom_domain": true }],
+      "routes": [{ "pattern": "jointventure.space", "custom_domain": true }, { "pattern": "www.jointventure.space", "custom_domain": true }],
       "services": [{ "binding": "API", "service": "cop-api-production" }]
     }
   }

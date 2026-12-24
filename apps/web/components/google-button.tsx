@@ -6,15 +6,23 @@ import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { callApi, messageOf } from "@/lib/api";
+import { askEarly, callApi, messageOf } from "@/lib/api";
 import { pageToOpen } from "@/lib/keep";
 
 export const useProviders = () => useQuery({ queryKey: ["providers"], queryFn: () => callApi("GET", "/auth/providers", providersSchema) });
 
 /** Google, and what needs a password as children. Each is shown only when this site offers it. */
 export function SignInMethods({ children }: { children: ReactNode }) {
+  askEarly("/auth/providers");
   const providers = useProviders();
-  if (providers.isPending) return <Skeleton role="status" aria-label="Loading" className="h-10 w-full" />;
+  if (providers.isPending) {
+    return (
+      <>
+        <Skeleton role="status" aria-label="Loading" className="h-10 w-full" />
+        <noscript>This page needs JavaScript. Turn it on in your browser, then load the page again.</noscript>
+      </>
+    );
+  }
   if (providers.isError) {
     return (
       <Alert variant="destructive">

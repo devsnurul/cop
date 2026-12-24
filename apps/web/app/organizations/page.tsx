@@ -39,7 +39,7 @@ function MyOrganizations() {
   return (
     <Loaded query={organizations} empty="You don't belong to an organization yet. Create one, or apply to join one.">
       {(list) => (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {list.map((organization) => (
             <li key={organization.id}>
               <Link href={`/organizations/${organization.id}`} prefetch={false} className="group block h-full rounded-xl">

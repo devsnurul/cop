@@ -69,7 +69,7 @@ function EntryRow({ entry, base }: { entry: Entry; base: string }) {
     <li className="space-y-3 py-6 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-semibold break-words">{entry.description}</h3>
+          <h2 className="font-semibold break-words">{entry.description}</h2>
           <p className="text-muted-foreground text-sm">Entry {entry.entryNo}, {formatDay(entry.date)}</p>
         </div>
         <div className="flex gap-2">

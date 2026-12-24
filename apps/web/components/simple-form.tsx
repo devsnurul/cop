@@ -73,7 +73,7 @@ export function SimpleForm<T extends FieldValues>({
       await onSubmit(values);
     } catch (error) {
       const known = error instanceof ApiFailure ? fields.filter((f) => error.fields[f.name]) : [];
-      for (const field of known) setError(field.name, { message: (error as ApiFailure).fields[field.name]?.[0] ?? "" });
+      for (const field of known) setError(field.name, { message: (error as ApiFailure).fields[field.name]?.[0] ?? "" }, { shouldFocus: field === known[0] });
       if (known.length === 0) setError("root", { message: messageOf(error) });
     } finally {
       setSubmitting(null);

@@ -10,10 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Facts, Table } from "@/components/ui/data";
-import { DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { DESCRIPTION, OPEN_GRAPH, SITE_NAME, SITE_URL } from "@/lib/site";
 import { FEATURE_ART, FEATURE_GLYPHS, Joint, STEP_ART } from "./art";
 
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { ...OPEN_GRAPH, url: "/" } };
 
 const taka = (poisha: string) => `৳${formatTaka(poisha)}`;
 

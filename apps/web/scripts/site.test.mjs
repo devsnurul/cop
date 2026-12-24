@@ -5,7 +5,7 @@ import { split as apiSplit } from "../../api/src/modules/capital/split.ts";
 import { split, withheld } from "../components/split.ts";
 import { TO_HTTPS } from "../lib/to-https.ts";
 import worker, { pageFile } from "../worker.ts";
-import { addPolicy, flatName } from "./finish-build.mjs";
+import { addPolicy, flatName, withoutNext } from "./finish-build.mjs";
 
 test("one built page serves every organization and item", () => {
   const cases = {
@@ -26,6 +26,12 @@ test("the API gets its own addresses and the ones AI apps look for, unchanged", 
   for (const path of ["/connect?a=1", "/.well-known/security.txt", "/apis"]) assert.equal(await ask(path), `files https://a.example${path}`);
 });
 
+test("a missing file is the page for that, without the headers of the address that was asked for", async () => {
+  const ASSETS = { fetch: ({ url }) => Promise.resolve(new URL(url).pathname === "/404" ? new Response("not found page", { headers: { "Cache-Control": "max-age=0" } }) : new Response(null, { status: 404, headers: { "Cache-Control": "immutable" } })) };
+  const reply = await worker.fetch(new Request("https://a.example/_next/static/chunks/gone.js"), { ASSETS });
+  assert.deepEqual([reply.status, reply.headers.get("cache-control"), await reply.text()], [404, "max-age=0", "not found page"]);
+});
+
 test("files have the names the browser asks for", () => {
   const name = "organizations/_/funds/__next.organizations.$d$orgId.funds.__PAGE__.txt";
   assert.equal(flatName("organizations\\_\\funds\\__next.organizations\\$d$orgId\\funds\\__PAGE__.txt"), name);
@@ -43,16 +49,34 @@ test("only the scripts in the built page may run", () => {
   assert.throws(() => addPolicy("<p>no head</p>"));
 });
 
+test("a page that only shows text keeps its own scripts and loses Next.js's", () => {
+  const page = withoutNext('<html><head><link rel="preload" as="script" href="/a.js"/><link rel="preload" href="/f.woff2" as="font"/><script src="/a.js" async=""></script><script>theme()</script></head><body><script type="application/ld+json">{}</script><script>next()</script><script id="_R_">more()</script></body></html>');
+  assert.equal(page, '<html><head><link rel="preload" href="/f.woff2" as="font"/><script>theme()</script></head><body><script type="application/ld+json">{}</script></body></html>');
+});
+
+/** Where the first script of every page sends someone, or null when they stay. */
+const visit = (address) => {
+  const { protocol, hostname, href, pathname, search, hash } = new URL(address);
+  let to = null;
+  runInNewContext(TO_HTTPS, { location: { protocol, hostname, href, pathname, search, hash, replace: (url) => (to = url) } });
+  return to;
+};
+
 test("plain http visits move to https, but not on this computer", () => {
-  const visit = (address) => {
-    const { protocol, hostname, href } = new URL(address);
-    let to = null;
-    runInNewContext(TO_HTTPS, { location: { protocol, hostname, href, replace: (url) => (to = url) } });
-    return to;
-  };
   assert.equal(visit("http://a.example/join?x=1#token=t"), "https://a.example/join?x=1#token=t");
   assert.equal(visit("http://localhost.a.example/"), "https://localhost.a.example/");
   for (const address of ["https://a.example/", "http://localhost:3000/login", "http://127.0.0.1:3000/", "http://[::1]:3000/"]) assert.equal(visit(address), null);
+});
+
+test("the other production addresses lead to the same page on the main one, once", () => {
+  for (const host of ["https://www.jointventure.space", "http://www.jointventure.space", "https://cop-web-production.devs-nirimon.workers.dev"]) {
+    const to = visit(`${host}/organizations/0a1b/funds?tab=x&y=%20z#token=t`);
+    assert.equal(to, "https://jointventure.space/organizations/0a1b/funds?tab=x&y=%20z#token=t");
+    assert.equal(visit(to), null);
+    // A path that looks like another site stays a path.
+    assert.equal(visit(`${host}//evil.example/`), "https://jointventure.space//evil.example/");
+  }
+  for (const host of ["jointventure.space", "cop-web-staging.devs-nirimon.workers.dev", "www.jointventure.space.evil.example", "wwwxjointventure.space"]) assert.equal(visit(`https://${host}/login`), null);
 });
 
 test("the preview of a profit share is what the API works out", () => {

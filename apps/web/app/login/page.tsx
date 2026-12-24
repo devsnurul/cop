@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { AuthPage } from "@/components/auth-page";
 import { SignInMethods, useProviders } from "@/components/google-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { LoginForm } from "./login-form";
+import { LoginForm } from "./lazy-form";
 
 export default function Page() {
   return (
@@ -18,10 +18,10 @@ export default function Page() {
       <SignInMethods>
         <LoginForm />
         <div className="flex justify-between text-sm">
-          <Link className="text-primary font-medium underline-offset-4 hover:underline" href="/forgot-password">
+          <Link className="text-primary font-medium underline-offset-4 hover:underline" href="/forgot-password" prefetch={false}>
             Forgot password?
           </Link>
-          <Link className="text-primary font-medium underline-offset-4 hover:underline" href="/register">
+          <Link className="text-primary font-medium underline-offset-4 hover:underline" href="/register" prefetch={false}>
             Create an account
           </Link>
         </div>

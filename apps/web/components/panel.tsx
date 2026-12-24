@@ -23,7 +23,7 @@ function Panel({ name, title, wide, onClose, children }: { name: string; title: 
       // React also calls this when a panel opened from inside this one closes.
       onClose={(event) => event.target === event.currentTarget && onClose()}
       // A panel can be opened from a table cell, so what a cell sets for its text is undone here.
-      className={cn("bg-card text-card-foreground m-0 ml-auto h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain text-left text-base font-normal whitespace-normal shadow-2xl sm:border-l", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}
+      className={cn("bg-card text-card-foreground m-0 ml-auto h-dvh max-h-none w-full max-w-none scroll-pt-20 overflow-y-auto overscroll-contain text-left text-base font-normal whitespace-normal shadow-2xl sm:border-l", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}
     >
       <div className="bg-card sticky top-0 z-10 flex items-start justify-between gap-4 border-b px-4 py-3 sm:px-6">
         <h2 className="min-w-0 py-1 text-lg leading-snug font-semibold break-words">{title}</h2>

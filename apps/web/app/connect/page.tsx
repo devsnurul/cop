@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ApiFailure, callApi, codeOf } from "@/lib/api";
 import { currentPage, forgetPage, keepPage } from "@/lib/keep";
 import { useMe } from "@/lib/session";
-import { LoginForm } from "../login/login-form";
+import { LoginForm } from "../login/lazy-form";
 
 const TITLE = "Connect an app";
 /** The API sends people here with this when the app's request was wrong. Read only in the browser, because the page is built ahead of time. */
