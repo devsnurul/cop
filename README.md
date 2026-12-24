@@ -43,3 +43,11 @@ Open http://localhost:3000 and create an account. Emails are not sent: Wrangler 
 | `npm run lint` | Lint |
 | `npm run build` | Builds both apps |
 | `npm run db:generate -w @cop/api` | Creates a migration after a change to `schema.ts` |
+
+## License
+
+Copyright (C) 2026 devsnurul and contributors.
+
+Joint Venture is free software under the GNU Affero General Public License, version 3 only ([LICENSE](LICENSE)). You may use, change and share it. If you let other people use a changed version over a network, you must offer them its source code under the same license. There is no warranty.
+
+The fonts in [apps/web/app/fonts](apps/web/app/fonts/) keep their own license, the [SIL Open Font License 1.1](apps/web/app/fonts/OFL.txt).

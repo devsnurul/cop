@@ -199,7 +199,7 @@ export default function Home() {
         <p>{SITE_NAME} keeps records. It does not hold money, and it is not a bank or an investment adviser.</p>
         <p className="flex gap-6">
           <Link href="/support" prefetch={false} className="text-foreground font-medium underline-offset-4 hover:underline">Buy me a coffee</Link>
-          <a href={SOURCE_URL} rel="noopener" className="text-foreground font-medium underline-offset-4 hover:underline">Source code</a>
+          <a href={SOURCE_URL} rel="noopener" className="text-foreground font-medium underline-offset-4 hover:underline">Source code (AGPL-3.0)</a>
         </p>
       </footer>
     </>
