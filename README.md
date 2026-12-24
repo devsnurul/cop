@@ -2,7 +2,7 @@
 
 A multi-tenant platform for organizations that pool money, invest it, and share the results. It covers membership, shareholding, pooled and individual investments, double-entry accounting, approvals, profit distribution and reporting. The base currency is BDT.
 
-**Status: preparing v1.0.0. Everything in Phases 1 to 7 that needs no outside account is built. It has not run on Cloudflare yet. Not included: online payments, .xlsx files and virus scanning.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+**Status: preparing v1.0.0. Everything in Phases 1 to 7 that needs no outside account is built. It runs on a staging site with sample data, but not in production. Not included: online payments, .xlsx files and virus scanning.** Progress is tracked in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Documents
 

@@ -1,6 +1,6 @@
 # Deployment
 
-Status: the pipeline is written. Nothing is deployed until the one-time setup in section 2 is done.
+Status: staging was first deployed by hand on 2026-12-24, without email. Production is not deployed. The pipeline deploys nothing until the one-time setup in section 2 is done.
 
 ## 1. Environments
 
@@ -25,6 +25,8 @@ Each deployed environment has its own Workers, D1 database, R2 buckets, queues a
 
 Each deployment records the database restore point, applies migrations, deploys the API, deploys the web app, then calls the health check. It stops at the first failure.
 
+After the first deployment, scheduled jobs can take about 15 minutes to start. Until then, notifications and emails wait in the `outbox` table.
+
 Until the setup below is done, the deploy step is skipped and only the checks run.
 
 ### One-time setup
@@ -39,6 +41,12 @@ npx wrangler queues create cop-outbox-dead-staging
 ```
 
 **2. Add the database ID** printed by the first command to `apps/api/wrangler.jsonc`, in place of `REPLACE_WITH_STAGING_ID`. It is not a secret.
+
+Then run the API next to the database. A request makes several queries, so distance adds up: on staging this cut most requests from about 1 second to 0.3 to 0.6. Find where Cloudflare put the database, and set `placement.region` for that environment to the nearest cloud region. Staging is in Osaka (`KIX`), so it uses `aws:ap-northeast-3`.
+
+```
+npx wrangler d1 execute DB --remote --env staging --json --command "SELECT 1"   # see served_by_colo
+```
 
 **3. Create an API token** in the Cloudflare dashboard, limited to this account, with edit permission for Workers Scripts, D1, Workers R2 Storage and Queues. Use a different token for production.
 

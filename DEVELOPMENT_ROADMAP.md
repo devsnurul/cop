@@ -104,7 +104,8 @@ Built in this order, because each step depends on the one before.
 - [x] Walkthrough of the money flow in a real browser, and an accessibility scan of 24 pages, 20 of them in dark mode too (by hand, not in CI)
 - [x] Speed with 50,000 entries in one fund: most requests under 0.6 s and the dashboard 1.2 s, on the development computer
 - [x] Backup, restore order and daily integrity check, tested locally
-- [ ] The same on Cloudflare: deployment, restore, email delivery, alerts
+- [x] Staging on Cloudflare: deployed, and the money flow, notifications, private files and ledger rules checked with sample data (2026-12-24)
+- [ ] On Cloudflare: restore, email delivery, alerts, deployment through GitHub
 - [ ] Items in [SECURITY.md](SECURITY.md#8-before-real-money-is-used)
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.

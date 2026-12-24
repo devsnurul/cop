@@ -24,6 +24,8 @@
   "env": {
     // APP_URL and EMAIL_FROM are set by the deploy workflow.
     "staging": {
+      // Next to the database, which Cloudflare put in Osaka. A request makes several queries, so distance adds up.
+      "placement": { "region": "aws:ap-northeast-3" },
       "vars": { "APP_URL": "", "EMAIL_FROM": "", "GOOGLE_CLIENT_ID": "" },
       "secrets": { "required": ["AUTH_SECRET", "TOTP_ENCRYPTION_KEYS"] },
       "send_email": [{ "name": "EMAIL" }],
