@@ -126,7 +126,7 @@ jobs:
   # Only for a tag: a public place the owner can fetch the unsigned files from.
   release:
     if: startsWith(github.ref, 'refs/tags/mobile-v')
-    needs: [android, android-start, ios]
+    needs: [android, android-start]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -143,5 +143,5 @@ jobs:
         run: |
           mkdir out && cp got/android-unsigned/*.apk got/android-unsigned/*.aab out/
           cd out && echo "$SUMS" > SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt && cd ..
-          cp got/screens-*/*.png out/
+          cp got/screens-android/*.png out/
           gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Unsigned app build $GITHUB_REF_NAME" --notes "For checking and signing. These files have no signature, so phones refuse them. To install the app, open https://jointventure.space/install."
