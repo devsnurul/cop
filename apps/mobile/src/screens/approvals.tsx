@@ -3,14 +3,15 @@ import { approvalListSchema, decisionResultSchema, decisionSchema, delegationSch
 import { useState } from "react";
 import { View } from "react-native";
 import { z } from "zod";
+import { codeOf } from "../lib/api";
 import { formatDay, formatMoment } from "../lib/dates";
 import { describe, NAMES, STATUS } from "../lib/describe";
-import { otherMoney, taka } from "../lib/money";
+import { add, isWholeSplit, otherMoney, taka } from "../lib/money";
 import { useOrgAll, useOrganization, useOrgQuery } from "../lib/organization";
 import { useChange, useMe } from "../lib/session";
 import { useGo, type RouteOf } from "../navigation";
 import { PickField } from "../ui/inputs";
-import { Badge, Button, Card, Choices, Empty, Facts, Failure, Field, List, Loaded, Money, Notice, Screen, Section, Sheet, Txt, useAction, WebRow } from "../ui/kit";
+import { Badge, Button, Card, Choices, Empty, Facts, Failure, Field, List, Loaded, Money, Notice, Row, Screen, Section, Sheet, Txt, useAction, WebRow } from "../ui/kit";
 import { ApprovalRow } from "../ui/records";
 import { useTheme } from "../ui/theme";
 import { useToast } from "../ui/toast";
@@ -71,27 +72,35 @@ function Request({ request: r, closed }: { request: ApprovalRequest; closed: boo
         <Txt>{describe(r, roles)}</Txt>
         <Facts items={[["Asked by", r.createdByName], ["When", formatMoment(r.createdAt)], ["In", organization.name]]} />
       </Card>
-      {r.operation === "distribution" && <WhoGetsWhat id={String(r.payload.distributionId)} />}
+      {r.operation === "distribution" && <WhoGetsWhat payload={r.payload} />}
       <Progress request={r} roles={roles} />
     </Screen>
   );
 }
 
 /** Amounts can be entered by hand, so whoever approves must see each one. */
-function WhoGetsWhat({ id }: { id: string }) {
+function WhoGetsWhat({ payload }: { payload: ApprovalRequest["payload"] }) {
   const { organization } = useOrganization();
   const all = useOrgQuery("/distributions", z.array(distributionSchema));
-  const split = all.data?.find((d) => d.id === id);
+  const split = all.data?.find((d) => d.id === payload.distributionId);
+  const hidden = (
+    <>
+      <Notice tone="destructive">You can&apos;t see every amount here. Ask someone who manages access to let you see them before you decide.</Notice>
+      <List><WebRow title="Profit sharing" path={`/organizations/${organization.id}/distributions`} /></List>
+    </>
+  );
   return (
     <Section title="Who gets what">
-      <Loaded query={all}>
-        {() => (split ? <Card><Facts items={split.lines.map((l) => [l.legalName, <Money key={l.shareholderId}>{taka(l.gross)}</Money>])} /></Card> : (
-          <>
-            <Notice tone="destructive">The amounts can&apos;t be shown here. Look at them on the website before you decide.</Notice>
-            <List><WebRow title="Profit sharing" path={`/organizations/${organization.id}/distributions`} /></List>
-          </>
-        ))}
-      </Loaded>
+      {codeOf(all.error) === "NOT_ALLOWED" ? hidden : (
+        <Loaded query={all} empty={hidden}>
+          {() => (split && isWholeSplit(split.lines, payload) ? (
+            <List>
+              {split.lines.map((l) => <Row key={l.shareholderId} title={l.legalName} about={l.withholding !== "0" && `${taka(l.withholding)} is kept for tax. They get ${taka(l.net)}.`} right={<Money>{taka(l.gross)}</Money>} />)}
+              <Row title={<Txt weight={600}>Together</Txt>} right={<Money>{taka(add(split.lines.map((l) => l.gross)))}</Money>} />
+            </List>
+          ) : hidden)}
+        </Loaded>
+      )}
     </Section>
   );
 }

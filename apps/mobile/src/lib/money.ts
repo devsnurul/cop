@@ -23,6 +23,10 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const METHODS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_NAMES[value] }));
 export const methodName = (method: string) => METHOD_NAMES[method as PaymentMethod] ?? "Other";
 
+/** False when the API gave only a part of a profit split, such as the approver's own line. A part must never look like all of it. */
+export const isWholeSplit = (lines: { gross: string }[], { people, declared }: Record<string, unknown>) =>
+  lines.length === people && add(lines.map((l) => l.gross)).toString() === declared;
+
 /** Fees in a request that other money already went to, or waits for. The same payment may have been entered twice. */
 export function otherMoney(lines: { dueId: string; amount: string }[], fees: { id: string; paid: string; waiting: string }[]) {
   return lines.flatMap(({ dueId, amount }) => {

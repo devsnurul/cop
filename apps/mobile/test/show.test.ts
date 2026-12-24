@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Feature, Permission, Rule } from "@cop/contracts";
 import { partsOf, placeOf, readRules, tabsFor } from "../src/lib/access";
 import { groupWhole } from "../src/lib/intl";
-import { fraction, otherMoney, percent, taka } from "../src/lib/money";
+import { fraction, isWholeSplit, otherMoney, percent, taka } from "../src/lib/money";
 
 describe("money", () => {
   it("groups like Bangladesh, the same as the browser does", () => {
@@ -22,6 +22,11 @@ describe("money", () => {
   it("cuts shares, so they never add up to more than the whole", () => {
     expect([percent("1", "3"), percent("2", "3"), percent("-1", "3"), percent("5", "0")]).toEqual(["33.33%", "66.66%", "-33.33%", "0.00%"]);
     expect([fraction("5", "0"), fraction("9", "3"), fraction("-1", "3"), fraction("1", "4")]).toEqual([0, 1, 0, 0.25]);
+  });
+  it("knows when a profit split is not complete", () => {
+    const [lines, payload] = [[{ gross: "999999" }, { gross: "1" }], { people: 2, declared: "1000000" }];
+    expect(isWholeSplit(lines, payload)).toBe(true);
+    expect([isWholeSplit(lines.slice(0, 1), payload), isWholeSplit([], payload), isWholeSplit(lines, {}), isWholeSplit(lines, { ...payload, declared: "1000001" })]).toEqual([false, false, false, false]);
   });
   it("warns when a fee already has other money", () => {
     const fees = [{ id: "a", paid: "0", waiting: "500" }, { id: "b", paid: "100", waiting: "500" }, { id: "c", paid: "0", waiting: "900" }];
