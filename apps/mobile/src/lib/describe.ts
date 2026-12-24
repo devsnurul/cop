@@ -114,7 +114,7 @@ export function describe({ operation, payload }: ApprovalRequest, roles: Role[])
     case "expense":
       return `${amount} paid by ${asText(payload.fund)}${payload.investment ? ` for ${asText(payload.investment)}` : ""} on ${formatDay(asText(payload.date))}. ${asText(payload.description)}`;
     case "distribution":
-      return `Share ${taka(asText(payload.declared))} of profit from ${asText(payload.targetName)} between ${String(payload.people)} people, ${payload.manual ? "with amounts entered by hand" : "by what they hold"}, paid ${formatDay(asText(payload.payOn))}. Each person's amount is under Profit sharing. Reason: ${asText(payload.reason)}`;
+      return `Share ${taka(asText(payload.declared))} of profit from ${asText(payload.targetName)} between ${String(payload.people)} people, ${payload.manual ? "with amounts entered by hand" : "by what they hold"}, paid ${formatDay(asText(payload.payOn))}. Each amount is below. Reason: ${asText(payload.reason)}`;
     case "due_payment": {
       const lines = payload.lines as { fee: string; periodStart: string; amount: string }[];
       return `${asText(payload.person)} paid on ${formatDay(asText(payload.receivedOn))}. ${methodName(payload.method as "cash")}, reference ${asText(payload.reference)}. It goes on: ${lines.map((l) => `${l.fee} from ${formatDay(l.periodStart)}, ${taka(l.amount)}`).join("; ")}. Check that the money arrived.`;

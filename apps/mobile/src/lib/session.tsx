@@ -44,6 +44,7 @@ export function useSession() {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [queries] = useState(() => new QueryClient({ defaultOptions: { queries: { retry, staleTime: 30_000, networkMode: "always" } } }));
   const token = useRef<string | null>(null);
+  const replaced = useRef<string | null>(null);
   const [state, setState] = useState<Session["state"]>("loading");
   const [ended, setEnded] = useState(false);
   const [asked, setAsked] = useState<StepUpRequest | null>(null);
@@ -57,6 +58,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** Nothing of this person stays on the phone, except the choice of light or dark. */
   const leave = useCallback(async (byItself: boolean) => {
     token.current = null;
+    replaced.current = null;
     waiting.current?.reject(new ApiFailure("SIGNED_OUT", "You are signed out."));
     ask(null);
     queries.clear();
@@ -72,6 +74,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         fetch: (input, init) => fetch(input, init),
         newKey: () => Crypto.randomUUID(),
         getToken: () => token.current,
+        isReplaced: (old) => old === replaced.current,
         onRefused: () => void leave(true),
         confirm: (check) => new Promise<void>((resolve, reject) => ask({ check, resolve, reject })),
       }),
@@ -125,6 +128,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await api.direct("POST", "/auth/logout", doneSchema, { token: value }).catch(() => undefined);
       throw new ApiFailure("OTHER_PERSON", `That was another account. Sign in as ${me.email} to continue.`);
     }
+    replaced.current = old;
     await save(value);
     await api.direct("POST", "/auth/logout", doneSchema, { token: old }).catch(() => undefined);
   }, [api, loadMe, save]);

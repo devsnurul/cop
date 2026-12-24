@@ -44,16 +44,22 @@ For each release, raise `version` in `app.json`, and also `android.versionCode` 
 The workflow makes files without a signature, and a phone does not install those. Make a key once:
 
 ```sh
-keytool -genkeypair -v -keystore joint-venture.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+keytool -genkeypair -v -keystore joint-venture.keystore -alias joint-venture -keyalg RSA -keysize 4096 -validity 10950
 ```
 
 Keep the key and its password in two safe places, never in Git. If you lose the key, people who installed the file from the website can never update it.
 
+Get the files from the release of the tag. **Before you sign, compare them** with the SHA-256 values that the `android` job shows on the run's page on GitHub:
+
+```sh
+sha256sum joint-venture-unsigned.apk
+```
+
 ```sh
 zipalign -P 16 -f 4 joint-venture-unsigned.apk aligned.apk
-apksigner sign --ks joint-venture.jks --ks-key-alias upload --out joint-venture.apk aligned.apk
+apksigner sign --ks joint-venture.keystore --ks-key-alias joint-venture --out joint-venture.apk aligned.apk
 apksigner verify --print-certs joint-venture.apk
-jarsigner -keystore joint-venture.jks -signedjar joint-venture.aab joint-venture-unsigned.aab upload
+jarsigner -keystore joint-venture.keystore -signedjar joint-venture.aab joint-venture-unsigned.aab joint-venture
 ```
 
 The `.apk` is for the website, the `.aab` for Google Play.

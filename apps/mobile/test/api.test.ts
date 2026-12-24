@@ -8,7 +8,7 @@ type Answer = Response | Error | (() => Response);
 
 function setUp(answers: Answer[], confirm: () => Promise<void> = () => Promise.resolve()) {
   const sent: { url: string; method: string; headers: Record<string, string> }[] = [];
-  const phone = { token: "first" as string | null, asked: vi.fn(confirm), refused: vi.fn() };
+  const phone = { token: "first" as string | null, replaced: null as string | null, asked: vi.fn(confirm), refused: vi.fn() };
   let n = 0;
   const api = createApi({
     origin: "https://site.test",
@@ -19,6 +19,7 @@ function setUp(answers: Answer[], confirm: () => Promise<void> = () => Promise.r
     }) as typeof fetch,
     newKey: () => `key-${++n}`,
     getToken: () => phone.token,
+    isReplaced: (old) => old === phone.replaced,
     onRefused: phone.refused,
     confirm: phone.asked,
   });
@@ -41,6 +42,15 @@ describe("the API client", () => {
     await api.call("POST", "/pay", id, { amount: "100" });
     await api.call("POST", "/pay", id, { amount: "100" });
     expect(keys()).toEqual(["key-1", "key-1", "key-2"]);
+  });
+
+  it("never sends one person's command as the next person, and does not sign anyone out for an old answer", async () => {
+    for (const next of ["someone else", null]) {
+      const { api, sent, phone } = setUp([() => ((phone.token = next), refuse(401, "UNAUTHENTICATED"))]);
+      await expect(api.call("POST", "/decide", id, {})).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+      expect(sent).toHaveLength(1);
+      expect(phone.refused).not.toHaveBeenCalled();
+    }
   });
 
   it("uses a new key after a clear refusal, and for other content", async () => {
@@ -83,7 +93,7 @@ describe("the API client", () => {
     expect(ended.phone.refused).toHaveBeenCalledExactlyOnceWith("first");
 
     const replaced = setUp([() => {
-      replaced.phone.token = "second";
+      Object.assign(replaced.phone, { token: "second", replaced: "first" });
       return refuse(401, "UNAUTHENTICATED");
     }, ok({ id: "1" })]);
     expect(await replaced.api.call("GET", "/me", id)).toEqual({ id: "1" });

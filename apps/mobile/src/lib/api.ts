@@ -37,6 +37,8 @@ type Deps = {
   fetch: typeof fetch;
   newKey: () => string;
   getToken: () => string | null;
+  /** This token gave way to a newer one of the same person, after a check. */
+  isReplaced: (token: string) => boolean;
   /** The token does not work any more. */
   onRefused: (token: string) => void;
   /** Asks the person. It throws when they give up. */
@@ -45,7 +47,7 @@ type Deps = {
 
 export type Api = ReturnType<typeof createApi>;
 
-export function createApi({ origin, fetch, newKey, getToken, onRefused, confirm }: Deps) {
+export function createApi({ origin, fetch, newKey, getToken, isReplaced, onRefused, confirm }: Deps) {
   /** Commands whose result is unknown. Sending one again uses the same key, so the API never acts on it twice. */
   const unanswered = new Map<string, string>();
   /** Several requests can need the same check at the same moment. The person is asked once. */
@@ -84,9 +86,9 @@ export function createApi({ origin, fetch, newKey, getToken, onRefused, confirm 
     if (!failure.success) throw unreachable();
     const { code, message, fields } = failure.data.error;
     if (res.status === 401 && token !== null && !as) {
-      // The token was replaced while this request was on its way.
-      if (getToken() !== null && getToken() !== token) return send(method, path, body, key);
-      onRefused(token);
+      // Never for a person who signed in here since: this may be the command of the one before.
+      if (isReplaced(token) && ![null, token].includes(getToken())) return send(method, path, body, key);
+      if (getToken() === token) onRefused(token);
     }
     // The result of a command is unknown after a server error, so it keeps its key.
     throw new ApiFailure(res.status >= 500 ? "SERVER_ERROR" : code, message, fields);

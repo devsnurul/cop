@@ -1,5 +1,5 @@
 import { Check, CircleCheckBig, X } from "../ui/icons";
-import { approvalListSchema, decisionResultSchema, decisionSchema, delegationSchema, doneSchema, dueSchema, roleSchema, type ApprovalRequest, type Role } from "@cop/contracts";
+import { approvalListSchema, decisionResultSchema, decisionSchema, delegationSchema, distributionSchema, doneSchema, dueSchema, roleSchema, type ApprovalRequest, type Role } from "@cop/contracts";
 import { useState } from "react";
 import { View } from "react-native";
 import { z } from "zod";
@@ -71,16 +71,39 @@ function Request({ request: r, closed }: { request: ApprovalRequest; closed: boo
         <Txt>{describe(r, roles)}</Txt>
         <Facts items={[["Asked by", r.createdByName], ["When", formatMoment(r.createdAt)], ["In", organization.name]]} />
       </Card>
+      {r.operation === "distribution" && <WhoGetsWhat id={String(r.payload.distributionId)} />}
       <Progress request={r} roles={roles} />
     </Screen>
   );
 }
 
+/** Amounts can be entered by hand, so whoever approves must see each one. */
+function WhoGetsWhat({ id }: { id: string }) {
+  const { organization } = useOrganization();
+  const all = useOrgQuery("/distributions", z.array(distributionSchema));
+  const split = all.data?.find((d) => d.id === id);
+  return (
+    <Section title="Who gets what">
+      <Loaded query={all}>
+        {() => (split ? <Card><Facts items={split.lines.map((l) => [l.legalName, <Money key={l.shareholderId}>{taka(l.gross)}</Money>])} /></Card> : (
+          <>
+            <Notice tone="destructive">The amounts can&apos;t be shown here. Look at them on the website before you decide.</Notice>
+            <List><WebRow title="Profit sharing" path={`/organizations/${organization.id}/distributions`} /></List>
+          </>
+        ))}
+      </Loaded>
+    </Section>
+  );
+}
+
 /** The person who recorded a payment was warned on the website. The one who approves it should see the same. */
 function OtherMoney({ payload }: { payload: ApprovalRequest["payload"] }) {
-  const fees = useOrgAll(`/dues?status=all&personId=${encodeURIComponent(String(payload.personId))}`, dueSchema, typeof payload.personId === "string").data ?? [];
+  const query = useOrgAll(`/dues?status=all&personId=${encodeURIComponent(String(payload.personId))}`, dueSchema, typeof payload.personId === "string");
+  const fees = query.data ?? [];
   const lines = (payload.lines ?? [{ dueId: payload.dueId, amount: payload.outstanding }]) as { dueId: string; amount: string }[];
   const found = otherMoney(lines, fees);
+  if (query.isPending) return <Txt size="sm" color="muted">Checking whether this was entered twice…</Txt>;
+  if (query.isError) return <><Notice tone="destructive">We could not check whether this was entered twice. Try again before you decide.</Notice><Button label="Try again" kind="outline" onPress={() => void query.refetch()} /></>;
   if (found.length === 0) return null;
   return (
     <Notice tone="destructive">

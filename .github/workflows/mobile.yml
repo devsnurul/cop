@@ -37,6 +37,8 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      sums: ${{ steps.files.outputs.sums }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -49,11 +51,14 @@ jobs:
         run: |
           sed -i '/signingConfig signingConfigs.debug/d' android/app/build.gradle
           cd android && ./gradlew assembleRelease bundleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a > build.log 2>&1 || { grep -A12 -E "What went wrong|FAILED|^e: " build.log | head -40 | sed 's/^/::error::/'; exit 1; }
-      - run: |
+      - id: files
+        run: |
           mkdir -p "$RUNNER_TEMP/out"
           cp android/app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/out/joint-venture-unsigned.apk"
           cp android/app/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/out/joint-venture-unsigned.aab"
-          cd "$RUNNER_TEMP/out" && sha256sum * | tee SHA256SUMS.txt
+          cd "$RUNNER_TEMP/out" && sums=$(sha256sum *) && echo "$sums"
+          { echo "sums<<END"; echo "$sums"; echo "END"; } >> "$GITHUB_OUTPUT"
+          echo "$sums" | sed 's/^/::notice::/'
       - uses: actions/upload-artifact@v7
         with: { name: android-unsigned, path: "${{ runner.temp }}/out" }
 
@@ -75,7 +80,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/screens"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
@@ -130,7 +135,13 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/download-artifact@v8
-        with: { path: out, merge-multiple: true }
+        with: { path: got }
+      # The sums come from the job that built the files, so no other job can swap a file.
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Unsigned app build $GITHUB_REF_NAME" --notes "For checking and signing. These files have no signature, so phones refuse them. To install the app, open https://jointventure.space/install."
+          SUMS: ${{ needs.android.outputs.sums }}
+        run: |
+          mkdir out && cp got/android-unsigned/*.apk got/android-unsigned/*.aab out/
+          cd out && echo "$SUMS" > SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt && cd ..
+          cp got/screens-*/*.png out/
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Unsigned app build $GITHUB_REF_NAME" --notes "For checking and signing. These files have no signature, so phones refuse them. To install the app, open https://jointventure.space/install."

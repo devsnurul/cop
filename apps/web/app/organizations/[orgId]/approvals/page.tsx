@@ -4,7 +4,7 @@ import { approvalListSchema, roleSchema, type ApprovalRequest, type Role } from 
 import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
-import { Empty, formatDate, Loaded } from "@/components/app-ui";
+import { Empty, formatDate, Loaded, Retry } from "@/components/app-ui";
 import { Decide } from "@/components/decide";
 import { choices, Filters, matches, Pick, Search } from "@/components/filters";
 import { useDues } from "@/components/fees";
@@ -138,9 +138,12 @@ function Request({ request, roles, tick }: { request: ApprovalRequest; roles: Ro
 
 /** The person who recorded a payment was warned. The one who approves it should see the same. */
 function OtherMoney({ payload }: { payload: ApprovalRequest["payload"] }) {
-  const fees = useDues("all", payload.personId as string).data ?? [];
+  const query = useDues("all", payload.personId as string);
+  const fees = query.data ?? [];
   const lines = (payload.lines ?? [{ dueId: payload.dueId, amount: payload.outstanding }]) as { dueId: string; amount: string }[];
   const found = otherMoney(lines, fees);
+  if (query.isPending) return <p role="status" className="text-muted-foreground text-sm">Checking whether this was entered twice…</p>;
+  if (query.isError) return <div role="alert" className="space-y-2"><p className="text-destructive max-w-prose text-sm">We could not check whether this was entered twice. Try again before you decide.</p><Retry query={query} /></div>;
   if (found.length === 0) return null;
   return (
     <div role="status" className="text-destructive max-w-prose space-y-1 text-sm">
