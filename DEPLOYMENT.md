@@ -112,7 +112,7 @@ Generated Drizzle migrations do not include triggers. Triggers are written by ha
 
 1. Stop writes: suspend the organizations, or roll out a version with the routes disabled.
 2. For a recent mistake, use `npx wrangler d1 time-travel restore DB --env production --timestamp <time>`.
-3. Otherwise create a new database, run the copy into it with `npx wrangler d1 execute <new database> --remote --file backup.sql`, put its ID in `wrangler.jsonc`, and deploy.
+3. Otherwise create a new database, unzip the copy and run it into the new database with `npx wrangler d1 execute <new database> --remote --file backup.sql`. The nightly job already put it in an order that can be restored; a file you export yourself must first go through `node scripts/order-backup.mjs`, put its ID in `wrangler.jsonc`, and deploy.
 4. Before opening again, compare the trial balance with the last known one, and check that the triggers exist: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'`.
 
 ## 5. Costs

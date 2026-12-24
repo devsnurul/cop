@@ -12,11 +12,10 @@
 
 - [x] **5a. Ledger:** accounts, periods, entries by hand, reversals, trial balance, `Idempotency-Key`
 - [x] **5b. Organization shares:** classes, issue, transfer, cancel, holdings on any date
-- [ ] **5c. Funds and investments:** pools, units, investments, valuations, unit price
-- [ ] **5d. Capital:** commitments, contributions, withdrawals
-- [ ] **5e. Manual payments and reconciliation**
-- [ ] **5f. Payment provider interface** with a test provider
-- [ ] **5g. First real provider** (needs a merchant account)
+- [x] **5c. Funds and investments:** pools, units, investments, valuations, unit price
+- [x] **5d. Capital:** commitments, contributions, withdrawals
+- [x] **5e. Manual payments and reconciliation**
+- [ ] **5f and 5g. Online payments:** moved to after v1.0.0, because they need a merchant account.
 
 ## Rules that cannot be switched off
 

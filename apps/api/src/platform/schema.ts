@@ -600,6 +600,7 @@ export const journalEntries = sqliteTable(
     uniqueIndex("journal_entries_no").on(t.orgId, t.entryNo),
     uniqueIndex("journal_entries_key").on(t.orgId, t.idempotencyKey),
     uniqueIndex("journal_entries_reversal").on(t.orgId, t.reversalOf),
+    index("journal_entries_draft").on(t.orgId).where(sql`status <> 'posted'`),
     foreignKey({ columns: [t.orgId, t.periodId], foreignColumns: [financialPeriods.orgId, financialPeriods.id] }),
     foreignKey({ columns: [t.orgId, t.reversalOf], foreignColumns: [t.orgId, t.id] }),
   ],
@@ -621,7 +622,9 @@ export const journalLines = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.orgId, t.entryId, t.lineNo] }),
     index("journal_lines_account").on(t.orgId, t.accountId),
-    index("journal_lines_pool").on(t.orgId, t.poolId),
+    // Holds every column a fund's value needs, so adding it up never reads the lines themselves.
+    index("journal_lines_pool_sums").on(t.orgId, t.poolId, t.accountId, t.investmentId, t.shareholderId, t.debit, t.credit, t.entryId),
+    index("journal_lines_investment").on(t.orgId, t.investmentId),
     foreignKey({ columns: [t.orgId, t.entryId], foreignColumns: [journalEntries.orgId, journalEntries.id] }),
     foreignKey({ columns: [t.orgId, t.accountId], foreignColumns: [accounts.orgId, accounts.id] }),
     foreignKey({ columns: [t.orgId, t.poolId], foreignColumns: [pools.orgId, pools.id] }),

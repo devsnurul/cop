@@ -30,9 +30,9 @@ export async function readPool(db: D1Database, orgId: string, poolId: string, to
     db
       .prepare(
         `SELECT a.type, l.account_id, l.investment_id, l.shareholder_id, CAST(SUM(l.debit - l.credit) AS TEXT) AS net
-         FROM journal_lines l JOIN journal_entries e ON e.org_id = l.org_id AND e.id = l.entry_id AND e.status = 'posted'
-         JOIN accounts a ON a.org_id = l.org_id AND a.id = l.account_id
-         WHERE l.org_id = ? AND l.pool_id = ? GROUP BY l.account_id, l.investment_id, l.shareholder_id`,
+         FROM journal_lines l JOIN accounts a ON a.org_id = l.org_id AND a.id = l.account_id
+         WHERE l.org_id = ?1 AND l.pool_id = ?2 AND l.entry_id NOT IN (SELECT id FROM journal_entries WHERE org_id = ?1 AND status <> 'posted')
+         GROUP BY l.account_id, l.investment_id, l.shareholder_id`,
       )
       .bind(orgId, poolId),
     db.prepare("SELECT event_key, account_id FROM account_mappings WHERE org_id = ?").bind(orgId),
@@ -48,7 +48,7 @@ export async function readPool(db: D1Database, orgId: string, poolId: string, to
         `SELECT i.id, i.name, COALESCE(
            (SELECT MAX(valued_on) FROM investment_valuations v WHERE v.org_id = i.org_id AND v.investment_id = i.id),
            (SELECT MIN(e.entry_date) FROM journal_lines l JOIN journal_entries e ON e.org_id = l.org_id AND e.id = l.entry_id AND e.status = 'posted'
-            WHERE l.org_id = i.org_id AND l.pool_id = i.pool_id AND l.investment_id = i.id)) AS valued_on
+            WHERE l.org_id = i.org_id AND l.investment_id = i.id)) AS valued_on
          FROM investments i WHERE i.org_id = ? AND i.pool_id = ?`,
       )
       .bind(orgId, poolId),

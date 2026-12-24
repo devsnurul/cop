@@ -1,6 +1,6 @@
 # Architecture
 
-Status: proposed (Phase 1). Individual decisions are in [ADR/](ADR/).
+Status: approved and built, except online payments (section on payment providers), which are planned for after v1.0.0. Individual decisions are in [ADR/](ADR/).
 
 ## 1. Overview
 
@@ -14,8 +14,8 @@ Browser, and later the mobile app
   API Worker                 Hono + TypeScript, all business rules
         ├──► D1              records, ledger, audit
         ├──► R2              private documents
-        ├──► Queues          email, exports, webhook follow-up
-        ├──► KV              public config cache, when first needed
+        ├──► Queues          email and notifications
+        ├──► KV              not used yet
         └◄── Cron            deadlines, outbox, checks, backups
 ```
 
@@ -92,7 +92,7 @@ Approvals are one shared engine. Contributions, withdrawals, distributions and o
 - When the final step is approved, the business action runs in the same batch.
 - Cron marks overdue steps and notifies approvers. It never approves anything.
 
-## 6. Payments
+## 6. Online payments (planned, not in v1.0.0)
 
 Each organization has its own payment connection. A provider adapter is created with the decrypted credentials of one connection, so it cannot act for another organization.
 
@@ -114,7 +114,7 @@ A payment succeeds only after a verified webhook, or a server-side status check,
 | D1 | All records, sessions, permissions, lockouts | Files |
 | R2 | Documents, exports, backups | Anything public |
 | KV | Public configuration and provider metadata | Sessions, permissions, balances. Changes can take 60 seconds or more to spread. |
-| Queues | Email, exports, webhook follow-up | Anything that must finish before replying |
+| Queues | Email and notifications | Anything that must finish before replying |
 | Cron | Deadlines, outbox retry, integrity check, backup | |
 | Rate limiting | First line against floods | Exact limits. Counts are approximate and per location, so lockouts are in D1. |
 

@@ -13,7 +13,7 @@ const summary = (s: PoolState): Fund => ({
 });
 
 /** Funds this person may see: all, the ones they manage, or the ones they hold units in. */
-export async function listFunds(db: D1Database, access: Access): Promise<Fund[]> {
+export async function visibleFunds(db: D1Database, access: Access): Promise<string[]> {
   const { results } = await db
     .prepare(
       `SELECT p.id, EXISTS (SELECT 1 FROM (SELECT pool_id, shareholder_id FROM pool_unit_transactions WHERE org_id = ?1 UNION SELECT pool_id, shareholder_id FROM commitments WHERE org_id = ?1
@@ -23,8 +23,12 @@ export async function listFunds(db: D1Database, access: Access): Promise<Fund[]>
     )
     .bind(access.orgId, access.userId)
     .all<{ id: string; mine: number }>();
-  const seen = results.filter((p) => decide(access, "fund.read", { poolId: p.id, resourceId: p.id, ownerId: p.mine ? access.userId : null }).allowed);
-  return Promise.all(seen.map(async (p) => summary(await readPool(db, access.orgId, p.id, today(access.timezone)))));
+  return results.filter((p) => decide(access, "fund.read", { poolId: p.id, resourceId: p.id, ownerId: p.mine ? access.userId : null }).allowed).map((p) => p.id);
+}
+
+export async function listFunds(db: D1Database, access: Access): Promise<Fund[]> {
+  const ids = await visibleFunds(db, access);
+  return Promise.all(ids.map(async (id) => summary(await readPool(db, access.orgId, id, today(access.timezone)))));
 }
 
 export async function fundDetails(db: D1Database, access: Access, id: string) {

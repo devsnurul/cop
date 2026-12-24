@@ -39,6 +39,8 @@ jobs:
           file="$RUNNER_TEMP/backup.sql"
           npx wrangler d1 export DB --remote --env production --output "$file" > /dev/null
           grep -q "CREATE TRIGGER" "$file" || { echo "::error::The copy has no triggers, so it is not complete."; exit 1; }
+          node scripts/order-backup.mjs "$file" "$file.ordered"
+          mv "$file.ordered" "$file"
           gzip "$file"
           npx wrangler r2 object put "$BUCKET/database/$(date -u +%Y/%m/%d-%H%M).sql.gz" --file "$file.gz" --remote > /dev/null
           echo "Saved $(stat -c %s "$file.gz") bytes" >> "$GITHUB_STEP_SUMMARY"

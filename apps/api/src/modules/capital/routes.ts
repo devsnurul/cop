@@ -59,7 +59,7 @@ app.openapi(
   async (c) => {
     const { id: poolId } = c.req.valid("param");
     const access = await mustHold(c, "fund.read");
-    const visible = (await reads.listFunds(c.env.DB, access)).some((f) => f.id === poolId);
+    const visible = (await reads.visibleFunds(c.env.DB, access)).includes(poolId);
     // Not visible looks the same as not existing.
     if (!visible) await authorize(c, "fund.read", { poolId, resourceId: poolId, ownerId: null });
     return reply(c, await reads.fundDetails(c.env.DB, access, poolId));

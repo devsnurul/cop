@@ -76,33 +76,35 @@ Built in this order, because each step depends on the one before.
 - [x] Install the tested rules in the API (migration 0007), with a test that both copies are identical
 - [x] 5a. Money, accounts, journal, periods, trial balance, repeat-safe commands
 - [x] 5b. Organization shares: classes, issue, transfer, cancel, history
-- [ ] 5c. Pools, units, investments, valuations
-- [ ] 5d. Commitments, contributions, withdrawals
-- [ ] 5e. Manual payments and reconciliation
-- [ ] 5f. Payment provider interface with a test provider
-- [ ] 5g. First real payment provider (needs a merchant account)
+- [x] 5c. Pools, units, investments, valuations
+- [x] 5d. Commitments, contributions, withdrawals
+- [x] 5e. Manual payments and reconciliation
+- [ ] 5f and 5g. Online payments. **Moved to after v1.0.0:** they need a merchant account to build and test against.
 
 **Done when:** rules FIN-1 to FIN-6 and FIN-10 to FIN-15 and FIN-18 have passing tests, including simultaneous and repeated requests, and a trial balance is zero after a randomized sequence of operations.
 
-**Left for later:** choosing a fund on an entry made by hand (the API accepts it, the screen waits for 5c), and importing opening balances.
+**Left for later:** importing opening balances.
 
 ## Phase 6: Financial intelligence
 
-- [ ] Profit and loss, distributable profit
-- [ ] Distributions
-- [ ] Financial statements
-- [ ] Dashboards and analytics
-- [ ] Forecasting and risk concentration
+- [x] Profit and loss, distributable profit
+- [x] Distributions
+- [x] Financial statements
+- [x] Dashboards and analytics
+- [x] Forecasting and risk concentration
+- [ ] An accountant has reviewed a worked example
 
 **Done when:** FIN-7 to FIN-9, FIN-16 and FIN-17 have passing tests, including two distributions approved at once, statements agree with the ledger, and an accountant has reviewed a worked example.
 
 ## Phase 7: Completion
 
-- [ ] Notifications and preferences
-- [ ] PDF, CSV and Excel exports
-- [ ] Platform administration
-- [ ] End-to-end, load and accessibility tests
-- [ ] Restore test, monitoring, alerts
+- [x] Notifications in the app and by email, with preferences
+- [x] CSV exports, and PDF through the browser
+- [x] Platform administration: overview, suspend and activate organizations, 2FA resets
+- [x] Walkthrough of the money flow in a real browser, and an accessibility scan of 24 pages, 20 of them in dark mode too (by hand, not in CI)
+- [x] Speed with 50,000 entries in one fund: most requests under 0.6 s and the dashboard 1.2 s, on the development computer
+- [x] Backup, restore order and daily integrity check, tested locally
+- [ ] The same on Cloudflare: deployment, restore, email delivery, alerts
 - [ ] Items in [SECURITY.md](SECURITY.md#8-before-real-money-is-used)
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.

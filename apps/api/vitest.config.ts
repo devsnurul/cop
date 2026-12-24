@@ -9,5 +9,10 @@ export default defineConfig(async () => ({
     }),
   ],
   // Password hashing is slow on purpose, and slower on a busy computer.
-  test: { testTimeout: 30_000, hookTimeout: 30_000, setupFiles: ["./test/setup.ts"] },
+  test: {
+    include: ["test/**/*.test.ts"],
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
+    setupFiles: ["./test/setup.ts"],
+  },
 }));

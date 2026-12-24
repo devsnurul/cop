@@ -72,28 +72,22 @@ A **pool** is anything a shareholder holds units in. See [ADR-0005](ADR/0005-poo
 
 | Table | Main columns |
 |---|---|
-| `pools` (org) | name, kind (`fund`/`direct`), ownership_mode (`fixed`/`dynamic`), status, currency |
-| `pool_unit_transactions`* (org) | pool_id, shareholder_id, delta_units, kind (issue/redeem/transfer/adjust), pool_valuation_id, effective_date, source_id, approval_id |
-| `pool_valuations`* (org) | pool_id, as_of, net_assets, unrealized_gain, total_units, inputs_json (valuations used) |
-| `investment_categories` (org) | name, archived_at |
-| `investments` (org) | pool_id, category_id, name, manager_membership_id, status, start_date, expected_end_date |
-| `investment_allocations`* (org) | investment_id, amount, effective_date, journal_entry_id |
-| `investment_valuations`* (org) | investment_id, value, valued_on, method, evidence_document_id, approval_id |
+| `pools` (org) | name, kind (`fund`/`direct`), ownership_mode (`fixed`/`dynamic`) |
+| `pool_unit_transactions`* (org) | pool_id, shareholder_id, delta_units (millionths), kind, effective_date, source_id |
+| `investments` (org) | pool_id, category (text), name, manager_membership_id, start_date, expected_end_date. Status is worked out from the ledger. |
+| `investment_valuations`* (org) | investment_id, value, valued_on, method |
+
+A fund's value is never stored. It is added up from posted entries each time, so it can't disagree with the ledger.
 
 ### Capital and payments
 
 | Table | Main columns |
 |---|---|
-| `capital_calls` (org) | target_type (`pool`/`share_class`), target_id, due_date, total, status |
-| `commitments` (org) | shareholder_id, capital_call_id (nullable), target_type, target_id, amount, due_date, status |
-| `contributions` (org) | shareholder_id, commitment_id, target_type, target_id, amount, status, payment_id, journal_entry_id |
-| `withdrawals` (org) | shareholder_id, pool_id, amount, capital_amount, profit_amount, status, approval_id, journal_entry_id |
-| `payment_connections` (org) | provider, credentials_ciphertext, key_version, status |
-| `payments` (org) | connection_id (nullable), direction, method, amount, currency, reference, status, provider, provider_payment_id, idempotency_key, verified_by |
-| `payment_events`* (org) | connection_id, payment_id, provider_event_id, kind, payload_hash; unique (org_id, connection_id, provider_event_id) |
-| `refunds` (org) | payment_id, amount, status, provider_refund_id, journal_entry_id |
+| `commitments` (org) | pool_id, shareholder_id, amount, due_date, approval_id, cancelled_at. A capital call is one approval request that creates several. |
+| `contributions`* (org) | pool_id, shareholder_id, commitment_id, amount, received_on, method, reference, document_id. Exists only once verified. Unique (org_id, method, reference). |
+| `payouts` (org) | kind (`withdrawal`/`capital_return`/`distribution`), source_id, pool_id, shareholder_id, amount, due_on, paid_on, method, reference. All money owed to shareholders. |
 
-Unsigned or unmatched webhooks never reach these tables. They are logged as security events.
+Online payments are planned for after v1.0.0. They will add tables for connections, payments, provider events and refunds.
 
 ### Accounting
 
@@ -104,9 +98,8 @@ Unsigned or unmatched webhooks never reach these tables. They are logged as secu
 | `financial_periods` (org) | start_date, end_date, status (`open`/`closed`), reopen_approval_id. The audit log holds who closed it. |
 | `journal_entries` (org) | see section 3 |
 | `journal_lines` (org) | see section 3 |
-| `bank_accounts` (org) | account_id, bank_name, masked_number |
-| `bank_statement_lines` (org) | bank_account_id, posted_on, amount, reference, import_hash; unique (bank_account_id, import_hash) |
-| `reconciliations` (org) | bank_statement_line_id, journal_entry_id, journal_line_no, matched_by |
+| `bank_statement_lines` (org) | account_id, posted_on, amount, description, import_hash; unique (org_id, account_id, import_hash) |
+| `reconciliations` (org) | statement_line_id, entry_id, line_no, matched_by |
 
 Receivables, payables, expenses and income are journal entries on mapped accounts, with `source_type` and `source_id` pointing at the business record. They are not separate ledgers.
 
@@ -114,9 +107,8 @@ Receivables, payables, expenses and income are journal entries on mapped account
 
 | Table | Main columns |
 |---|---|
-| `distribution_policies` (org) | target_type, target_id, basis (`shares`/`units`/`manual`), reserve_bp, withholding_bp, version |
-| `distributions` (org) | target_type, target_id, period_start, period_end, record_date, basis, distributable, declared, calculation_json, content_hash, status, scheduled_for, approval_id, journal_entry_id |
-| `distribution_lines` (org) | distribution_id, shareholder_id, basis_quantity, gross, withholding, net, payment_id |
+| `distributions` (org) | target_type (`pool`/`share_class`), target_id, record_date, pay_on, declared, status |
+| `distribution_lines` (org) | distribution_id, shareholder_id, quantity, gross, withholding. The net is worked out. |
 
 ### Approvals
 
@@ -135,13 +127,12 @@ Receivables, payables, expenses and income are journal entries on mapped account
 | `document_versions`* (org) | document_id, version, r2_key, sha256, file_name, mime, size, uploaded_by |
 | `document_reviews`* (org) | document_id, version, result, reason, actor_id. One per version, never by the uploader. |
 | `document_scans`* (org) | Planned, once a scanner is chosen: document_id, version, scanner, result |
-| `report_jobs` (org) | requested_by, kind, parameters_json, status, r2_key, expires_at, error |
-| `notifications` | user_id, org_id (nullable), event, payload_json, read_at |
-| `notification_preferences` | user_id, event, channel, enabled |
+| `notifications` | user_id, org_id, kind, title, path, created_at, read_at |
+| `notification_opt_outs` | user_id, kind (kinds this person does not want by email) |
+| `announcements` (org) | title, body, created_by |
 | `audit_events`* | org_id (nullable), actor_type, actor_id, action, resource_type, resource_id, result, request_id, ip, metadata_json |
 | `outbox` | topic, payload_json, status, attempts, available_at |
 | `idempotency_keys` | actor_id, org_id, key, request_hash, response_json, expires_at; unique (actor_id, key) |
-| `platform_settings` | key, value_json |
 | `guard` | `ok INTEGER NOT NULL CHECK(ok = 1)`; see section 4 |
 
 `authority_id` is the person whose authority is used: the actor, or whoever delegated to them.

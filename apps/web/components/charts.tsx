@@ -50,7 +50,7 @@ export function Columns({ title, names, rows }: { title: string; names: string[]
           <XAxis dataKey="label" {...AXIS} minTickGap={8} />
           <YAxis {...AXIS} width={52} tickFormatter={(v: number) => compact.format(v)} />
           <Tooltip cursor={{ fill: "var(--accent)" }} content={(p) => <Tip {...p} names={names} />} />
-          <Legend formatter={(value: string) => <span style={{ color: "var(--foreground)" }}>{value}</span>} />
+          <Legend itemSorter={null} formatter={(value: string) => <span style={{ color: "var(--foreground)" }}>{value}</span>} />
           {names.map((name, i) => <Bar key={name} name={name} dataKey={`s${i}`} fill={COLORS[i] ?? ""} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
         </BarChart>
       </ResponsiveContainer>
