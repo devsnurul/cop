@@ -32,7 +32,7 @@
       "preview_urls": false,
       "triggers": { "crons": ["* * * * *", "0 20 * * *"] },
       "d1_databases": [
-        { "binding": "DB", "database_name": "cop-staging", "database_id": "REPLACE_WITH_STAGING_ID", "migrations_dir": "migrations" }
+        { "binding": "DB", "database_name": "cop-staging", "database_id": "07a1633a-5b23-4a15-a3d3-e2fd5a648ff7", "migrations_dir": "migrations" }
       ],
       "r2_buckets": [{ "binding": "DOCUMENTS", "bucket_name": "cop-documents-staging" }],
       "queues": {
