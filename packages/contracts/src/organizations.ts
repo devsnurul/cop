@@ -13,12 +13,29 @@ const name = z.string().trim().min(2, "Enter at least 2 characters.").max(120);
 const slug = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/, "Use 3 to 40 lowercase letters, numbers or dashes.");
 const message = z.string().trim().min(1, "Write a message.").max(2000);
 
-export const createOrganizationSchema = z.object({ name, slug, timezone: timezone.default("Asia/Dhaka") });
-export const updateOrganizationSchema = z.object({ name, timezone });
-export const myOrganizationSchema = z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.enum(["active", "suspended"]) });
+/** What an organization is. It only picks the first set of tools and the words on the page. */
+export const ORGANIZATION_KINDS = ["investment", "sports_club", "club", "association", "other"] as const;
+export const organizationKindSchema = z.enum(ORGANIZATION_KINDS);
+export type OrganizationKind = z.infer<typeof organizationKindSchema>;
+/** Groups of pages. Turning one off hides its pages and keeps its records. Permissions decide what someone may do, never this. */
+export const FEATURES = ["investing", "people", "events", "teams", "committee"] as const;
+export type Feature = (typeof FEATURES)[number];
+const features = z.array(z.enum(FEATURES)).max(FEATURES.length).refine((f) => new Set(f).size === f.length, "Each one can appear once.");
+export const DEFAULT_FEATURES: Record<OrganizationKind, Feature[]> = {
+  investment: ["investing"],
+  sports_club: ["people", "events", "teams", "committee"],
+  club: ["people", "events", "committee"],
+  association: ["people", "events", "committee"],
+  other: ["people", "events"],
+};
+
+export const createOrganizationSchema = z.object({ name, slug, timezone: timezone.default("Asia/Dhaka"), kind: organizationKindSchema.default("investment") });
+export const updateOrganizationSchema = z.object({ name, timezone, kind: organizationKindSchema, features });
+export const myOrganizationSchema = z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.enum(["active", "suspended"]), kind: organizationKindSchema });
 export type MyOrganization = z.infer<typeof myOrganizationSchema>;
 export const organizationDetailsSchema = z.object({
   id: z.string(), name: z.string(), slug: z.string(), timezone: z.string(), requireMfa: z.boolean(), myMembershipId: z.string(),
+  kind: organizationKindSchema, features: z.array(z.enum(FEATURES)),
 });
 export type OrganizationDetails = z.infer<typeof organizationDetailsSchema>;
 

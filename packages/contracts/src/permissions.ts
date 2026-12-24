@@ -21,6 +21,11 @@ export const PERMISSIONS = [
   "period.close", "period.reopen",
   "distribution.read", "distribution.create", "distribution.approve",
   "approval_policy.read", "approval_policy.create", "approval_policy.approve",
+  "person.read", "person.manage",
+  "club_money.read", "club_money.create", "club_money.approve",
+  "event.read", "event.manage",
+  "team.read", "team.manage",
+  "committee.read", "committee.manage",
   "report.read", "report.export",
   "audit_log.read", "audit_log.export",
 ] as const;

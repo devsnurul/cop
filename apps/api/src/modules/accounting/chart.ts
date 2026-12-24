@@ -4,10 +4,10 @@ import type { Account } from "@cop/contracts";
 export type EventKey =
   | "cash" | "bank" | "investment_cost" | "valuation_adjustment" | "awaiting_units" | "distributions_payable" | "withholding_payable"
   | "shareholder_capital" | "retained_earnings" | "unrealized_reserve" | "withdrawal_adjustment" | "investment_income" | "realized_gain"
-  | "realized_loss" | "investment_expense" | "operating_expense";
+  | "realized_loss" | "investment_expense" | "operating_expense" | "membership_fees";
 export const CONTROL_KEYS: readonly EventKey[] = [
   "investment_cost", "valuation_adjustment", "awaiting_units", "distributions_payable", "shareholder_capital",
-  "unrealized_reserve", "withdrawal_adjustment",
+  "unrealized_reserve", "withdrawal_adjustment", "membership_fees",
 ];
 
 export const DEFAULT_CHART: { code: string; name: string; type: Account["type"]; event?: EventKey }[] = [
@@ -26,8 +26,14 @@ export const DEFAULT_CHART: { code: string; name: string; type: Account["type"];
   { code: "3300", name: "Withdrawal adjustment", type: "equity", event: "withdrawal_adjustment" },
   { code: "4000", name: "Investment income", type: "income", event: "investment_income" },
   { code: "4100", name: "Realized gain", type: "income", event: "realized_gain" },
+  { code: "4200", name: "Membership fees", type: "income", event: "membership_fees" },
+  { code: "4300", name: "Donations and sponsors", type: "income" },
+  { code: "4400", name: "Events and tickets", type: "income" },
   { code: "4900", name: "Other income", type: "income" },
   { code: "5000", name: "Investment costs", type: "expense", event: "investment_expense" },
   { code: "5100", name: "Operating expenses", type: "expense", event: "operating_expense" },
   { code: "5200", name: "Realized loss", type: "expense", event: "realized_loss" },
+  { code: "5300", name: "Equipment", type: "expense" },
+  { code: "5310", name: "Venue and rent", type: "expense" },
+  { code: "5320", name: "Events and travel", type: "expense" },
 ];
