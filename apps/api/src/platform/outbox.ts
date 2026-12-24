@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, ne } from "drizzle-orm";
+import { and, asc, eq, lte, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { errorFields, log } from "./log";
 import { outbox } from "./schema";
@@ -26,7 +26,8 @@ export async function dispatchOutbox(env: Pick<Env, "DB" | "OUTBOX_QUEUE">): Pro
     .select()
     .from(outbox)
     .where(and(ne(outbox.status, "done"), lte(outbox.availableAt, now)))
-    .orderBy(asc(outbox.availableAt))
+    // Messages through an organization's own service can be many, so they wait for everyone's notices.
+    .orderBy(sql`${outbox.topic} = 'message.send'`, asc(outbox.availableAt))
     .limit(BATCH_SIZE);
   if (due.length === 0) return 0;
 

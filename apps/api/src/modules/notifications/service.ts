@@ -3,6 +3,7 @@ import { auditInsert, type AuditContext } from "../../platform/audit";
 import { canEmail, emailInsert } from "../../platform/email";
 import { outboxInsert } from "../../platform/outbox";
 import type { Access } from "../authorization/access";
+import { activeServices, messagesInsert } from "../messages/deliver";
 
 export const DECIDED_TOPIC = "approval.decided";
 export const ANNOUNCEMENT_TOPIC = "announcement.sent";
@@ -10,27 +11,35 @@ export const decidedInsert = (db: D1Database, payload: { orgId: string; requestI
 
 type Notice = { messageId: string; orgId: string; kind: NotificationKind; title: string; path: string };
 /**
- * In the app for everyone, and by email unless they turned that off. The same message never notifies a person twice.
+ * In the app for everyone, and by email unless they turned that off. An organization with its own email or SMS service sends through that.
+ * SMS goes to people who gave a number. The same message never notifies a person twice.
  * Someone who has not read the same words from the last hour gets no second copy, so an uploaded file makes one notice and not a hundred.
  */
 export async function notify(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, notice: Notice, userIds: string[]): Promise<void> {
   const { DB: db } = env;
+  const services = await activeServices(db, notice.orgId);
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.email, o.name, EXISTS (SELECT 1 FROM notification_opt_outs x WHERE x.user_id = u.id AND x.kind = ?2) AS quiet
+      `SELECT u.id, u.email, o.name, EXISTS (SELECT 1 FROM user_phones p WHERE p.user_id = u.id) AS phone, EXISTS (SELECT 1 FROM notification_opt_outs x WHERE x.user_id = u.id AND x.kind = ?2) AS quiet
        FROM users u JOIN organizations o ON o.id = ?1 JOIN memberships m ON m.org_id = o.id AND m.user_id = u.id AND m.status = 'active'
        WHERE u.status = 'active' AND u.id IN (SELECT value FROM json_each(?3)) AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.id = ?4 || ':' || u.id)
          AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = u.id AND n.org_id = ?1 AND n.read_at IS NULL AND n.created_at > ?5 AND n.kind = ?2 AND n.title = ?6 AND n.path = ?7)`,
     )
     .bind(notice.orgId, notice.kind, JSON.stringify(userIds), notice.messageId, Date.now() - 3_600_000, notice.title, notice.path)
-    .all<{ id: string; email: string; name: string; quiet: number }>();
+    .all<{ id: string; email: string; name: string; phone: number; quiet: number }>();
   if (results.length === 0) return;
   const now = Date.now();
+  // No more than the daily limit still allows, so one large group does not fill the queue that everyone shares.
+  const room = (channel: "email" | "sms") => services.find((s) => s.channel === channel && s.kinds.includes(notice.kind))?.room ?? 0;
+  const message = (channel: "email" | "sms", people: typeof results) =>
+    messagesInsert(db, people.slice(0, room(channel)).map((r) => ({ id: `${notice.messageId}:${r.id}:${channel}`, orgId: notice.orgId, channel, userId: r.id, title: notice.title, path: notice.path, attempt: 1, kind: notice.kind })));
   await db.batch([
     db
       .prepare("INSERT INTO notifications (id, user_id, org_id, kind, title, path, created_at) SELECT ?1 || ':' || value, value, ?2, ?3, ?4, ?5, ?6 FROM json_each(?7)")
       .bind(notice.messageId, notice.orgId, notice.kind, notice.title, notice.path, now, JSON.stringify(results.map((r) => r.id))),
-    ...results.filter((r) => r.quiet === 0 && canEmail(env)).map((r) => emailInsert(db, { to: r.email, subject: `${notice.title} (${r.name})`, text: `Sign in to see it: ${env.APP_URL}${notice.path}` })),
+    ...(room("email") > 0 ? [message("email", results.filter((r) => r.quiet === 0))] : []),
+    ...(room("sms") > 0 ? [message("sms", results.filter((r) => r.phone === 1))] : []),
+    ...results.filter((r) => r.quiet === 0 && canEmail(env) && !services.some((s) => s.channel === "email")).map((r) => emailInsert(db, { to: r.email, subject: `${notice.title} (${r.name})`, text: `Sign in to see it: ${env.APP_URL}${notice.path}` })),
   ]);
 }
 

@@ -39,3 +39,4 @@ export * from "./csv";
 export * from "./uploads";
 export * from "./platform";
 export * from "./api-access";
+export * from "./messages";

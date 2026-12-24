@@ -170,6 +170,13 @@ Importing opening balances came with v1.5.0.
 - [x] Released to https://jointventure.space (2026-12-24)
 - [ ] An accountant has checked a real change-over
 
+### v1.6.0, email and SMS services
+
+- [x] Each organization connects its own Brevo, Resend, SendGrid, Alpha SMS, BulkSMSBD or Twilio account
+- [x] Choice of notices, a daily limit, a test message and a list of the last messages
+- [x] Members add their own number, and can turn each channel off
+- [ ] A real message delivered through each company
+
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 
 ## Needed from the owner

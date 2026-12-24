@@ -1,13 +1,12 @@
 "use client";
 
-import { doneSchema, NOTIFICATION_KINDS, notificationPreferencesSchema, type notificationListSchema, type NotificationKind } from "@cop/contracts";
+import { doneSchema, myChannelsSchema, NOTIFICATION_KINDS, notificationPreferencesSchema, phoneInputSchema, type notificationListSchema, type NotificationKind } from "@cop/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Banknote, CircleCheckBig, HandCoins, Megaphone, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import type { z } from "zod";
-import { Empty, Failure, Loaded, Section } from "@/components/app-ui";
-import { useProviders } from "@/components/google-button";
+import { Empty, Failure, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { SignedIn } from "@/components/signed-in";
 import { Badge } from "@/components/ui/badge";
 import { callApi } from "@/lib/api";
@@ -24,7 +23,7 @@ export default function Page() {
       {() => (
         <>
           <List />
-          <EmailChoice />
+          <Channels />
         </>
       )}
     </SignedIn>
@@ -99,7 +98,29 @@ function NoticeText({ text }: { text: string }) {
   );
 }
 
-const EmailChoice = () => (useProviders().data?.email ? <Emails /> : null);
+/** Shown only for what one of the person's organizations can send. A saved number stays removable. */
+function Channels() {
+  const { data } = useQuery({ queryKey: ["notification-channels"], queryFn: () => callApi("GET", "/notifications/channels", myChannelsSchema) });
+  if (!data) return null;
+  const { email, sms, phone } = data;
+  return (
+    <>
+      {email && <Emails />}
+      {(sms || phone !== "") && (
+        <Section title="SMS" about="Add your number to get an SMS when your organization sends one. Everyone who manages it can see that you got a message, but not your number.">
+          <SaveForm
+            key={phone}
+            schema={phoneInputSchema}
+            submitLabel="Save number"
+            done="Saved."
+            fields={[{ name: "phone", label: "Mobile number", type: "tel", autoComplete: "tel", value: phone, hint: "Such as 01712345678. Leave it empty to stop getting SMS." }]}
+            onSubmit={(values) => callApi("PUT", "/notifications/phone", doneSchema, values)}
+          />
+        </Section>
+      )}
+    </>
+  );
+}
 
 function Emails() {
   const queries = useQueryClient();

@@ -58,7 +58,7 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
 ```
 
 - `AUTH_SECRET`: a random value. Changing it signs everyone out.
-- `TOTP_ENCRYPTION_KEYS`: `{"1":"<random value>"}`. To change the key, **add** `"2"` and keep `"1"`. Removing a key locks out everyone whose 2FA uses it, so keep a copy in a password manager.
+- `TOTP_ENCRYPTION_KEYS`: `{"1":"<random value>"}`. To change the key, **add** `"2"` and keep `"1"`. Removing a key stops every organization's email and SMS service saved with it, and locks out everyone whose 2FA uses it, so keep a copy in a password manager.
 - `GOOGLE_CLIENT_SECRET`: for Google sign-in, the only way in when there is no email. Create an OAuth client of type "Web application" in the Google Cloud console, with the redirect address `<APP_URL>/api/v1/auth/callback/google`. When the site moves to another address, add the new redirect address first, then change `APP_URL` and build the site with the same `SITE_URL`. People sign in again, and AI apps must reconnect. API keys keep working. While the Google app is in testing mode, only the test users listed in the console can sign in (100 at most). Publishing it needs a public home page and privacy policy.
 
 **5. Set up email.** Add your domain to Cloudflare and turn on Email Sending for it. This needs the Workers Paid plan. To run without email, leave `EMAIL_FROM` empty: people then sign in with Google only, and notices stay in the app.

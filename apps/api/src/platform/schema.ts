@@ -1249,6 +1249,44 @@ export const notificationOptOuts = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.kind] })],
 );
 
+/** An organization's own account at a company that sends email or SMS. The key is encrypted, and is never sent to a browser. */
+export const messageServices = sqliteTable(
+  "message_services",
+  {
+    orgId: orgId(),
+    channel: text("channel", { enum: ["email", "sms"] }).notNull(),
+    provider: text("provider").notNull(),
+    sender: text("sender").notNull(),
+    account: text("account").notNull(),
+    secretCiphertext: text("secret_ciphertext").notNull(),
+    keyHint: text("key_hint").notNull(),
+    kindsJson: text("kinds_json").notNull(),
+    dailyLimit: integer("daily_limit").notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.channel] })],
+);
+
+/** One row for each message to one person. Its ID stops a repeated job from sending, and paying for, the same message twice. */
+export const messageDeliveries = sqliteTable(
+  "message_deliveries",
+  {
+    id: text("id").primaryKey(),
+    orgId: orgId(),
+    channel: text("channel", { enum: ["email", "sms"] }).notNull(),
+    userId: text("user_id").notNull().references(() => users.id),
+    title: text("title").notNull(),
+    status: text("status", { enum: ["sending", "sent", "retry", "failed", "skipped"] }).notNull(),
+    error: text("error").notNull().default(""),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("message_deliveries_org").on(t.orgId, t.createdAt)],
+);
+
+/** The number a person gave for SMS. Only they can see it. */
+export const userPhones = sqliteTable("user_phones", { userId: text("user_id").primaryKey().references(() => users.id), phone: text("phone").notNull() });
+
 /** For one organization, on behalf of the person who made it. What it may do is checked on every use: see authentication/credentials.ts. */
 export const apiKeys = sqliteTable(
   "api_keys",

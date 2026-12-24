@@ -192,13 +192,20 @@ No malware scanner is included with R2. Until one is chosen, files show as "not 
 | Name | Purpose |
 |---|---|
 | `AUTH_SECRET` | Signs cookies, email confirmation links and AI apps' connection requests, encrypts the secrets of AI apps, and hides emails in the sign-in log |
-| `TOTP_ENCRYPTION_KEYS` | Versioned keys for TOTP secrets |
+| `TOTP_ENCRYPTION_KEYS` | Versioned keys for TOTP secrets, and for the keys of each organization's email and SMS service |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
 | `PAYMENT_CREDENTIAL_KEYS` | Versioned keys that encrypt each organization's payment credentials |
 
 They are stored with `wrangler secret put`, or in `.dev.vars` locally, which Git ignores. Every environment has different values.
 
 Each organization connects its **own** merchant account, so members' money goes straight to that organization and never to the platform. The credentials are encrypted in D1, can be replaced but never viewed, and are never logged.
+
+An organization can also connect its own **email and SMS** service ([ADR-0015](ADR/0015-email-and-sms-services.md)):
+
+- The key is encrypted for that organization and channel, so it can't be moved to another. It can be replaced or deleted, but nobody can read it again, and it is never logged.
+- Only people who may change the organization can connect one, after a recent check.
+- The companies' addresses are fixed in the code. Nobody can make the server call another address.
+- Phone numbers are never logged or shown to others. A number is not confirmed with a code, so an SMS holds no amounts.
 
 ## 7. When something goes wrong
 
@@ -209,7 +216,8 @@ Each organization connects its **own** merchant account, so members' money goes 
 | A Cloudflare or GitHub token leaked | Revoke it there first | Create a new one, then review recent deployments and database queries. |
 | An API key leaked | Stop it in the organization's settings | Read the audit log for `api_key` and for `via` with that key. |
 | `AUTH_SECRET` leaked | Replace it. Everyone is signed out. | |
-| `TOTP_ENCRYPTION_KEYS` leaked | Add a new key version. Keep the old one until everyone has set up 2FA again. | Ask everyone to set up 2FA again. |
+| `TOTP_ENCRYPTION_KEYS` leaked | Add a new key version. Keep the old one until everyone has set up 2FA again. | Ask everyone to set up 2FA again, and every organization to replace its email and SMS keys. |
+| An organization's email or SMS key leaked | Delete the key on that company's website | Create a new one and save it in Settings. Check the company's bill. |
 | Personal data was exposed | Close the access | Tell the affected organizations, and ask a lawyer about the duty to report. |
 
 Write down here who to call before launch: owner, technical contact, lawyer.

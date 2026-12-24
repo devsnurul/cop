@@ -6,6 +6,7 @@ import { MAX_FILE_BYTES } from "@cop/contracts";
 import { health } from "./health";
 import type { Access } from "./modules/authorization/access";
 import { authorization } from "./modules/authorization/routes";
+import { messages } from "./modules/messages/routes";
 import { membership } from "./modules/membership/routes";
 import { organizations } from "./modules/organizations/routes";
 import { approvals } from "./modules/approvals/routes";
@@ -108,6 +109,7 @@ export function createApp() {
   app.route("/api/v1", committee);
   app.route("/api/v1", reporting);
   app.route("/api/v1", notificationRoutes);
+  app.route("/api/v1", messages);
   app.route("/api/v1", platformAdministration);
   app.route("/api/v1", apiAccess);
   app.route("/api/v1", mcp((request, c) => app.fetch(request, c.env, c.executionCtx)));

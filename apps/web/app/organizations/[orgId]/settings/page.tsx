@@ -6,6 +6,7 @@ import { ApiAccess } from "@/components/api-access";
 import { ActionButton, formatDate, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { CopyButton } from "@/components/copy-button";
 import { Ask } from "@/components/finance";
+import { MessageServices } from "@/components/message-services";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { FEATURE_INFO, KINDS } from "@/components/organization-kind";
 import { PanelButton } from "@/components/panel";
@@ -19,6 +20,7 @@ const daysForm = z.object({ days: z.string().regex(/^[1-9]\d{0,2}$/, "Enter 1 to
 const zones = (current: string) => [...new Set([current, ...Intl.supportedValuesOf("timeZone")])].sort().map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
 
 export default function Page() {
+  const { can } = useOrganization();
   return (
     <Tabs
       label="Settings"
@@ -26,6 +28,7 @@ export default function Page() {
         { value: "general", label: "General", content: <General /> },
         { value: "rules", label: "Rules", content: <Rules /> },
         { value: "announcements", label: "Announcements", content: <Announcements /> },
+        ...(can("organization.update") ? [{ value: "messages", label: "Email and SMS", content: <MessageServices /> }] : []),
         { value: "api", label: "API and AI access", content: <ApiAccess /> },
       ]}
     />
