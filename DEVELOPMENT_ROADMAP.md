@@ -167,6 +167,7 @@ Importing opening balances came with v1.5.0.
 - [x] Holders get their units in the same batch, and investments keep their cost
 - [x] Once only, in an empty fund, and it can be reversed until something else happens there
 - [x] The cash flow statement and shareholder statements show it as money from before
+- [x] Released to https://jointventure.space (2026-12-24)
 - [ ] An accountant has checked a real change-over
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
