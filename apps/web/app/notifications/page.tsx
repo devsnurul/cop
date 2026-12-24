@@ -1,13 +1,18 @@
 "use client";
 
-import { doneSchema, NOTIFICATION_KINDS, notificationListSchema, notificationPreferencesSchema, type NotificationKind } from "@cop/contracts";
+import { doneSchema, NOTIFICATION_KINDS, notificationPreferencesSchema, type notificationListSchema, type NotificationKind } from "@cop/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BadgeCheck, Banknote, CircleCheckBig, HandCoins, Megaphone, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { ActionButton, Failure, formatDate, Loaded, Section } from "@/components/app-ui";
+import { useEffect } from "react";
+import type { z } from "zod";
+import { Empty, Failure, Loaded, Section } from "@/components/app-ui";
 import { useProviders } from "@/components/google-button";
 import { SignedIn } from "@/components/signed-in";
 import { Badge } from "@/components/ui/badge";
 import { callApi } from "@/lib/api";
+import { useNotifications } from "@/lib/session";
+import { groupBy } from "@/lib/utils";
 
 const KINDS: Record<NotificationKind, string> = {
   approval_needed: "Something waits for my approval", request_decided: "My request was approved or rejected", capital_call: "I am asked to pay an amount", money: "My money, units or shares changed", announcement: "Announcements",
@@ -26,44 +31,60 @@ export default function Page() {
   );
 }
 
+type Notices = z.infer<typeof notificationListSchema>;
+type Notice = { id: string; at: string; read: boolean; item?: Notices["items"][number]; account?: Notices["account"][number] };
+const ICONS = { approval_needed: CircleCheckBig, request_decided: BadgeCheck, capital_call: HandCoins, money: Banknote, announcement: Megaphone };
+
+/** "Today", "Yesterday" or the date, in the reader's timezone. */
+function dayName(iso: string) {
+  const [day, today] = [new Date(iso), new Date()];
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (day.toDateString() === today.toDateString()) return "Today";
+  return day.toDateString() === yesterday.toDateString() ? "Yesterday" : day.toLocaleDateString(undefined, { dateStyle: "full" });
+}
+
 function List() {
-  const list = useQuery({ queryKey: ["notifications"], queryFn: () => callApi("GET", "/notifications", notificationListSchema) });
+  const queries = useQueryClient();
+  const list = useNotifications();
+  const unread = list.data?.unread ?? 0;
+  // Opening the page counts as reading. What was new keeps its mark until the list loads again.
+  const { mutate: markRead } = useMutation({
+    mutationFn: () => callApi("POST", "/notifications/read", doneSchema),
+    onSuccess: () => queries.setQueryData<Notices>(["notifications"], (old) => old && { ...old, unread: 0 }),
+  });
+  useEffect(() => {
+    if (unread > 0) markRead();
+  }, [unread, markRead]);
   return (
     <Section title="Latest">
       <Loaded query={list}>
-        {({ unread, account, items }) => (
-          <>
-            {unread > 0 && <ActionButton label="Mark all as read" run={() => callApi("POST", "/notifications/read", doneSchema)} />}
-            {account.length > 0 && (
-              <ul aria-label="About your account" className="divide-y border-b">
-                {account.map((n) => (
-                  <li key={n.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
-                    <div className="min-w-0 space-y-1">
-                      <p className="font-medium">{n.title}</p>
-                      <NoticeText text={n.body} />
-                      <p className="text-muted-foreground text-sm">Your account, {formatDate(n.at)}</p>
-                    </div>
-                    {!n.read && <Badge variant="secondary">New</Badge>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {items.length === 0 && account.length === 0 && <p className="text-muted-foreground">Nothing yet.</p>}
-            <ul className="divide-y">
-              {items.map((n) => (
-                <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div>
-                    <Link href={n.path} className="font-medium underline-offset-4 hover:underline">{n.title}</Link>
-                    <p className="text-muted-foreground text-sm">{n.organizationName}, {formatDate(n.at)}</p>
-                  </div>
-                  {!n.read && <Badge variant="secondary">New</Badge>}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        {({ account, items }) => {
+          const all: Notice[] = [...account.map((n) => ({ ...n, account: n })), ...items.map((n) => ({ ...n, item: n }))].sort((x, y) => y.at.localeCompare(x.at));
+          if (all.length === 0) return <Empty>Nothing yet. You hear here when something waits for you, or when your money changes.</Empty>;
+          return groupBy(all, (n) => dayName(n.at)).map(([day, notices]) => (
+            <section key={day} className="space-y-1">
+              <h3 className="text-muted-foreground text-sm">{day}</h3>
+              <ul className="divide-y">{notices.map((n) => <NoticeRow key={n.id} notice={n} />)}</ul>
+            </section>
+          ));
+        }}
       </Loaded>
     </Section>
+  );
+}
+
+function NoticeRow({ notice: { at, read, item, account } }: { notice: Notice }) {
+  const Icon = item ? ICONS[item.kind] : ShieldAlert;
+  return (
+    <li className="flex items-start gap-3 py-3.5">
+      <span aria-hidden className="bg-secondary text-secondary-foreground grid size-9 shrink-0 place-items-center rounded-lg"><Icon className="size-4.5" /></span>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        {item ? <Link href={item.path} className="font-medium underline-offset-4 hover:underline">{item.title}</Link> : <p className="font-medium">{account?.title}</p>}
+        {account && <NoticeText text={account.body} />}
+        <p className="text-muted-foreground text-sm">{item?.organizationName ?? "Your account"}, {new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" })}</p>
+      </div>
+      {!read && <Badge>New</Badge>}
+    </li>
   );
 }
 

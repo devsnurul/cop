@@ -8,8 +8,9 @@ import { SimpleForm } from "@/components/simple-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { callApi, messageOf, openPage } from "@/lib/api";
+import { pageToOpen } from "@/lib/keep";
 
-const finish = () => openPage("/organizations");
+const finish = () => openPage(pageToOpen());
 
 export default function Page() {
   const [useRecovery, setUseRecovery] = useState(false);

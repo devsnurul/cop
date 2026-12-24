@@ -3,10 +3,10 @@
 import type { Me } from "@cop/contracts";
 import { useEffect, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
-import { Failure, Loading, PageHeading, Retry, Section } from "@/components/app-ui";
-import { StepUp, stepUpMethod } from "@/components/step-up";
-import { TwoFactor } from "@/components/two-factor";
+import { Failure, Loading, PageHeading, Retry } from "@/components/app-ui";
+import { StepUp } from "@/components/step-up";
 import { codeOf } from "@/lib/api";
+import { currentPage, forgetPage, keepPage } from "@/lib/keep";
 import { useMe } from "@/lib/session";
 
 const REDIRECTS: Record<string, string> = { UNAUTHENTICATED: "/login", MFA_REQUIRED: "/two-step" };
@@ -17,17 +17,20 @@ export function SignedIn({ title, about, children }: { title?: string; about?: s
   const code = codeOf(me.error);
   const redirect = code ? REDIRECTS[code] : undefined;
   useEffect(() => {
-    if (redirect) window.location.replace(redirect);
+    if (redirect) {
+      keepPage(currentPage());
+      window.location.replace(redirect);
+    }
   }, [redirect]);
+  const signedIn = me.isSuccess;
+  useEffect(() => {
+    if (signedIn) forgetPage();
+  }, [signedIn]);
 
   return (
     <AppShell me={me.data} title={title}>
       {title && <PageHeading title={title} about={about} />}
-      {code === "MFA_SETUP_REQUIRED" ? (
-        <Section title="Set up 2FA to continue">
-          <TwoFactor enabled={false} codesLeft={0} />
-        </Section>
-      ) : me.isPending || redirect ? (
+      {me.isPending || redirect ? (
         <Loading page />
       ) : me.isError ? (
         <>
@@ -35,7 +38,7 @@ export function SignedIn({ title, about, children }: { title?: string; about?: s
           <Retry query={me} />
         </>
       ) : (
-        <StepUp method={stepUpMethod(me.data)}>{children(me.data)}</StepUp>
+        <StepUp me={me.data}>{children(me.data)}</StepUp>
       )}
     </AppShell>
   );

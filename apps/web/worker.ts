@@ -4,8 +4,8 @@ type Fetcher = { fetch(request: Request): Promise<Response> };
 const worker = {
   fetch(request: Request, env: { API: Fetcher; ASSETS: Fetcher }): Promise<Response> {
     const url = new URL(request.url);
-    // The API shares this hostname, so session cookies are first-party and no CORS is needed.
-    if (url.pathname.startsWith("/api/")) return env.API.fetch(request);
+    // The API shares this hostname, so session cookies are first-party and no CORS is needed. AI apps look for the second kind at the root of the site.
+    if (/^\/(api\/|\.well-known\/oauth-)/.test(url.pathname)) return env.API.fetch(request);
     // Without "%24" the file server answers with a redirect first.
     url.pathname = pageFile(url.pathname).replaceAll("$", "%24");
     return env.ASSETS.fetch(new Request(url, request));

@@ -28,6 +28,57 @@ export const STEP_ART = [
   </Drawing>,
 ];
 
+const Scene = ({ children }: { children: ReactNode }) => (
+  <svg viewBox="0 0 320 160" fill="currentColor" aria-hidden className="text-primary mx-auto h-40 max-w-full">{children}</svg>
+);
+/** One drawing for each of the main features. */
+export const FEATURE_ART = [
+  // Each row is what someone agreed to pay. The solid part arrived.
+  <Scene key="parts">
+    {[296, 208, 152, 88].map((x, i) => (
+      <g key={x}>
+        <path className="opacity-90" d={x === 296 ? `M24 ${16 + i * 34}H296v26H24Z` : `M24 ${16 + i * 34}H${x}l-10 26H24Z`} />
+        {x < 296 && <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 4" className="opacity-60" d={`M${x + 5} ${16 + i * 34}H296v26H${x - 5}Z`} />}
+      </g>
+    ))}
+  </Scene>,
+  // The value of a unit grows, and someone who joins comes in at the height it has now.
+  <Scene key="join">
+    <path className="opacity-35" d="M40 104h32v40H40Z" />
+    <path className="opacity-50" d="M76 92h32v52H76Z" />
+    <path className="opacity-70" d="M112 80h32v64h-32Z" />
+    <path className="opacity-90" d="M148 48h40v28l14-8v44l-14-8v40h-40Z" />
+    <path className="join opacity-60" d="M192 48h72v96h-72v-33l14 8V61l-14 8Z" />
+    <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 4" className="opacity-60" d="M40 36h240" />
+  </Scene>,
+  // Two people who hold each other in place.
+  <Scene key="two">
+    <circle cx="124" cy="30" r="15" />
+    <circle cx="204" cy="30" r="15" className="opacity-60" />
+    <path d="M104 54h48v28l30-13v56l-30-13v32h-48a12 12 0 0 1-12-12V66a12 12 0 0 1 12-12Z" />
+    <path className="join opacity-60" d="M158 54h66a12 12 0 0 1 12 12v66a12 12 0 0 1-12 12h-66v-23l30 13V60l-30 13Z" />
+  </Scene>,
+  // One profit, cut into parts that add up to it again.
+  <Scene key="split">
+    <path d="M24 20h60v120H24Z" />
+    <path className="opacity-90" d="M88 20C160 20 160 6 232 6h64v48h-64C160 54 160 68 88 68Z" />
+    <path className="opacity-70" d="M88 68C160 68 160 62 232 62h64v30h-64C160 92 160 98 88 98Z" />
+    <path className="opacity-50" d="M88 98C160 98 160 100 232 100h64v24h-64C160 124 160 122 88 122Z" />
+    <path className="opacity-35" d="M88 122C160 122 160 132 232 132h64v18h-64C160 150 160 140 88 140Z" />
+  </Scene>,
+];
+
+const Glyph = ({ children }: { children: ReactNode }) => (
+  <svg viewBox="0 0 48 40" fill="currentColor" aria-hidden className="text-primary h-10">{children}</svg>
+);
+/** Small signs for the other features. */
+export const FEATURE_GLYPHS = [
+  <Glyph key="books"><path d="M2 4h18v13l5-3v12l-5-3v13H2Z" /><path className="opacity-50" d="M24 4h22v32H24v-8l5 3V9l-5 3Z" /></Glyph>,
+  <Glyph key="bank"><path d="M2 4h20l-4 8H2ZM2 16h20l-4 8H2ZM2 28h20l-4 8H2Z" /><path className="opacity-50" d="M26 4h20v8H22ZM26 16h20v8H22ZM26 28h20v8H22Z" /></Glyph>,
+  <Glyph key="statements"><path className="opacity-35" d="M2 26h12v10H2Z" /><path className="opacity-60" d="M18 16h12v20H18Z" /><path d="M34 4h12v32H34Z" /></Glyph>,
+  <Glyph key="documents"><path className="opacity-50" d="M18 2h20l8 8v24H18Z" /><path d="M2 8h20v8l8-4v16l-8-4v14H2Z" /></Glyph>,
+];
+
 /** The next part of the page locks into the dark part above it, like the joint in the logo. */
 export const Joint = () => (
   <div className="mx-auto max-w-6xl px-4 sm:px-8" aria-hidden>

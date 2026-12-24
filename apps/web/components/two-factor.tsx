@@ -3,6 +3,7 @@
 import { doneSchema, enrollmentSchema, recoveryCodesSchema, totpCodeSchema } from "@cop/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { SimpleForm } from "@/components/simple-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -38,15 +39,13 @@ export function TwoFactor({ enabled, codesLeft }: { enabled: boolean; codesLeft:
     return (
       <div className="space-y-4">
         <p>Save these recovery codes somewhere safe. Each works once, and you won&apos;t see them again.</p>
-        <ul className="rounded-md border p-3 font-mono text-sm break-all">
+        <ul className="bg-background columns-2 rounded-lg border p-4 font-mono text-sm break-all">
           {codes.map((code) => (
             <li key={code}>{code}</li>
           ))}
         </ul>
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => void navigator.clipboard.writeText(codes.join("\n"))}>
-            Copy
-          </Button>
+        <div className="flex flex-wrap gap-3">
+          <CopyButton text={codes.join("\n")} label="Copy" />
           <Button onClick={() => setCodes(undefined)}>I saved them</Button>
         </div>
       </div>
@@ -62,10 +61,10 @@ export function TwoFactor({ enabled, codesLeft }: { enabled: boolean; codesLeft:
       )}
       {enabled ? (
         <>
-          <p>2FA is on. You have {codesLeft} unused recovery codes.</p>
+          <p className="text-sm">You have {codesLeft} unused recovery codes. {codesLeft < 3 && "Get new ones before they run out."}</p>
           {askDisable ? (
             <div className="space-y-3">
-              <p>Turn off 2FA? Your account will be easier to break into, and organizations may stop you from working in them.</p>
+              <p className="text-sm">Turn off 2FA? Then a stolen password or Google account is enough to get in. If an organization asks every member to use 2FA, you can&apos;t open it until you turn it on again.</p>
               <div className="flex gap-3">
                 <Button variant="destructive" disabled={disable.isPending} onClick={() => disable.mutate()}>
                   Turn off 2FA
@@ -111,8 +110,8 @@ export function TwoFactor({ enabled, codesLeft }: { enabled: boolean; codesLeft:
         </>
       ) : (
         <>
-          <p>2FA is off. With it on, a stolen password or Google account is not enough to get in.</p>
-          <Button disabled={enroll.isPending} onClick={() => enroll.mutate()}>
+          <p className="text-sm">A code from your phone, after your password or Google. It is your choice. We recommend it if you approve payments or manage people, because a stolen password or Google account is then not enough to get in.</p>
+          <Button variant="outline" disabled={enroll.isPending} onClick={() => enroll.mutate()}>
             Set up 2FA
           </Button>
         </>

@@ -1,99 +1,134 @@
 "use client";
 
-import { createdSchema, distributionLimitsSchema, distributionSchema, parseTaka } from "@cop/contracts";
+import { distributionSchema } from "@cop/contracts";
+import { Check, HandCoins, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { z } from "zod";
-import { Disclosure, Loaded, SaveForm, Section } from "@/components/app-ui";
-import { chosen, Table, taka, takaText, toPoisha, useAmounts, usePeople } from "@/components/finance";
+import { Empty, Loaded } from "@/components/app-ui";
+import { add, Figures } from "@/components/figures";
+import { Filters, matches, Pick, Search } from "@/components/filters";
+import { Table, taka } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
+import { PanelButton } from "@/components/panel";
 import { Badge } from "@/components/ui/badge";
-import { callApi } from "@/lib/api";
-import { formatDay, todayIn } from "@/lib/dates";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatDay } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { ShareProfit, useLimits } from "./share-profit";
 
+type Distribution = z.infer<typeof distributionSchema>;
 const STATUS = { draft: "Being prepared", pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
+/** More people than this are listed in a panel. */
+const SHORT = 6;
 
 export default function Page() {
   const { can } = useOrganization();
   const distributions = useOrgQuery("/distributions", z.array(distributionSchema));
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState("");
   return (
     <>
-      <Section title="Distributions">
-        <p className="text-muted-foreground text-sm">Only realized profit can be shared. Gains on paper and people&apos;s own capital are never included.</p>
-        <Loaded query={distributions} empty="No profit was shared yet.">
-          {(list) => (
-            <ul className="divide-y">
-              {list.map((d) => (
-                <li key={d.id} className="space-y-3 py-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-medium">{taka(d.declared)} from {d.targetName}</h3>
-                    <Badge variant={d.status === "pending" ? "secondary" : "outline"}>{STATUS[d.status]}</Badge>
-                  </div>
-                  <p className="text-muted-foreground text-sm">Based on who held what on {formatDay(d.recordDate)}. To be paid {formatDay(d.payOn)}.</p>
-                  <Table head={["Shareholder", "Share", "Withheld tax", "To receive"]} rows={d.lines.map((l) => [l.legalName, taka(l.gross), taka(l.withholding), taka(l.net)])} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Loaded>
-      </Section>
-      {can("distribution.create") && <Share />}
+      {can("distribution.create") && <Available />}
+      <p className="text-muted-foreground max-w-prose text-sm">Only realized profit can be shared. Gains on paper and people&apos;s own capital are never included.</p>
+      <Loaded query={distributions} empty="No profit was shared yet. When an investment earns something, it can be shared here.">
+        {(all) => {
+          const list = all.filter((d) => (!status || d.status === status) && matches(`${d.targetName} ${d.lines.map((l) => l.legalName).join(" ")}`, text));
+          return (
+            <>
+              {all.length > 3 && (
+                <Filters>
+                  <Search label="Find a fund or a person" value={text} onChange={setText} />
+                  <Pick label="Status" value={status} onChange={setStatus} options={[{ value: "", label: "Every status" }, ...Object.entries(STATUS).map(([value, label]) => ({ value, label }))]} />
+                </Filters>
+              )}
+              {list.length === 0 ? <Empty>Nothing matches. Change the search or the status.</Empty> : <ul className="space-y-4">{list.map((d) => <Item key={d.id} distribution={d} />)}</ul>}
+            </>
+          );
+        }}
+      </Loaded>
     </>
   );
 }
 
-const form = z.object({
-  target: chosen("Choose where the profit comes from."), declared: takaText, payOn: chosen("Choose a date."),
-  withholding: z.string().regex(/^\d{1,2}(\.\d{1,2})?$/, "Enter a percentage, such as 0 or 7.5."), reason: z.string().trim().min(3, "Give a reason."),
-});
-/** "7.5" becomes 750, without decimals in between. */
-const basisPoints = (text: string) => Number(parseTaka(text) ?? "0");
-
-function Share() {
-  const { organization } = useOrganization();
-  const limits = useOrgQuery("/distributions/limits", distributionLimitsSchema);
-  const { inputs, lines, wrong, total, clear } = useAmounts(usePeople());
-  const [byHand, setByHand] = useState(false);
+/** What could be shared today, and the way to ask for it. */
+function Available() {
+  const limits = useLimits();
   return (
-    <Section title="Share profit">
-      <Loaded query={limits} empty="There is no fund or share class yet.">
-        {(list) => (
-          <>
-            <Table head={["Where", "Profit that can be shared now"]} rows={list.map((l) => [l.name, taka(l.distributable)])} />
-            <Disclosure label="Prepare a distribution">
-              <p className="text-sm">It is split by units or shares unless you enter amounts yourself. Units can&apos;t be bought or withdrawn from the fund until it is decided.</p>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={byHand} onChange={(e) => setByHand(e.target.checked)} />
-                Enter each person&apos;s amount myself
-              </label>
-              {byHand && (
-                <>
-                  {inputs}
-                  <p role="status" className="text-sm">{wrong ? `The amount for ${wrong} can't be read.` : `These add up to ${taka(total)}. That must equal the total below.`}</p>
-                </>
-              )}
-              <SaveForm
-                schema={form}
-                submitLabel="Send for approval"
-                done="Sent for approval."
-                fields={[
-                  { name: "target", label: "From", options: list.map((l) => ({ value: `${l.targetType}:${l.targetId}`, label: l.name })) },
-                  { name: "declared", label: "Total to share (BDT)" },
-                  { name: "withholding", label: "Tax to withhold (%)", value: "0", hint: "Ask your accountant which rate applies." },
-                  { name: "payOn", label: "Pay on", type: "date", value: todayIn(organization.timezone) },
-                  { name: "reason", label: "Reason" },
-                ]}
-                onSubmit={async ({ target, declared, withholding, ...v }) => {
-                  const [targetType, targetId] = target.split(":");
-                  await callApi("POST", `/organizations/${organization.id}/distributions`, createdSchema, {
-                    ...v, targetType, targetId, declared: toPoisha(declared), withholdingBp: basisPoints(withholding), manualLines: byHand ? lines : null,
-                  });
-                  clear();
-                }}
-              />
-            </Disclosure>
-          </>
-        )}
-      </Loaded>
-    </Section>
+    <Card>
+      <CardContent>
+        <Loaded query={limits} empty="There is no fund or share class yet. Profit is shared from one of them.">
+          {(list) => (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <Figures items={[{ label: "Realized profit that can be shared now", value: <span className="text-4xl">{taka(add(list.map((l) => l.distributable)).toString())}</span> }]} />
+                <PanelButton label="Share profit" icon={HandCoins} variant="default" size="default" wide><ShareProfit limits={list} /></PanelButton>
+              </div>
+              <Table head={["Where", "Profit that can be shared now"]} rows={list.map((l) => [l.name, taka(l.distributable)])} />
+            </div>
+          )}
+        </Loaded>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Item({ distribution: d }: { distribution: Distribution }) {
+  const stopped = d.status === "rejected" || d.status === "cancelled";
+  return (
+    <li>
+      <Card>
+        <CardContent className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+            <div className="min-w-0">
+              <h2 className="text-lg leading-snug font-semibold break-words">{d.targetName}</h2>
+              <p className="text-muted-foreground text-sm">Based on who held what on {formatDay(d.recordDate)}. To be paid {formatDay(d.payOn)}.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              {stopped && <Badge variant="destructive">{STATUS[d.status]}</Badge>}
+              <p className="text-2xl font-semibold tracking-tight tabular-nums"><span className="sr-only">Total: </span>{taka(d.declared)}</p>
+            </div>
+          </div>
+          <Steps distribution={d} />
+          {d.lines.length > SHORT ? <PanelButton label={`See all ${d.lines.length} people`} about={`${d.targetName}, ${formatDay(d.recordDate)}`} title={`${taka(d.declared)} from ${d.targetName}`} wide><Lines distribution={d} /></PanelButton> : <Lines distribution={d} />}
+        </CardContent>
+      </Card>
+    </li>
+  );
+}
+
+function Lines({ distribution: d }: { distribution: Distribution }) {
+  const total = (key: "gross" | "withholding" | "net") => taka(add(d.lines.map((l) => l[key])).toString());
+  return (
+    <Table
+      head={["Shareholder", "Share", "Withheld tax", "To receive"]}
+      rows={d.lines.map((l) => [l.legalName, taka(l.gross), taka(l.withholding), taka(l.net)])}
+      {...(d.lines.length > 1 && { foot: ["Together", total("gross"), total("withholding"), total("net")] })}
+    />
+  );
+}
+
+/** Calculated, approved, paid. The API doesn't say here whether the money was sent, so the last step points to Payments. */
+function Steps({ distribution: d }: { distribution: Distribution }) {
+  const { organization, can } = useOrganization();
+  const approved = d.status === "approved";
+  const stopped = d.status === "rejected" || d.status === "cancelled";
+  const steps = [
+    { name: "Calculated", done: d.status !== "draft", text: d.status === "draft" ? STATUS.draft : `${d.lines.length} ${d.lines.length === 1 ? "person" : "people"} shown` },
+    { name: "Approved", done: approved, stopped, text: approved ? "Everyone needed agreed" : STATUS[d.status] },
+    { name: "Paid", done: false, text: approved && can("payment.read") ? <Link href={`/organizations/${organization.id}/payments?tab=out`} prefetch={false} className="underline underline-offset-4">See who is paid</Link> : approved ? `Planned for ${formatDay(d.payOn)}` : "After approval" },
+  ];
+  const current = steps.findIndex((s) => !s.done);
+  return (
+    <ol className="grid gap-3 sm:grid-cols-3" aria-label="Progress">
+      {steps.map((s, i) => (
+        <li key={s.name} aria-current={i === current && !stopped ? "step" : undefined} className={cn("flex gap-3 border-t-2 pt-3", s.done || (i === current && !stopped) ? "border-primary" : "border-border")}>
+          <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold", s.done ? "bg-primary text-primary-foreground" : s.stopped ? "bg-destructive/10 text-destructive" : "border")}>
+            {s.done ? <Check className="size-3.5" /> : s.stopped ? <X className="size-3.5" /> : i + 1}
+          </span>
+          <span className="min-w-0 text-sm"><span className="block font-medium">{s.name}{s.done && <span className="sr-only">, done</span>}</span><span className="text-muted-foreground block">{s.text}</span></span>
+        </li>
+      ))}
+    </ol>
   );
 }

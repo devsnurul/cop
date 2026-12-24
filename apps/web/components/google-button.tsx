@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callApi, messageOf } from "@/lib/api";
+import { pageToOpen } from "@/lib/keep";
 
 export const useProviders = () => useQuery({ queryKey: ["providers"], queryFn: () => callApi("GET", "/auth/providers", providersSchema) });
 
@@ -34,7 +35,7 @@ export function SignInMethods({ children }: { children: ReactNode }) {
 }
 
 /** One colour, so it fits both themes and both buttons. */
-const GoogleMark = () => (
+export const GoogleMark = () => (
   <svg viewBox="0 0 24 24" aria-hidden fill="currentColor">
     <path d="M12 10.2v3.9h5.5c-.24 1.26-.97 2.33-2.06 3.05v2.53h3.33C20.72 17.9 22 15.3 22 12.23c0-.7-.06-1.38-.18-2.03H12Z" />
     <path d="M12 22c2.7 0 4.96-.9 6.6-2.42l-3.2-2.5c-.9.6-2.03.95-3.4.95-2.6 0-4.8-1.76-5.6-4.12H3.1v2.6A9.99 9.99 0 0 0 12 22Z" />
@@ -45,7 +46,7 @@ const GoogleMark = () => (
 
 function GoogleButton({ only }: { only: boolean }) {
   const start = useMutation({
-    mutationFn: () => callApi("POST", "/auth/google/start", redirectSchema),
+    mutationFn: () => callApi("POST", "/auth/google/start", redirectSchema, { returnTo: pageToOpen() }),
     onSuccess: ({ url }) => window.location.assign(url),
   });
   return (

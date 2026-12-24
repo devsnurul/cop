@@ -7,13 +7,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Announcements } from "@/components/announcements";
 import { Initial, Logo, Mark } from "@/components/brand";
 import { CommandPalette } from "@/components/command-palette";
+import { Notice } from "@/components/notice";
 import { currentTheme, setTheme, THEMES, type Theme } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callApi, openPage } from "@/lib/api";
-import { findPage, ORG_PAGES } from "@/lib/navigation";
+import { findPage, ORG_PAGES, PLATFORM_PAGES } from "@/lib/navigation";
 import { useIds } from "@/lib/path";
 import { useAccess, useNotifications, useOrganizations } from "@/lib/session";
 import { SITE_NAME } from "@/lib/site";
@@ -35,12 +37,14 @@ export function AppShell({ me, title, children }: { me: Me | undefined; title: s
   const { load, can } = useAccess(orgId, Boolean(me));
   const [searching, setSearching] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
-  const base = `/organizations/${orgId}`;
-  const page = orgId ? findPage(pathname.slice(base.length)) : undefined;
+  const inPlatform = me?.platformAdmin === true && /^\/platform(\/|$)/.test(pathname);
+  const base = inPlatform ? "/platform" : `/organizations/${orgId}`;
+  const page = inPlatform ? findPage(pathname.slice(base.length), PLATFORM_PAGES) : orgId ? findPage(pathname.slice(base.length)) : undefined;
   const organization = load.data?.organization;
-  const crumbs = [organization?.name, page?.label ?? title, itemId ? page?.item : undefined].filter((c) => c !== undefined);
+  const place = inPlatform ? "Platform" : organization?.name;
+  const crumbs = [place, page?.label ?? title, itemId ? page?.item : undefined].filter((c) => c !== undefined);
 
-  const tab = page && organization ? `${page.label} | ${organization.name}` : undefined;
+  const tab = page && place ? `${page.label} | ${place}` : undefined;
   useEffect(() => {
     if (!tab) return;
     const apply = () => {
@@ -64,11 +68,11 @@ export function AppShell({ me, title, children }: { me: Me | undefined; title: s
   }, []);
 
   const accountPages = me?.platformAdmin ? [...ACCOUNT_PAGES, { href: "/platform", label: "Platform", icon: ShieldCheck }] : ACCOUNT_PAGES;
-  const groups = organization ? ORG_PAGES.map((g) => ({ ...g, pages: g.pages.filter((p) => !p.needs || can(p.needs)) })).filter((g) => g.pages.length > 0) : [];
+  const groups = inPlatform ? PLATFORM_PAGES : organization ? ORG_PAGES.map((g) => ({ ...g, pages: g.pages.filter((p) => !p.needs || can(p.needs)) })).filter((g) => g.pages.length > 0) : [];
   const sidebar = (
     <>
       <div className="p-3">{me ? <OrganizationSwitcher current={organization} orgId={orgId} /> : <Link href="/organizations" className="block p-2"><Logo /></Link>}</div>
-      <nav aria-label={orgId ? "Organization" : "Main"} className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
+      <nav aria-label={inPlatform ? "Platform" : orgId ? "Organization" : "Main"} className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
         {orgId && load.isLoading ? (
           <div role="status" aria-label="Loading" className="space-y-2">
             {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-8 w-full" />)}
@@ -139,11 +143,13 @@ export function AppShell({ me, title, children }: { me: Me | undefined; title: s
           )}
           <UserMenu me={me} />
         </header>
+        {me && <Announcements />}
         <main id="content" tabIndex={-1} className="mx-auto max-w-5xl space-y-6 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-10">
           {children}
         </main>
       </div>
-      {searching && <CommandPalette onClose={() => setSearching(false)} pages={[...groups.flatMap((g) => g.pages).map((p) => ({ ...p, href: base + p.path })), ...accountPages]} />}
+      {searching && <CommandPalette onClose={() => setSearching(false)} pages={[...groups.flatMap((g) => g.pages).map((p) => ({ ...p, href: base + p.path })), ...(inPlatform ? ACCOUNT_PAGES : accountPages), ...(me?.platformAdmin && !inPlatform ? PLATFORM_PAGES.flatMap((g) => g.pages).filter((p) => p.path).map((p) => ({ ...p, label: `Platform: ${p.label}`, href: `/platform${p.path}` })) : [])]} />}
+      <Notice />
     </div>
   );
 }

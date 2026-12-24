@@ -2,14 +2,15 @@
 
 import { decisionResultSchema, delegationSchema, doneSchema, type ApprovalRequest } from "@cop/contracts";
 import { z } from "zod";
-import { ActionButton, Disclosure, SaveForm } from "@/components/app-ui";
+import { ActionButton, SaveForm } from "@/components/app-ui";
 import { useOrganization, useOrgQuery } from "@/components/organization";
+import { PanelButton } from "@/components/panel";
 import { callApi } from "@/lib/api";
 
 const rejection = z.object({ reason: z.string().trim().min(3, "Give a reason."), onBehalfOf: z.string() });
 
 /** The creator can only withdraw. Everyone else can decide, if the API agrees. */
-export function Decide({ request }: { request: Pick<ApprovalRequest, "id" | "operation" | "createdBy"> }) {
+export function Decide({ request, about }: { request: Pick<ApprovalRequest, "id" | "operation" | "createdBy">; about?: string }) {
   const { organization, userId } = useOrganization();
   const delegations = useOrgQuery("/approvals/delegations", z.array(delegationSchema));
   const path = `/organizations/${organization.id}/approvals/${request.id}`;
@@ -21,19 +22,17 @@ export function Decide({ request }: { request: Pick<ApprovalRequest, "id" | "ope
     (d) => d.fromMembershipId !== organization.myMembershipId && (d.operation === null || d.operation === request.operation),
   );
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <ActionButton label="Approve" confirm="Approve this request?" run={() => decide({ decision: "approve" })} />
-        {forOthers.map((d) => (
-          <ActionButton
-            key={d.id}
-            label={`Approve for ${d.fromName}`}
-            confirm={`Approve this request with ${d.fromName}'s authority?`}
-            run={() => decide({ decision: "approve", onBehalfOf: d.fromMembershipId })}
-          />
-        ))}
-      </div>
-      <Disclosure label="Reject">
+    <div className="flex flex-wrap items-start gap-2">
+      <ActionButton label="Approve" confirm="Approve this request?" run={() => decide({ decision: "approve" })} />
+      {forOthers.map((d) => (
+        <ActionButton
+          key={d.id}
+          label={`Approve for ${d.fromName}`}
+          confirm={`Approve this request with ${d.fromName}'s authority?`}
+          run={() => decide({ decision: "approve", onBehalfOf: d.fromMembershipId })}
+        />
+      ))}
+      <PanelButton label="Reject" about={about}>
         <SaveForm
           schema={rejection}
           submitLabel="Reject"
@@ -47,7 +46,7 @@ export function Decide({ request }: { request: Pick<ApprovalRequest, "id" | "ope
           ]}
           onSubmit={({ reason, onBehalfOf }) => decide({ decision: "reject", reason, onBehalfOf: onBehalfOf || null })}
         />
-      </Disclosure>
+      </PanelButton>
     </div>
   );
 }

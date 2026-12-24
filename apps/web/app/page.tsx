@@ -4,14 +4,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, Mark } from "@/components/brand";
-import { EXAMPLE, Flow } from "@/components/flow";
+import { EXAMPLE, Flow, Parts } from "@/components/flow";
 import { ThemeButton } from "@/components/theme";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Facts, Table } from "@/components/ui/data";
 import { DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
-import { Joint, STEP_ART } from "./art";
+import { FEATURE_ART, FEATURE_GLYPHS, Joint, STEP_ART } from "./art";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -93,21 +93,34 @@ export default function Home() {
         <div className="mx-auto max-w-6xl space-y-24 px-4 pt-16 pb-24 sm:space-y-36 sm:px-8 sm:pt-24 sm:pb-36">
           <section aria-labelledby="product" className="space-y-10">
             <Heading id="product" title="Everyone reads the same numbers">These are the app&apos;s own building blocks, filled with example data.</Heading>
-            <Preview />
+            <div className="bg-secondary/60 relative overflow-hidden rounded-xl border p-3 sm:p-8">
+              <Mark className="absolute -top-24 -right-20 h-96 opacity-10" />
+              <div className="relative"><Preview /></div>
+            </div>
           </section>
 
-          <section aria-labelledby="features" className="grid gap-10 lg:grid-cols-[2fr_3fr] lg:gap-16">
-            <div className="lg:sticky lg:top-16 lg:self-start">
-              <Heading id="features" title="Built for how groups really invest">People join at different times and pay different amounts. The record keeps it fair.</Heading>
-            </div>
-            <dl className="divide-y border-y">
-              {FEATURES.map(([name, text]) => (
-                <div key={name} className="grid gap-1 py-5 sm:grid-cols-2 sm:gap-8">
-                  <dt className="font-semibold">{name}</dt>
-                  <dd className="text-muted-foreground text-sm leading-relaxed">{text}</dd>
-                </div>
+          <section aria-labelledby="features" className="space-y-10">
+            <Heading id="features" title="Built for how groups really invest">People join at different times and pay different amounts. The record keeps it fair.</Heading>
+            <ul className="grid gap-4 md:grid-cols-2">
+              {FEATURES.slice(0, FEATURE_ART.length).map(([name, text], i) => (
+                <li key={name} className="bg-card flex flex-col overflow-hidden rounded-xl border">
+                  <div className="bg-secondary/50 border-b px-4 py-8">{FEATURE_ART[i]}</div>
+                  <div className="space-y-1.5 p-5 sm:p-6">
+                    <h3 className="text-lg font-semibold">{name}</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
+                  </div>
+                </li>
               ))}
-            </dl>
+            </ul>
+            <ul className="grid gap-x-8 gap-y-10 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+              {FEATURES.slice(FEATURE_ART.length).map(([name, text], i) => (
+                <li key={name} className="space-y-2">
+                  {FEATURE_GLYPHS[i]}
+                  <h3 className="pt-2 font-semibold">{name}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <section aria-labelledby="how" className="space-y-12">
@@ -186,7 +199,12 @@ function Preview() {
           <CardDescription>Example data</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <Facts items={[["Worth now", "৳1,14,000.00"], ["Cash", "৳28,000.00"], ["Capital paid in", "৳1,00,000.00"], ["Investments, value now", "৳86,000.00"], ["Profit that can be shared", "৳8,000.00"], ["Gain on paper, not realized", "৳6,000.00"]]} />
+          <div>
+            <p className="text-muted-foreground text-sm">Worth now</p>
+            <p className="text-4xl leading-tight font-semibold tracking-tight">৳1,14,000.00</p>
+          </div>
+          <Parts />
+          <Facts items={[["Cash", "৳28,000.00"], ["Capital paid in", "৳1,00,000.00"], ["Investments, value now", "৳86,000.00"], ["Profit that can be shared", "৳8,000.00"], ["Gain on paper, not realized", "৳6,000.00"]]} />
           <Table
             head={["Shareholder", "Units", "Part", "Paid", "Still to pay"]}
             rows={EXAMPLE.map((p) => [p.name, p.percent * 10, `${p.percent}.00%`, taka(p.paid), p.name === "Imran" ? "৳5,000.00" : "৳0.00"])}

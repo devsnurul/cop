@@ -1,117 +1,121 @@
 "use client";
 
-import { applicationSchema, doneSchema, memberSchema, memberStatusSchema, messageSchema, type Member } from "@cop/contracts";
+import { applicationSchema, doneSchema, memberSchema, messageSchema, type Member } from "@cop/contracts";
 import Link from "next/link";
+import { useState } from "react";
 import { z } from "zod";
-import { Disclosure, formatDate, Loaded, SaveForm, Section } from "@/components/app-ui";
+import { Empty, formatDate, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { ApplicationMessages, APPLICATION_STATUS } from "@/components/application-messages";
 import { Decide } from "@/components/decide";
+import { choices, Filters, matches, Pick, Search } from "@/components/filters";
 import { useOrganization, useOrgQuery } from "@/components/organization";
+import { PanelButton } from "@/components/panel";
+import { Tabs, type Tab } from "@/components/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Table } from "@/components/ui/data";
 import { callApi } from "@/lib/api";
+import { MEMBER_STATUS } from "@/lib/member-status";
+import { InvitePanel, Invitations } from "./invitations";
 
 export default function Page() {
   const { can } = useOrganization();
+  const applications = useOrgQuery("/membership-applications", z.array(applicationSchema), can("application.read"));
+  const tabs: Tab[] = [
+    { value: "members", label: "Members", content: <Members /> },
+    ...(can("application.read")
+      ? [
+          { value: "invitations", label: "Invitations", content: <Invitations /> },
+          { value: "applications", label: "Applications", count: applications.data?.length, content: <Applications query={applications} /> },
+        ]
+      : []),
+  ];
+  return <Tabs label="Members" tabs={tabs} />;
+}
+
+const STATUS_CHOICES = [{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }, { value: "ended", label: "Ended" }];
+
+function Members() {
+  const { organization, can } = useOrganization();
+  const members = useOrgQuery("/memberships", z.array(memberSchema));
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<string>("active");
+  const [role, setRole] = useState("");
+  const shown = (list: Member[]) => list.filter((m) => (!status || m.status === status) && (!role || m.roles.includes(role)) && matches(`${m.name} ${m.email}`, search));
+  const opens = can("role.read") || can("member.update");
   return (
-    <>
-      {can("application.read") && <Applications />}
-      <Members />
-    </>
+    <Section title="People" action={can("application.approve") ? <InvitePanel /> : undefined}>
+      <Loaded query={members}>
+        {(list) => {
+          const found = shown(list);
+          return (
+            <>
+              <Filters>
+                <Search label="Search by name or email" value={search} onChange={setSearch} />
+                <Pick label="Status" value={status} onChange={setStatus} options={STATUS_CHOICES} />
+                <Pick label="Role" value={role} onChange={setRole} options={choices("Any role", list.flatMap((m) => m.roles.map((r) => ({ value: r, label: r }))))} />
+              </Filters>
+              <p role="status" className="text-muted-foreground text-sm">{found.length === list.length ? `${list.length} people` : `${found.length} of ${list.length} people`}</p>
+              {found.length === 0 ? <Empty>Nobody matches these filters.</Empty> : (
+                <Table
+                  text
+                  head={["Name", "Roles", "Joined", "Status"]}
+                  keys={found.map((m) => m.id)}
+                  rows={found.map((m) => [
+                    <div key="name" className="min-w-0">
+                      {opens ? <Link prefetch={false} href={`/organizations/${organization.id}/members/${m.id}`} className="font-medium underline-offset-4 hover:underline">{m.name}</Link> : <span className="font-medium">{m.name}</span>}
+                      {m.id === organization.myMembershipId && <span className="text-muted-foreground font-normal"> (you)</span>}
+                      <span className="text-muted-foreground block text-xs font-normal break-all">{m.email}</span>
+                    </div>,
+                    m.roles.length > 0 ? m.roles.join(", ") : m.status === "active" ? <Badge key="role" variant="warning">No role yet</Badge> : "None",
+                    formatDate(m.joinedAt).split(",").slice(0, -1).join(",") || formatDate(m.joinedAt),
+                    <Badge key="status" variant={MEMBER_STATUS[m.status].variant}>{MEMBER_STATUS[m.status].label}</Badge>,
+                  ])}
+                />
+              )}
+            </>
+          );
+        }}
+      </Loaded>
+    </Section>
   );
 }
 
-function Applications() {
+function Applications({ query }: { query: ReturnType<typeof useOrgQuery<z.ZodArray<typeof applicationSchema>>> }) {
   const { organization, can } = useOrganization();
-  const applications = useOrgQuery("/membership-applications", z.array(applicationSchema));
   return (
-    <Section title="Applications">
-      <Loaded query={applications} empty={`No open applications. People apply with the short name "${organization.slug}".`}>
+    <Section title="Open applications" about={`People apply with the short name "${organization.slug}".`}>
+      <Loaded query={query} empty="No open applications. To bring someone in faster, send them an invitation link.">
         {(list) => (
           <ul className="divide-y">
             {list.map((a) => (
               <li key={a.id} className="space-y-3 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-medium">
-                    {a.applicantName} <span className="text-muted-foreground font-normal">{a.applicantEmail}</span>
-                  </h3>
-                  <Badge variant="secondary">{APPLICATION_STATUS[a.status]}</Badge>
+                  <div className="min-w-0">
+                    <h3 className="font-medium">{a.applicantName}</h3>
+                    <p className="text-muted-foreground text-sm break-all">{a.applicantEmail}</p>
+                  </div>
+                  <Badge variant="warning">{APPLICATION_STATUS[a.status]}</Badge>
                 </div>
                 <ApplicationMessages application={a} applicantLabel={a.applicantName} />
-                {can("application.update") && (
-                  <Disclosure label="Ask a question">
-                    <SaveForm
-                      schema={messageSchema}
-                      submitLabel="Send question"
-                      done="Sent. The applicant gets an email."
-                      fields={[{ name: "message", label: "Question", multiline: true }]}
-                      onSubmit={(values) => callApi("POST", `/organizations/${organization.id}/membership-applications/${a.id}/request-information`, doneSchema, values)}
-                    />
-                  </Disclosure>
-                )}
-                {can("application.approve") && <Decide request={{ id: a.approvalRequestId, operation: "membership_application", createdBy: "" }} />}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Loaded>
-    </Section>
-  );
-}
-
-const STATUS: Record<Member["status"], string> = { active: "Active", suspended: "Suspended", ended: "Ended" };
-
-function Members() {
-  const { organization, can } = useOrganization();
-  const members = useOrgQuery("/memberships", z.array(memberSchema));
-  return (
-    <Section title="Members">
-      <Loaded query={members}>
-        {(list) => (
-          <ul className="divide-y">
-            {list.map((m) => (
-              <li key={m.id} className="space-y-2 py-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-medium">{m.name}</h3>
-                    <p className="text-muted-foreground text-sm">
-                      {m.email}, joined {formatDate(m.joinedAt)}
-                    </p>
-                  </div>
-                  <Badge variant={m.status === "active" ? "secondary" : "outline"}>{STATUS[m.status]}</Badge>
+                <div className="flex flex-wrap items-start gap-2">
+                  {can("application.approve") && <Decide request={{ id: a.approvalRequestId, operation: "membership_application", createdBy: "" }} about={a.applicantName} />}
+                  {can("application.update") && (
+                    <PanelButton label="Ask a question" about={a.applicantName} title={`Ask ${a.applicantName}`}>
+                      <SaveForm
+                        schema={messageSchema}
+                        submitLabel="Send question"
+                        done="Your question was sent."
+                        fields={[{ name: "message", label: "Question", multiline: true }]}
+                        onSubmit={(values) => callApi("POST", `/organizations/${organization.id}/membership-applications/${a.id}/request-information`, doneSchema, values)}
+                      />
+                    </PanelButton>
+                  )}
                 </div>
-                <p className="text-sm">{m.roles.length > 0 ? m.roles.join(", ") : "No role yet"}</p>
-                {can("role.read") && (
-                  <Link href={`/organizations/${organization.id}/members/${m.id}`} className="text-sm underline underline-offset-4">
-                    Roles and permissions of {m.name}
-                  </Link>
-                )}
-                {can("member.update") && m.status !== "ended" && m.id !== organization.myMembershipId && <ChangeStatus member={m} />}
               </li>
             ))}
           </ul>
         )}
       </Loaded>
     </Section>
-  );
-}
-
-function ChangeStatus({ member }: { member: Member }) {
-  const { organization } = useOrganization();
-  return (
-    <Disclosure label="Suspend, reactivate or end">
-      <SaveForm
-        schema={memberStatusSchema}
-        submitLabel="Save"
-        done="Saved."
-        fields={[
-          {
-            name: "status", label: "New status", hint: "Ending removes every role. The person must apply again to return.",
-            options: [member.status === "active" ? { value: "suspended", label: "Suspended" } : { value: "active", label: "Active" }, { value: "ended", label: "Ended" }],
-          },
-          { name: "reason", label: "Reason" },
-        ]}
-        onSubmit={(values) => callApi("POST", `/organizations/${organization.id}/memberships/${member.id}/status`, doneSchema, values)}
-      />
-    </Disclosure>
   );
 }

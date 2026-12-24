@@ -28,6 +28,20 @@ export function Bands({ className }: { className?: string }) {
   );
 }
 
+/** Who owns how much, as pieces with slanted sides that fit into each other. The amounts are in the text beside it. */
+export function Parts({ className }: { className?: string }) {
+  const edge = (at: number) => EXAMPLE.slice(0, at).reduce((sum, p) => sum + p.percent, 0) * 10;
+  const lean = (at: number) => (at === 0 || at === EXAMPLE.length ? 0 : at % 2 ? 9 : -9);
+  return (
+    <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden className={cn("fill-primary reveal h-9 w-full", className)}>
+      {EXAMPLE.map(({ name }, i) => {
+        const [left, right] = [edge(i) + (i === 0 ? 0 : 3), edge(i + 1) - (i === EXAMPLE.length - 1 ? 0 : 3)];
+        return <path key={name} className={TINTS[i]} d={`M${left + lean(i)} 0H${right + lean(i + 1)}L${right - lean(i + 1)} 40H${left - lean(i)}Z`} />;
+      })}
+    </svg>
+  );
+}
+
 const People = ({ amount, className }: { amount: "paid" | "profit"; className?: string }) => (
   <ul className={className}>
     {EXAMPLE.map((p) => (

@@ -30,6 +30,12 @@ export default function Page() {
   );
 }
 
+const ERRORS: Record<string, string> = {
+  ACCOUNT_DEACTIVATED: "This account is deactivated, so it can't sign in. Its records are kept. If you think this is a mistake, contact the people who run this site.",
+  access_denied: "You closed Google before it finished. You can try again.",
+  account_not_linked: "This email already has an account that uses another way to sign in. Ask the people who run this site for help.",
+};
+
 function GoogleError() {
   const error = useSearchParams().get("error");
   const passwords = useProviders().data?.email;
@@ -37,11 +43,7 @@ function GoogleError() {
   return (
     <Alert variant="destructive">
       <AlertDescription>
-        {error !== "account_not_linked"
-          ? "Google sign-in did not finish. Please try again."
-          : passwords
-            ? "This email already has an account. Sign in with your password, then add Google in your security settings."
-            : "This email already has an account that uses another way to sign in. Ask the person who runs this site for help."}
+        {error === "account_not_linked" && passwords ? "This email already has an account. Sign in with your password, then connect Google under My account." : (ERRORS[error] ?? "Google sign-in did not finish. Please try again.")}
       </AlertDescription>
     </Alert>
   );

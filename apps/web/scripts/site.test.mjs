@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pageFile } from "../worker.ts";
+import { split as apiSplit } from "../../api/src/modules/capital/split.ts";
+import { split, withheld } from "../components/split.ts";
+import worker, { pageFile } from "../worker.ts";
 import { addPolicy, flatName } from "./finish-build.mjs";
 
 test("one built page serves every organization and item", () => {
@@ -11,6 +13,15 @@ test("one built page serves every organization and item", () => {
     "/login": "/login",
   };
   for (const [from, to] of Object.entries(cases)) assert.equal(pageFile(from), to);
+});
+
+test("the API gets its own addresses and the ones AI apps look for, unchanged", async () => {
+  const to = (name) => ({ fetch: (request) => Promise.resolve(`${name} ${request.url}`) });
+  const ask = (path) => worker.fetch(new Request(`https://a.example${path}`), { API: to("api"), ASSETS: to("files") });
+  for (const path of ["/api/v1/mcp", "/.well-known/oauth-protected-resource/api/v1/mcp", "/.well-known/oauth-authorization-server/api/v1/auth"]) {
+    assert.equal(await ask(path), `api https://a.example${path}`);
+  }
+  for (const path of ["/connect?a=1", "/.well-known/security.txt", "/apis"]) assert.equal(await ask(path), `files https://a.example${path}`);
 });
 
 test("files have the names the browser asks for", () => {
@@ -28,4 +39,19 @@ test("only the scripts in the built page may run", () => {
   assert.ok(!policy.includes("unsafe"));
   assert.ok(page.indexOf("Content-Security-Policy") < page.indexOf("<script"));
   assert.throws(() => addPolicy("<p>no head</p>"));
+});
+
+test("the preview of a profit share is what the API works out", () => {
+  const parts = [{ id: "c", quantity: 1n }, { id: "a", quantity: 1n }, { id: "b", quantity: 1n }, { id: "d", quantity: 0n }];
+  const uneven = [{ id: "a", quantity: 7n }, { id: "b", quantity: 13n }, { id: "c", quantity: 1n }];
+  for (const amount of [1n, 2n, 100n, 10_000_000n, 999_999_999_999_999n]) {
+    for (const holders of [parts, uneven]) {
+      const mine = split(amount, holders);
+      assert.deepEqual(mine, apiSplit(amount, holders));
+      assert.equal([...mine.values()].reduce((sum, a) => sum + a), amount);
+    }
+  }
+  assert.equal(split(100n, []).size, 0);
+  assert.equal(withheld(5n, 1000), 1n); // 0.5 is rounded up.
+  assert.equal(withheld(4n, 1000), 0n);
 });

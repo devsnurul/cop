@@ -3,6 +3,7 @@
 import { loginResultSchema, loginSchema } from "@cop/contracts";
 import { SimpleForm } from "@/components/simple-form";
 import { callApi, openPage } from "@/lib/api";
+import { pageToOpen } from "@/lib/keep";
 
 export function LoginForm() {
   return (
@@ -15,7 +16,7 @@ export function LoginForm() {
       ]}
       onSubmit={async (values) => {
         const { mfaRequired } = await callApi("POST", "/auth/login", loginResultSchema, values);
-        openPage(mfaRequired ? "/two-step" : "/organizations");
+        openPage(mfaRequired ? "/two-step" : pageToOpen());
       }}
     />
   );

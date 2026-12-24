@@ -1,53 +1,49 @@
 "use client";
 
 import { auditEventSchema } from "@cop/contracts";
+import { useInfiniteQuery, keepPreviousData } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { Disclosure, formatDate, Loaded, Section } from "@/components/app-ui";
-import { BOX } from "@/components/finance";
-import { useOrgQuery } from "@/components/organization";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Pages, Section } from "@/components/app-ui";
+import { AuditEvents } from "@/components/audit";
+import { Filters, Pick } from "@/components/filters";
+import { useOrganization } from "@/components/organization";
+import { Input } from "@/components/ui/input";
+import { callApi, retry } from "@/lib/api";
 
-const words = (code: string) => code.replaceAll(/[._]/g, " ");
+const PAGE = 100;
+const ACTIONS = [
+  { value: "", label: "Everything" }, { value: "approval", label: "Approvals" }, { value: "member", label: "Members" }, { value: "invitation", label: "Invitations" }, { value: "application", label: "Applications" }, { value: "role", label: "Roles" },
+  { value: "grant", label: "Single permissions" }, { value: "shareholder", label: "Shareholders" }, { value: "document", label: "Documents" }, { value: "fund", label: "Funds" }, { value: "investment", label: "Investments" },
+  { value: "period", label: "Accounting periods" }, { value: "statement", label: "Bank matching" }, { value: "report", label: "Exported reports" }, { value: "api_key", label: "API keys" }, { value: "connected_app", label: "Connected apps" }, { value: "organization", label: "Organization" },
+];
 
 export default function Page() {
+  const { organization } = useOrganization();
   const [action, setAction] = useState("");
-  const [before, setBefore] = useState("");
-  const events = useOrgQuery(`/audit-logs?${new URLSearchParams({ ...(action && { action }), ...(before && { before }) }).toString()}`, z.array(auditEventSchema));
+  const [day, setDay] = useState("");
+  // The end of that day, for the person who is looking.
+  const start = day ? new Date(`${day}T23:59:59.999`).toISOString() : "";
+  const events = useInfiniteQuery({
+    queryKey: ["organization", organization.id, "audit", action, start],
+    queryFn: ({ pageParam }) => callApi("GET", `/organizations/${organization.id}/audit-logs?${new URLSearchParams({ ...(action && { action }), ...(pageParam && { before: pageParam }) }).toString()}`, z.array(auditEventSchema)),
+    initialPageParam: start,
+    // This list has no cursor: the next page starts before the last event of this one.
+    getNextPageParam: (page) => (page.length === PAGE ? page.at(-1)?.at : undefined),
+    select: (data) => data.pages.flat(),
+    placeholderData: keepPreviousData,
+    retry,
+  });
   return (
-    <Section title="Audit log">
-      <p className="text-muted-foreground text-sm">Nobody can change or delete these records.</p>
-      <label className="flex flex-wrap items-center gap-2 text-sm">
-        Show
-        <select className={BOX} value={action} onChange={(e) => { setAction(e.target.value); setBefore(""); }}>
-          <option value="">Everything</option>
-          {["approval", "application", "role", "grant", "shareholder", "document", "fund", "investment", "period", "statement", "report", "organization"].map((a) => <option key={a} value={a}>{a[0]?.toUpperCase()}{a.slice(1)}</option>)}
-        </select>
-      </label>
-      <Loaded query={events} empty="Nothing here.">
-        {(list) => (
-          <>
-            <ul className="divide-y">
-              {list.map((e) => (
-                <li key={e.id} className="space-y-2 py-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span><strong className="font-medium">{words(e.action)}</strong> by {e.actorName ?? "the system"}</span>
-                    <span className="text-muted-foreground flex items-center gap-2">{e.result === "denied" && <Badge variant="destructive">Refused</Badge>}{formatDate(e.at)}</span>
-                  </div>
-                  <Disclosure label="Details">
-                    <pre className="overflow-x-auto text-xs whitespace-pre-wrap break-all">{JSON.stringify({ type: e.resourceType, id: e.resourceId, ...e.metadata }, null, 2)}</pre>
-                  </Disclosure>
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-2">
-              {before && <Button size="sm" variant="outline" onClick={() => setBefore("")}>Newest</Button>}
-              {list.length === 100 && <Button size="sm" variant="outline" onClick={() => setBefore(list.at(-1)?.at ?? "")}>Older</Button>}
-            </div>
-          </>
-        )}
-      </Loaded>
+    <Section title="Events" about="Nobody can change or delete these records.">
+      <Filters>
+        <Pick label="What" value={action} onChange={setAction} options={ACTIONS} />
+        <label className="text-muted-foreground grid gap-1 text-xs">
+          Up to this day
+          <Input type="date" className="text-foreground h-9 text-sm" value={day} onChange={(e) => setDay(e.target.value)} />
+        </label>
+      </Filters>
+      <Pages query={events} empty="Nothing matches.">{(list) => <AuditEvents events={list} />}</Pages>
     </Section>
   );
 }

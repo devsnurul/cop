@@ -1,4 +1,4 @@
-import { apiErrorSchema, healthResponseSchema, type HealthResponse } from "@cop/contracts";
+import { apiErrorSchema, healthResponseSchema, pageMetaSchema, type HealthResponse } from "@cop/contracts";
 import { z, type ZodType } from "zod";
 
 /** A failed health check answers 503 with the same body, so both statuses are read. */
@@ -23,12 +23,9 @@ const unanswered = new Map<string, string>();
 
 const UNREACHABLE = "The server can't be reached. Check your connection and try again.";
 
-export async function callApi<T extends ZodType>(
-  method: "GET" | "POST" | "PUT" | "DELETE",
-  path: string,
-  schema: T,
-  body?: unknown,
-): Promise<z.output<T>> {
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+
+async function request(method: Method, path: string, body?: unknown): Promise<unknown> {
   const command = method === "POST" && !(body instanceof FormData) ? `${path} ${JSON.stringify(body)}` : null;
   const key = command === null ? null : (unanswered.get(command) ?? crypto.randomUUID());
   if (command !== null && key !== null) unanswered.set(command, key);
@@ -53,17 +50,30 @@ export async function callApi<T extends ZodType>(
   } catch {
     throw new ApiFailure("UNREACHABLE", UNREACHABLE);
   }
-  if (ok) return schema.parse(z.object({ data: z.unknown() }).parse(json).data);
+  if (ok) return json;
   const failure = apiErrorSchema.safeParse(json);
   if (!failure.success) throw new ApiFailure("UNREACHABLE", UNREACHABLE);
   const { code, message, fields } = failure.data.error;
   throw new ApiFailure(code, message, fields);
 }
 
+export async function callApi<T extends ZodType>(method: Method, path: string, schema: T, body?: unknown): Promise<z.output<T>> {
+  return schema.parse(z.object({ data: z.unknown() }).parse(await request(method, path, body)).data);
+}
+
+/** One page of a list. Send `nextCursor` back for the next one. */
+export async function callPage<T extends ZodType>(path: string, item: T, cursor: string | null): Promise<{ items: z.output<T>[]; nextCursor: string | null }> {
+  const json = await request("GET", cursor === null ? path : `${path}${path.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(cursor)}`);
+  const { data, meta } = z.object({ data: z.array(item), meta: pageMetaSchema }).parse(json);
+  return { items: data, nextCursor: meta.nextCursor };
+}
+
 /** A full page load, so nothing cached for one user is left for the next. */
 export const openPage = (path: string) => window.location.assign(path);
 
 export const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : undefined);
+/** Tries again after a lost connection, but not after an answer such as "not found". */
+export const retry = (count: number, error: Error) => codeOf(error) === "UNREACHABLE" && count < 2;
 export const messageOf = (error: unknown) =>
   error instanceof ApiFailure ? error.message : "Something went wrong. Please try again.";
 

@@ -4,8 +4,9 @@ import { createdSchema, formatTaka, parseTaka, parseUnits, PAYMENT_METHODS, shar
 import { useState, type ReactNode } from "react";
 import type { FieldValues } from "react-hook-form";
 import { z } from "zod";
-import { Disclosure, SaveForm } from "@/components/app-ui";
+import { SaveForm } from "@/components/app-ui";
 import { useOrganization, useOrgQuery } from "@/components/organization";
+import { PanelButton, type PanelButtonProps } from "@/components/panel";
 import type { SimpleFormProps } from "@/components/simple-form";
 import { callApi } from "@/lib/api";
 
@@ -41,15 +42,22 @@ export function usePeople() {
   return (shareholders.data ?? []).filter((s) => s.status === "active").map((s) => ({ value: s.id, label: s.legalName }));
 }
 
+type AskProps<T extends FieldValues> = Omit<SimpleFormProps<T>, "onSubmit" | "submitLabel"> & { note?: ReactNode; path: string; toBody: (values: T) => unknown };
+
 /** A form for something that someone else must approve. */
-export function Ask<T extends FieldValues>({ label, note, path, toBody, ...form }: Omit<SimpleFormProps<T>, "onSubmit" | "submitLabel"> & { label: string; note?: ReactNode; path: string; toBody: (values: T) => unknown }) {
+export function AskForm<T extends FieldValues>({ note, path, toBody, ...form }: AskProps<T>) {
   const { organization } = useOrganization();
   return (
-    <Disclosure label={label}>
+    <>
       {note && <p className="text-sm">{note}</p>}
       <SaveForm<T> {...form} submitLabel="Send for approval" done="Sent for approval." onSubmit={(values) => callApi("POST", `/organizations/${organization.id}${path}`, createdSchema, toBody(values))} />
-    </Disclosure>
+    </>
   );
+}
+
+/** The same form, behind a button. */
+export function Ask<T extends FieldValues>({ label, about, title, icon, variant, size, ...form }: AskProps<T> & Omit<PanelButtonProps, "wide" | "className">) {
+  return <PanelButton label={label} about={about} title={title} icon={icon} variant={variant} size={size}><AskForm<T> {...form} /></PanelButton>;
 }
 
 type People = { value: string; label: string }[];

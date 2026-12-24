@@ -7,6 +7,6 @@ import { usePathname } from "next/navigation";
  * so the real ones come from the address and not from Next.js's own parameters.
  */
 export function useIds() {
-  const [, , orgId = "", , itemId = ""] = usePathname().split("/");
-  return { orgId, itemId };
+  const [, root, orgId = "", , itemId = ""] = usePathname().split("/");
+  return root === "organizations" ? { orgId, itemId } : { orgId: "", itemId: "" };
 }

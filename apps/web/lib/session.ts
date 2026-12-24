@@ -1,15 +1,15 @@
 "use client";
 
-import { meSchema, myOrganizationSchema, notificationListSchema, organizationDetailsSchema, ruleSchema, type Permission } from "@cop/contracts";
+import { currentAnnouncementSchema, meSchema, myOrganizationSchema, notificationListSchema, organizationDetailsSchema, ruleSchema, type Permission } from "@cop/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { callApi, codeOf } from "@/lib/api";
+import { callApi, retry } from "@/lib/api";
 
 export const useMe = () =>
   useQuery({
     queryKey: ["me"],
     queryFn: () => callApi("GET", "/users/me", meSchema),
-    retry: (count, error) => codeOf(error) === "UNREACHABLE" && count < 2,
+    retry,
   });
 
 export const useOrganizations = () => useQuery({ queryKey: ["organizations"], queryFn: () => callApi("GET", "/organizations", z.array(myOrganizationSchema)) });
@@ -17,6 +17,10 @@ export const useOrganizations = () => useQuery({ queryKey: ["organizations"], qu
 /** The same list as the notifications page, so opening that page needs no second request. */
 export const useNotifications = () =>
   useQuery({ queryKey: ["notifications"], queryFn: () => callApi("GET", "/notifications", notificationListSchema), refetchInterval: 120_000, retry: false });
+
+/** What the platform tells this person. It rarely changes, so moving between pages does not ask again. */
+export const useAnnouncements = (enabled: boolean) =>
+  useQuery({ queryKey: ["announcements"], queryFn: () => callApi("GET", "/announcements", z.array(currentAnnouncementSchema)), enabled, staleTime: 10 * 60_000, retry: false });
 
 /** An organization and what this person may do in it. The shell and the page share one request. */
 export function useAccess(orgId: string, enabled = true) {

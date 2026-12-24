@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Disclosure } from "@/components/app-ui";
+import { useState, type ReactNode } from "react";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Empty } from "@/components/app-ui";
 import { Table, taka } from "@/components/finance";
+import { Button } from "@/components/ui/button";
 
 /** Drawing only. The exact amount stays in the row, and that is what the tooltip and the table show. */
 export type Row = { label: string; amounts: string[] };
@@ -17,7 +18,7 @@ function Tip({ active, payload, names }: { active?: boolean; payload?: readonly 
   const row = payload?.[0]?.payload as Row | undefined;
   if (!active || !row) return null;
   return (
-    <div className="bg-card rounded-md border p-2 text-sm shadow-sm">
+    <div className="bg-card rounded-md border px-3 py-2 text-sm shadow-lg shadow-black/10">
       <p className="text-muted-foreground">{row.label}</p>
       {names.map((name, i) => (
         <p key={name} className="flex items-center gap-2">
@@ -29,21 +30,27 @@ function Tip({ active, payload, names }: { active?: boolean; payload?: readonly 
   );
 }
 
-function Frame({ title, head, names, rows, height, children }: { title: string; head: string; names: string[]; rows: Row[]; height: number; children: ReactNode }) {
+/** The same rows as a drawing or as a table. */
+function Frame({ title, note, head, names, rows, height, children }: { title: string; note?: ReactNode; head: string; names: string[]; rows: Row[]; height: number; children: ReactNode }) {
+  const [asTable, setAsTable] = useState(false);
+  const empty = rows.every((r) => r.amounts.every((a) => a === "0"));
   return (
-    <figure className="space-y-3">
-      <figcaption className="font-medium">{title}</figcaption>
-      <div aria-hidden className="reveal" style={{ height }}>{children}</div>
-      <Disclosure label="Show as a table">
-        <Table head={[head, ...names]} rows={rows.map((r) => [r.label, ...r.amounts.map(taka)])} />
-      </Disclosure>
+    <figure className="min-w-0 space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <figcaption>
+          <h3 className="font-semibold">{title}</h3>
+          {note && <p className="text-muted-foreground text-sm">{note}</p>}
+        </figcaption>
+        {!empty && <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => setAsTable(!asTable)}>{asTable ? "Show the chart" : "Show as a table"}<span className="sr-only">: {title}</span></Button>}
+      </div>
+      {empty ? <Empty>There is nothing to draw yet. The chart fills in as entries are posted.</Empty> : asTable ? <Table head={[head, ...names]} rows={rows.map((r) => [r.label, ...r.amounts.map(taka)])} /> : <div aria-hidden className="reveal" style={{ height }}>{children}</div>}
     </figure>
   );
 }
 
-export function Columns({ title, names, rows }: { title: string; names: string[]; rows: Row[] }) {
+export function Columns({ title, note, names, rows }: { title: string; note?: ReactNode; names: string[]; rows: Row[] }) {
   return (
-    <Frame title={title} head="Month" names={names} rows={rows} height={260}>
+    <Frame title={title} note={note} head="Month" names={names} rows={rows} height={240}>
       <ResponsiveContainer>
         <BarChart data={plot(rows)} barGap={2} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -58,25 +65,25 @@ export function Columns({ title, names, rows }: { title: string; names: string[]
   );
 }
 
-export function Trend({ title, name, rows }: { title: string; name: string; rows: Row[] }) {
+export function Trend({ title, note, name, rows }: { title: string; note?: ReactNode; name: string; rows: Row[] }) {
   return (
-    <Frame title={title} head="Month" names={[name]} rows={rows} height={220}>
+    <Frame title={title} note={note} head="Month" names={[name]} rows={rows} height={240}>
       <ResponsiveContainer>
-        <LineChart data={plot(rows)} accessibilityLayer={false}>
+        <AreaChart data={plot(rows)} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="label" {...AXIS} minTickGap={8} />
           <YAxis {...AXIS} width={52} tickFormatter={(v: number) => compact.format(v)} />
           <Tooltip cursor={{ stroke: "var(--muted-foreground)" }} content={(p) => <Tip {...p} names={[name]} />} />
-          <Line dataKey="s0" stroke={COLORS[0] ?? ""} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
-        </LineChart>
+          <Area dataKey="s0" stroke={COLORS[0] ?? ""} strokeWidth={2} fill={COLORS[0] ?? ""} fillOpacity={0.1} dot={false} activeDot={{ r: 5, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+        </AreaChart>
       </ResponsiveContainer>
     </Frame>
   );
 }
 
-export function Bars({ title, head, name, rows }: { title: string; head: string; name: string; rows: Row[] }) {
+export function Bars({ title, note, head, name, rows }: { title: string; note?: ReactNode; head: string; name: string; rows: Row[] }) {
   return (
-    <Frame title={title} head={head} names={[name]} rows={rows} height={rows.length * 36 + 40}>
+    <Frame title={title} note={note} head={head} names={[name]} rows={rows} height={rows.length * 36 + 40}>
       <ResponsiveContainer>
         <BarChart data={plot(rows)} layout="vertical" accessibilityLayer={false}>
           <CartesianGrid horizontal={false} stroke="var(--border)" />

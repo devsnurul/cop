@@ -1,5 +1,5 @@
 import type { Permission } from "@cop/contracts";
-import { ArrowLeftRight, BookOpen, FolderClosed, ChartPie, CircleCheckBig, FileText, HandCoins, KeyRound, LayoutDashboard, PiggyBank, ScrollText, Settings, Sprout, UserRound, UsersRound, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, ArrowLeftRight, BookOpen, Building2, FolderClosed, ChartPie, CircleCheckBig, FileText, HandCoins, KeyRound, Layers, LayoutDashboard, Megaphone, PiggyBank, RotateCcwKey, ScrollText, Settings, ShieldCheck, Sprout, UserRound, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 
 export type OrgPage = { path: string; label: string; about: string; needs: Permission | null; icon: LucideIcon; /** What one item is called on its own page. */ item?: string };
 
@@ -43,13 +43,35 @@ export const ORG_PAGES: { group: string | null; pages: OrgPage[] }[] = [
     pages: [
       { path: "/documents", label: "Documents", about: "Private files, with a second person checking each one.", needs: null, icon: FolderClosed },
       { path: "/audit", label: "Audit log", about: "Who did what, and when.", needs: "audit_log.read", icon: ScrollText },
-      { path: "/settings", label: "Settings", about: "Name, timezone and announcements.", needs: null, icon: Settings },
+      { path: "/settings", label: "Settings", about: "Details, rules, announcements, and API and AI access.", needs: null, icon: Settings },
     ],
   },
 ];
 
-/** The page an address belongs to. `rest` is what follows /organizations/<orgId>. */
-export const findPage = (rest: string) => {
+/** The pages of the super admin panel, under /platform. */
+export const PLATFORM_PAGES: { group: string | null; pages: OrgPage[] }[] = [
+  {
+    group: "Platform",
+    pages: [
+      { path: "", label: "Health", about: "How the whole site is doing.", needs: null, icon: Activity },
+      { path: "/organizations", label: "Organizations", about: "Every group on this site, its plan and what it uses.", needs: null, icon: Building2 },
+      { path: "/users", label: "Users", about: "Everyone with an account.", needs: null, icon: UsersRound },
+      { path: "/plans", label: "Plans", about: "How much an organization may use. Nobody is charged yet.", needs: null, icon: Layers },
+      { path: "/announcements", label: "Announcements", about: "A message at the top of every page.", needs: null, icon: Megaphone },
+    ],
+  },
+  {
+    group: "Control",
+    pages: [
+      { path: "/administrators", label: "Administrators", about: "People who can open this panel.", needs: null, icon: ShieldCheck },
+      { path: "/resets", label: "2FA resets", about: "For people who lost their phone and all their codes.", needs: null, icon: RotateCcwKey },
+      { path: "/audit", label: "Audit log", about: "What administrators did, and what happened to accounts.", needs: null, icon: ScrollText },
+    ],
+  },
+];
+
+/** The page an address belongs to. `rest` is what follows /organizations/<orgId>, or /platform. */
+export const findPage = (rest: string, groups = ORG_PAGES) => {
   const section = `/${rest.split("/")[1] ?? ""}`;
-  return ORG_PAGES.flatMap((g) => g.pages).find((p) => p.path === (section === "/" ? "" : section));
+  return groups.flatMap((g) => g.pages).find((p) => p.path === (section === "/" ? "" : section));
 };
