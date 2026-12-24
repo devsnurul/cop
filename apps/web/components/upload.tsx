@@ -39,7 +39,8 @@ export function ChooseFile({ sample, name, onChoose }: { sample: string[]; name:
       <Button asChild size="sm" variant="outline"><a href={href} download={`${name}.csv`}><Download aria-hidden /> Get a sample file</a></Button>
       <div className="grid gap-1.5">
         <label htmlFor={id} className="text-sm font-medium">Excel or CSV file</label>
-        <Input id={id} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby={`${id}-hint`} className="h-auto py-2" onChange={(e) => void choose(e.target.files?.[0])} />
+        {/* Cleared on every click. Otherwise the browser reports nothing when a corrected file has the same name. */}
+        <Input id={id} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby={`${id}-hint`} className="h-auto py-2" onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => void choose(e.target.files?.[0])} />
         <p id={`${id}-hint`} className="text-muted-foreground text-sm">From Google Sheets, use File, Download, Microsoft Excel. Headings can be in any order.</p>
       </div>
       {note && <p role={note.wrong ? "alert" : "status"} className={note.wrong ? "text-destructive text-sm" : "text-sm"}>{note.text}</p>}
