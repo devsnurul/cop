@@ -14,6 +14,15 @@ export function spread(received: bigint, fees: { id: string; outstanding: string
   return parts;
 }
 
+/** Fees in a request that other money already went to, or waits for. The same payment may have been entered twice. */
+export function otherMoney(lines: { dueId: string; amount: string }[], fees: { id: string; paid: string; waiting: string }[]) {
+  return lines.flatMap(({ dueId, amount }) => {
+    const fee = fees.find((f) => f.id === dueId);
+    const others = BigInt(fee?.waiting ?? "0") - BigInt(amount);
+    return fee && (fee.paid !== "0" || others > 0n) ? [{ dueId, paid: fee.paid, waiting: (others > 0n ? others : 0n).toString() }] : [];
+  });
+}
+
 type Repeating = Exclude<FeePlan["period"], "once">;
 /** How many months a period has, and how many periods before and after this one can be chosen. */
 const SPANS: Record<Repeating, [months: number, before: number, after: number]> = { monthly: [1, 12, 3], quarterly: [3, 4, 2], yearly: [12, 2, 1] };

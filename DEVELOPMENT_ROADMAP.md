@@ -138,6 +138,9 @@ Built in this order, because each step depends on the one before.
 - [x] Internal security review, with its findings fixed
 - [x] Migration, club flow and investment flow run on staging (2026-12-24)
 - [x] Released to https://jointventure.space (2026-12-24)
+- [x] A warning for approvers when a payment may have been entered twice
+- [x] Locked backup bucket, with a first copy of production restored as a test
+- [ ] Nightly backup running, which needs a Cloudflare token in GitHub
 - [ ] A real club has used it for a month
 - [ ] An accountant has checked the cash basis for fees
 

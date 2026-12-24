@@ -22,5 +22,6 @@ Status: accepted, 2026-12-24
 **Consequences**
 - The register holds personal data about children. Birth dates, phone numbers, contacts and notes reach only people with `person.manage` and the linked person. API keys and AI tools can't use the club addresses.
 - Someone else with `person.manage` could still unlink an approver first. That takes three people working together, and the audit log shows it.
+- Two entries of the same part payment with different references can both be approved, because two real payments look the same. The person who records it and the one who approves it both get a warning.
 - Spending is not limited by the recorded cash or bank balance.
 - Not included: paying fees online, booking grounds, equipment stock.

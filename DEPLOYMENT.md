@@ -90,6 +90,8 @@ npx wrangler r2 bucket lock add cop-backups-production --name keep-90-days --ret
 npx wrangler r2 bucket lifecycle add cop-backups-production --name delete-after-a-year --expire-days 365
 ```
 
+The bucket and its rules exist since 2026-12-24, with one copy made and restored by hand. What is left is the token and GitHub:
+
 In GitHub, create an environment named `backup` that allows only the `main` branch and has **no** required reviewer. Add the secret `CLOUDFLARE_API_TOKEN` and the variable `BACKUP_BUCKET` with the bucket's name. Run the workflow once by hand and check that the file is there.
 
 **10. Turn on alerts.** In the Cloudflare dashboard, under Notifications, add one for Worker errors and one for a queue backlog on `cop-outbox-dead-production`. The daily check also emails platform administrators.
