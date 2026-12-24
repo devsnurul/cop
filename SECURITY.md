@@ -37,13 +37,19 @@ See [ADR-0011](ADR/0011-api-keys-mobile-and-ai-access.md).
 - the key is not stopped or expired, and its owner is active and still a member
 - the organization is active, and the owner has 2FA if it requires that
 - the route is on the list in `credentials.ts`. Everything else refuses keys: approving, paying, distributing, roles, members, policies, documents, exports, keys and `/platform`.
-- the owner's permissions now, reduced to reading and, for `draft`, three kinds of request. Identity numbers are always hidden.
+- the owner's permissions now, reduced to reading and, for `draft`, three kinds of request. Identity numbers are always hidden, and so is what an applicant wrote in a membership request.
 
-A key may make 60 requests a minute. Whoever may suspend members can see and stop every key of the organization. Ending a membership stops its keys for good. Creating, stopping and refused use are logged, refused use at most once a minute for each key. A request drafted with a key records which key.
+**After a break-in.** A password reset, a cancelled email change, a 2FA reset, a deactivation and an administrator's "sign out everywhere" also end every key and connected app of that person, in every organization. An ordinary password change keeps them, and its notice says so. The person gets a notice when a key is created or an app is connected.
+
+A key may make 60 requests a minute. Unknown keys count against the caller's address. Whoever may suspend members can see and stop every key of the organization. Ending a membership stops its keys for good. Creating, stopping and refused use are logged, refused use at most once a minute for each key. A request drafted with a key records which key.
 
 **Mobile sign-in.** The code has 256 random bits, works once, lasts two minutes, ends when the browser signs out, and needs the PKCE secret (S256). Addresses must match `MOBILE_REDIRECT_URIS` exactly; it is empty, so this is off. The app's session keeps the browser's real 2FA and check times, so it is never more trusted than the browser was.
 
-**AI apps (OAuth 2.1).** The person must choose the organization and scope on our own page every time, after a recent check, and an app can't ask for that page to be skipped. Tokens work only at `/api/v1/mcp`, are stored as hashes and last one hour. A refresh token lasts 30 days and is replaced at each use; using an old one again ends the connection. A connection must be confirmed again after a year. The name an app shows is its own claim, so the page also shows where the person will be sent. Addresses that an app supplies for keys, logos or logout are dropped, because the server must not fetch them.
+**AI apps (OAuth 2.1).** The person must choose the organization and scope on our own page every time, after a recent check, and an app can't ask for that page to be skipped. Tokens work only at `/api/v1/mcp`, are stored as hashes and last one hour. A refresh token lasts 30 days and is replaced at each use; using an old one again ends the connection. A connection must be confirmed again after a year. The name an app shows is its own claim, so the page also shows where the person will be sent. The scheme is shown too when it is not a website. Errors before the decision are shown on our own page, never sent to the app's address, because anyone can register an address. Addresses that an app supplies for keys, logos or logout are dropped, because the server must not fetch them.
+
+**Registering an app is open to anyone, so it is limited:** 20 an hour for each address, 8 KB, and 100 apps that nobody has connected yet, which a database trigger enforces. They are deleted after an hour. If five or more addresses keep filling those places, new apps can't be added until up to an hour after they stop. Apps already connected keep working.
+
+**Addresses.** Limits count an IPv6 /64 network as one address, because one home or phone can use all of it.
 
 **AI tools and untrusted text.** Text typed by users can try to give an AI orders. Tools say that it is data. The real protection is that no tool can approve or pay, and that another person checks each draft.
 
@@ -192,7 +198,7 @@ Each organization connects its **own** merchant account, so members' money goes 
 
 | Situation | First step | Then |
 |---|---|---|
-| An account may be taken over | Suspend the membership (Members), or deactivate the user on the platform page | Read the audit log for that person. Reverse wrong entries, never edit them. |
+| An account may be taken over | Stop their keys and apps: sign them out everywhere on the platform page, which ends both, or deactivate the user there. In one organization, suspend the membership (Members), which blocks its keys. | Read the audit log for that person. Reverse wrong entries, never edit them. |
 | The daily check finds a problem | Suspend the organization on the platform page, so nothing moves | Compare with the last backup. A rule was bypassed, so check who used the Cloudflare account. |
 | A Cloudflare or GitHub token leaked | Revoke it there first | Create a new one, then review recent deployments and database queries. |
 | An API key leaked | Stop it in the organization's settings | Read the audit log for `api_key` and for `via` with that key. |

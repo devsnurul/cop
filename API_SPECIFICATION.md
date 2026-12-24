@@ -113,7 +113,7 @@ For platform administrators only. Any other signed-in person gets 404. Every cha
 | `/overview` | counts, sign-ups and active users for 30 days, storage, database size, messages, last daily check |
 | `/organizations` | list (`search`, `status`, `plan`), read, `status` (suspend or activate), `plan` |
 | `/plans` | list, create or replace by key |
-| `/users` | list (`search`, `status`), read, `status` (deactivate or reactivate), `end-sessions` |
+| `/users` | list (`search`, `status`), read, `status` (deactivate or reactivate), `end-sessions` (also ends keys and connected apps, and says how many) |
 | `/administrators` | list, add, remove |
 | `/announcements` | list, add for everyone or one organization, end |
 | `/audit-logs` | list (`action` prefix, `actorId`, `organizationId`, `result`, `from`, `to`) |

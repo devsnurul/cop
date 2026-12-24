@@ -115,7 +115,7 @@ export async function changePassword(
     emailInsert(env.DB, {
       to: session.email,
       subject: "Your password was changed",
-      text: "Your password was changed and your other devices were signed out. If this was not you, reset it now.",
+      text: "Your password was changed and your other devices were signed out. Your API keys and connected apps still work, and you can stop them in your organization's settings. If this was not you, reset your password now, which stops them too.",
     }),
   ]);
 }

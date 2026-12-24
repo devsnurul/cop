@@ -3,6 +3,7 @@ import { randomToken, sha256 } from "../../platform/crypto";
 import { emailInsert } from "../../platform/email";
 import { AppError } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
+import { CONNECTIONS_ENDED, endAllConnections } from "../api-access/service";
 import type { CurrentSession } from "./session";
 
 const WAIT_MS = 72 * 60 * 60 * 1000;
@@ -146,11 +147,12 @@ export async function applyDueRecoveries(db: D1Database) {
       db.prepare("DELETE FROM recovery_codes WHERE user_id = ?").bind(userId),
       db.prepare("DELETE FROM attempt_locks WHERE key = ?").bind(`mfa:${userId}`),
       db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
-      auditInsert(db, { requestId: "schedule", ip: null }, { action: "auth.mfa_reset", actorId: null, resourceType: "user", resourceId: userId }),
+      ...endAllConnections(db, userId),
+      auditInsert(db, { requestId: "schedule", ip: null }, { action: "auth.mfa_reset", actorId: null, resourceType: "user", resourceId: userId, metadata: CONNECTIONS_ENDED }),
       emailInsert(db, {
         to: email,
         subject: "Your 2FA was reset",
-        text: "Your 2FA was reset and every device was signed out. Sign in, and turn 2FA on again under My account to protect it.",
+        text: "Your 2FA was reset and every device was signed out. Your API keys and connected apps were stopped too. Sign in, and turn 2FA on again under My account to protect it.",
       }),
     ]);
   }

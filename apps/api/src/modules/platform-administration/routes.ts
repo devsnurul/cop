@@ -42,8 +42,9 @@ const readOne = <const P extends string, R extends z.ZodType>(path: P, summary: 
 const readPage = <const P extends string, Q extends z.ZodObject, R extends z.ZodType>(path: P, summary: string, query: Q, item: R) =>
   createRoute({ method: "get", path, summary, middleware: requirePlatformAdmin, request: { query }, responses: respondsPage(item) });
 /** Changes the record with this ID. */
-const change = <const P extends string, B extends z.ZodType>(path: P, summary: string, body: B) =>
-  createRoute({ method: "post", path, summary, middleware: requirePlatformAdminRecentCheck, request: { params, ...jsonBody(body) }, responses: responds(contracts.doneSchema) });
+const changeWith = <const P extends string, B extends z.ZodType, R extends z.ZodType>(path: P, summary: string, body: B, data: R) =>
+  createRoute({ method: "post", path, summary, middleware: requirePlatformAdminRecentCheck, request: { params, ...jsonBody(body) }, responses: responds(data) });
+const change = <const P extends string, B extends z.ZodType>(path: P, summary: string, body: B) => changeWith(path, summary, body, contracts.doneSchema);
 const add = <const P extends string, B extends z.ZodType, R extends z.ZodType>(path: P, summary: string, body: B, data: R) =>
   createRoute({ method: "post", path, summary, middleware: requirePlatformAdminRecentCheck, request: jsonBody(body), responses: responds(data) });
 /** Stops something, with nothing to fill in. */
@@ -108,10 +109,9 @@ const users = new OpenAPIHono<AppEnv>({ defaultHook })
     await people.setUserStatus(...by(c), c.req.valid("param").id, c.req.valid("json"));
     return reply(c, done);
   })
-  .openapi(change("/platform/users/{id}/end-sessions", "Sign a user out everywhere", contracts.reasonSchema), async (c) => {
-    await people.endSessions(...by(c), c.req.valid("param").id, c.req.valid("json").reason);
-    return reply(c, done);
-  })
+  .openapi(changeWith("/platform/users/{id}/end-sessions", "Sign a user out everywhere, and stop their API keys and connected apps", contracts.reasonSchema, contracts.signedOutSchema), async (c) =>
+    reply(c, { ...done, ...(await people.endSessions(...by(c), c.req.valid("param").id, c.req.valid("json").reason)) }),
+  )
   .openapi(read("/platform/administrators", "Platform administrators", z.array(contracts.platformAdministratorSchema)), async (c) =>
     reply(c, await people.listAdministrators(c.env.DB)),
   )

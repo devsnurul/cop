@@ -1,5 +1,4 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { requestId, type RequestIdVariables } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
@@ -25,6 +24,7 @@ import { reporting } from "./modules/reporting/routes";
 import { ownership } from "./modules/ownership/routes";
 import { describeApi } from "./platform/api-document";
 import { AppError, brokenRule, errorBody } from "./platform/errors";
+import { limitBody } from "./platform/limits";
 import { errorFields, log } from "./platform/log";
 import { defaultHook } from "./platform/validation";
 
@@ -55,9 +55,7 @@ export function createApp() {
     });
   });
   app.use(readCredential);
-  const limit = (maxSize: number) =>
-    bodyLimit({ maxSize, onError: (c) => c.json(errorBody(String(c.get("requestId")), "BODY_TOO_LARGE", "The request is too large."), 413) });
-  const [json, upload] = [limit(MAX_JSON_BYTES), limit(MAX_FILE_BYTES + MAX_JSON_BYTES)];
+  const [json, upload] = [limitBody(MAX_JSON_BYTES), limitBody(MAX_FILE_BYTES + MAX_JSON_BYTES)];
   const isUpload = (type: string | undefined) => type?.startsWith("multipart/form-data") ?? false;
   app.use((c, next) => (isUpload(c.req.header("content-type")) ? upload : json)(c, next));
 

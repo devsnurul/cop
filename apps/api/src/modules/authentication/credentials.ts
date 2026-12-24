@@ -5,6 +5,7 @@ import type { AppEnv } from "../../app";
 import { auditInsert } from "../../platform/audit";
 import { sha256 } from "../../platform/crypto";
 import { AppError } from "../../platform/errors";
+import { limitAddress, tooManyRequests } from "../../platform/limits";
 import type { CurrentSession } from "./session";
 
 export const KEY_PREFIX = "jvk_";
@@ -106,10 +107,14 @@ async function resolve(c: Context<AppEnv>, token: string, kind: keyof typeof KIN
   const { DB: db, APP_URL } = c.env;
   const hash = await sha256(kind === "api_key" ? token : token.slice(APP_TOKEN_PREFIX.length));
   // Counted before the database is read, so a script that ignores refusals costs nothing.
-  if (!(await c.env.KEY_LIMIT.limit({ key: hash })).success) throw new AppError(429, "TOO_MANY_REQUESTS", "Too many requests. Wait a minute and try again.");
+  if (!(await c.env.KEY_LIMIT.limit({ key: hash })).success) throw tooManyRequests();
   const { table, find } = KINDS[kind];
   const row = await find(db, hash, `${APP_URL}${MCP_PATH}`).first<Row>();
-  if (!row) throw invalid();
+  if (!row) {
+    // Each guess has its own key, so the limit above never stops guessing.
+    await limitAddress(c);
+    throw invalid();
+  }
 
   const label = `${kind}:${row.id}`;
   const now = Date.now();

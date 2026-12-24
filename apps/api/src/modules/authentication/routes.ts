@@ -4,6 +4,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import type { AppEnv } from "../../app";
 import { canEmail } from "../../platform/email";
 import { AppError } from "../../platform/errors";
+import { limitAddress } from "../../platform/limits";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import * as emailChange from "./email-change";
@@ -15,12 +16,8 @@ import { auditContext, copyCookies, getAuth, requireRecentCheck, requireSession,
 const done = { done: true as const };
 const reply = <T>(c: Context<AppEnv>, data: T) => c.json({ data, meta: { requestId: c.get("requestId") } }, 200);
 
-// Approximate, per location. The exact limits are the attempt counts in the database.
 export const limitByIp: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const ip = c.req.header("cf-connecting-ip");
-  if (ip && !(await c.env.AUTH_LIMIT.limit({ key: ip })).success) {
-    throw new AppError(429, "TOO_MANY_REQUESTS", "Too many requests. Wait a minute and try again.");
-  }
+  await limitAddress(c);
   await next();
 };
 

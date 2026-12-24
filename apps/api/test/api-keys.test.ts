@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
-import { all, Client, keyLimit, signedIn, withToken } from "./client";
+import { all, Client, keyLimit, signedIn, testEnv, withToken } from "./client";
 import { openFund, taka } from "./fund";
 import type { Person } from "./organization";
 
@@ -61,6 +61,37 @@ describe("which routes a key may use", () => {
     const [event] = await all("SELECT metadata_json FROM audit_events WHERE resource_id = ? AND action = 'approval.requested'", made.data.id);
     expect(JSON.parse(String(event?.metadata_json))).toMatchObject({ via: `api_key:${id}` });
     expect((await f.o.decide(f.approver, made.data.id)).data.status).toBe("approved");
+  });
+
+  it("leaves out what an applicant wrote, which the owner still sees on the website", async () => {
+    const applicant = await signedIn();
+    await applicant.client.post("/membership-applications", { slug: f.o.slug, message: "My private story" });
+    const { use } = await newKey(f.asker);
+    const read = async (from: { get(path: string): Promise<{ text: string }> }) => {
+      const { text } = await from.get(`${f.o.root}/approvals`);
+      return { text, request: (JSON.parse(text) as { data: { operation: string; payload: object }[] }).data.find((r) => r.operation === "membership_application") };
+    };
+    expect((await read(f.asker.client)).text).toContain("My private story");
+    const byKey = await read(use);
+    expect(byKey.request?.payload).toEqual({});
+    expect(byKey.text).not.toContain("My private story");
+  });
+
+  it("counts unknown keys against the caller's address", async () => {
+    const counted: string[] = [];
+    const real = testEnv.AUTH_LIMIT;
+    testEnv.AUTH_LIMIT = { limit: ({ key }: { key: string }) => { counted.push(key); return Promise.resolve({ success: counted.length <= 2 }); } };
+    try {
+      const guess = (key: string) => withToken(key).call("GET", "/organizations", undefined, { "cf-connecting-ip": "2001:db8:1:2::9" });
+      const codes = [];
+      for (let i = 0; i < 3; i++) codes.push((await guess(`jvk_guess${String(i)}`)).code);
+      expect(codes).toEqual(["INVALID_CREDENTIAL", "INVALID_CREDENTIAL", "TOO_MANY_REQUESTS"]);
+      expect(counted).toEqual(Array(3).fill("2001:db8:1:2"));
+      const { key } = await newKey(f.asker);
+      expect((await guess(key)).status).toBe(200); // A real key is not slowed down by its neighbours.
+    } finally {
+      testEnv.AUTH_LIMIT = real;
+    }
   });
 
   it("lists only its own organization, and answers 404 for another one its owner belongs to", async () => {

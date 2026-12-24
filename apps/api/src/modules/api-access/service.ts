@@ -2,6 +2,7 @@ import type { ApiKey, apiKeyInputSchema, ConnectedApp } from "@cop/contracts";
 import type { z } from "zod";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { randomToken, sha256 } from "../../platform/crypto";
+import { emailInsert } from "../../platform/email";
 import { AppError } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
 import { CONSENT_MS, KEY_PREFIX } from "../authentication/credentials";
@@ -15,7 +16,10 @@ const isoOrNull = (time: number | null) => (time === null ? null : iso(time));
 /** Who may suspend a member may also see and stop that member's keys and apps. Everyone else has only their own. */
 const seesAll = (access: Access) => (decide(access, "member.update").allowed ? 1 : 0);
 
-export async function createKey(db: D1Database, ctx: AuditContext, access: Access, input: z.output<typeof apiKeyInputSchema>) {
+export const organizationName = async (db: D1Database, orgId: string) =>
+  (await db.prepare("SELECT name FROM organizations WHERE id = ?").bind(orgId).first<string>("name")) ?? "";
+
+export async function createKey(db: D1Database, ctx: AuditContext, access: Access, owner: { email: string }, input: z.output<typeof apiKeyInputSchema>) {
   const id = crypto.randomUUID();
   const key = `${KEY_PREFIX}${randomToken()}`;
   const prefix = key.slice(0, KEY_PREFIX.length + 6);
@@ -26,6 +30,10 @@ export async function createKey(db: D1Database, ctx: AuditContext, access: Acces
       .prepare("INSERT INTO api_keys (org_id, id, user_id, name, key_hash, prefix, scope, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(access.orgId, id, access.userId, input.name, await sha256(key), prefix, input.scope, Date.parse(input.expiresAt), now),
     auditInsert(db, ctx, { action: "api_key.created", actorId: access.userId, orgId: access.orgId, resourceType: "api_key", resourceId: id, metadata: { ...input, prefix } }),
+    emailInsert(db, {
+      to: owner.email, subject: "An API key was created",
+      text: `The API key "${input.name}" was created for your account in ${await organizationName(db, access.orgId)}. If this was not you, stop it in the organization's settings and secure the account you sign in with.`,
+    }),
   ]);
   if (!saved) throw new AppError(409, "TOO_MANY_KEYS", `You already have ${MAX_KEYS} keys here. Stop one you no longer use.`);
   return { id, key };
@@ -87,6 +95,14 @@ export async function removeApp(db: D1Database, ctx: AuditContext, access: Acces
   ]);
   if (!saved) throw new AppError(404, "NOT_FOUND", "Not found.");
 }
+
+/** When someone may have used this person's account. The owner makes new keys and connects the apps again. The first and last statements count keys and apps. */
+export const endAllConnections = (db: D1Database, userId: string) => [
+  db.prepare("UPDATE api_keys SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL AND expires_at > ?1").bind(Date.now(), userId),
+  ...["oauth_access_tokens", "oauth_refresh_tokens", "oauth_consents"].map((table) => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
+];
+/** Goes in the audit record of whatever ended them. */
+export const CONNECTIONS_ENDED = { keysAndAppsEnded: true };
 
 /** When a membership ends. Someone who rejoins later must not find old keys working again. */
 export const endConnections = (db: D1Database, orgId: string, membershipId: string) => {

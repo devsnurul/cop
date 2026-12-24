@@ -47,7 +47,7 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 | `plans` | key, name, max_members, max_funds, max_storage_bytes, active, price (poisha, may be null). Never deleted. |
 | `invitations` (org) | token_hash (unique), role_id, max_uses, uses, expires_at, revoked_at, created_by |
 | `api_keys` (org) | user_id, name, key_hash (unique), prefix, scope (`read`/`draft`), expires_at, last_used_at, refused_at, revoked_at. The two use times change at most once a minute. |
-| `oauth_clients` | AI apps that registered themselves. Deleted after a day if nobody connected them. |
+| `oauth_clients` | AI apps that registered themselves. Deleted after an hour if nobody connected them, and a trigger allows at most 100 of those. |
 | `oauth_consents` (org) | client_id, user_id, scopes, last_used_at; one per app, person and organization. Deleting it stops the app's tokens. |
 | `oauth_access_tokens`, `oauth_refresh_tokens` (org) | client_id, user_id, token_hash (unique), scopes, resources, expires_at |
 | `oauth_resources`, `oauth_client_resources` | what a token may be used for. Only the MCP address. |

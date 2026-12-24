@@ -95,6 +95,35 @@ describe("connecting", () => {
     expect((await all("SELECT metadata_json FROM audit_events WHERE action = 'connected_app.connected' AND org_id = ?", o.org))[0]?.metadata_json).toContain("Claude");
   });
 
+  it("shows the scheme of an address that is not a website, so it can't pass for one", async () => {
+    for (const [uri, shown] of [
+      ["web+evil://claude.ai/cb", "web+evil://claude.ai"], ["evil://localhost/cb", "evil://localhost"], ["com.example.app:/cb", "com.example.app:"],
+      ["http://localhost:5555/cb", "localhost:5555"], ["https://claude.ai/cb", "claude.ai"],
+    ] as const) {
+      const { query } = await open(owner.client, await register({ redirect_uris: [uri] }), { redirect_uri: uri });
+      expect((await owner.client.post("/auth/connect/view", { query })).data.redirectHost).toBe(shown);
+    }
+  });
+
+  it("never sends someone to the app's address before a decision, not even with an error", async () => {
+    const clientId = await register();
+    for (const bad of [{ scope: "everything" }, { code_challenge_method: "plain" }, { code_challenge: "" }, { resource: "https://other.example" }, { response_type: "token" }, { claims: "{}" }]) {
+      for (const browser of [new Client(), owner.client]) {
+        const { location } = await open(browser, clientId, bad);
+        expect([bad, location.origin + location.pathname, location.searchParams.get("request_error")]).toEqual([bad, `${env.APP_URL}/connect`, expect.stringMatching(/^[a-z_]+$/)]);
+      }
+    }
+    expect((await open(new Client(), "unknown")).location.search).toBe("?request_error=invalid_client");
+  });
+
+  it("tells the person that an app was connected", async () => {
+    const person = await withMfa();
+    const mine = await openOrganization(person, "Savers");
+    await connect(person, "read", mine.org);
+    const sent = (await all("SELECT payload_json FROM outbox WHERE topic = 'email.send'")).map((r) => JSON.parse(String(r.payload_json)) as { to: string; subject: string; text: string });
+    expect(sent.find((n) => n.to === person.email && n.subject === "An app was connected")?.text).toMatch(/"Claude".*Savers/);
+  });
+
   it("asks again every time, whatever the app sends, and never gives a code without a decision", async () => {
     const { clientId } = await connect(owner);
     for (const prompt of ["none", "login", ""]) {
@@ -184,7 +213,7 @@ describe("tokens", () => {
 it("cleans up apps that nobody connected, and keeps the others", async () => {
   const { clientId } = await connect(owner);
   const unused = await register();
-  await env.DB.prepare("UPDATE oauth_clients SET created_at = 1").run();
+  await env.DB.prepare("UPDATE oauth_clients SET created_at = ?").bind(Date.now() - 3_601_000).run();
   await cleanUp(env.DB);
   const left = (await all("SELECT client_id FROM oauth_clients")).map((c) => c.client_id);
   expect(left).toContain(clientId);

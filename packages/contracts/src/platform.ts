@@ -69,6 +69,8 @@ export const platformUserDetailsSchema = platformUserSchema.omit({ organizations
 export const platformUserStatusSchema = z.object({ status: userStatus, reason });
 
 export const platformAdministratorSchema = z.object({ userId: z.string(), name: z.string(), email: z.string(), status: userStatus, mfaEnabled: z.boolean(), since: z.iso.datetime() });
+/** Signing someone out everywhere also ends their API keys and connected AI apps, in every organization. */
+export const signedOutSchema = z.object({ done: z.literal(true), keysEnded: z.number().int(), appsEnded: z.number().int() });
 export const platformAdministratorInputSchema = z.object({ userId: z.string().max(64), reason });
 
 export const platformAuditQuerySchema = pageQuerySchema.extend({

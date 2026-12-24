@@ -3,6 +3,7 @@ import { randomToken, sha256 } from "../../platform/crypto";
 import { emailInsert, sendEmail } from "../../platform/email";
 import { AppError } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
+import { CONNECTIONS_ENDED, endAllConnections } from "../api-access/service";
 import type { CurrentSession } from "./session";
 
 const WAIT_MS = 72 * 60 * 60 * 1000;
@@ -53,16 +54,22 @@ export async function confirmEmailChange(db: D1Database, token: string) {
 
 export async function cancelEmailChange(db: D1Database, ctx: AuditContext, token: string) {
   const change = await db
-    .prepare("SELECT id, user_id FROM email_changes WHERE cancel_hash = ? AND status = 'pending'")
+    .prepare("SELECT id, user_id, old_email FROM email_changes WHERE cancel_hash = ? AND status = 'pending'")
     .bind(await sha256(token))
-    .first<{ id: string; user_id: string }>();
+    .first<{ id: string; user_id: string; old_email: string }>();
   const cancelled =
     change !== null &&
     (await runGuarded(db, [
       guard(db, "EXISTS (SELECT 1 FROM email_changes WHERE id = ? AND status = 'pending')", change.id),
       db.prepare("UPDATE email_changes SET status = 'cancelled' WHERE id = ?").bind(change.id),
       db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(change.user_id),
-      auditInsert(db, ctx, { action: "auth.email_change_cancelled", actorId: null, resourceType: "user", resourceId: change.user_id }),
+      ...endAllConnections(db, change.user_id),
+      auditInsert(db, ctx, { action: "auth.email_change_cancelled", actorId: null, resourceType: "user", resourceId: change.user_id, metadata: CONNECTIONS_ENDED }),
+      emailInsert(db, {
+        to: change.old_email,
+        subject: "Your email change was cancelled",
+        text: "Your email stays the same and every device was signed out. Your API keys and connected apps were stopped too. If you did not ask for the change, reset your password.",
+      }),
     ]));
   if (!cancelled) throw invalidLink();
 }

@@ -4,6 +4,7 @@ import { auditInsert, type AuditContext } from "../../platform/audit";
 import { AppError } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
 import { pageStart, toPage } from "../../platform/paging";
+import { CONNECTIONS_ENDED, endAllConnections } from "../api-access/service";
 import { iso, isoOrNull } from "./service";
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Not found.");
@@ -11,8 +12,8 @@ const lastAdministrator = () => new AppError(409, "LAST_ADMINISTRATOR", "The pla
 /** Part of the batch, so two administrators cannot remove each other at the same moment. ?1 is the person affected. */
 const ANOTHER_ADMINISTRATOR = "EXISTS (SELECT 1 FROM platform_admins a JOIN users u ON u.id = a.user_id AND u.status = 'active' WHERE a.user_id <> ?1)";
 
-const auditUser = (db: D1Database, ctx: AuditContext, actorId: string, userId: string, action: string, reason: string) =>
-  auditInsert(db, ctx, { action, actorId, resourceType: "user", resourceId: userId, metadata: { reason } });
+const auditUser = (db: D1Database, ctx: AuditContext, actorId: string, userId: string, action: string, reason: string, more: object = {}) =>
+  auditInsert(db, ctx, { action, actorId, resourceType: "user", resourceId: userId, metadata: { reason, ...more } });
 
 type Status = "active" | "deactivated";
 type UserRow = { id: string; name: string; email: string; status: Status; created_at: number; mfa: number; admin: number; last: number | null };
@@ -76,18 +77,20 @@ export async function setUserStatus(db: D1Database, ctx: AuditContext, actorId: 
   const saved = await runGuarded(db, [
     guard(db, `?2 = 'active' OR ${ANOTHER_ADMINISTRATOR}`, id, status),
     db.prepare("UPDATE users SET status = ?, updated_at = ? WHERE id = ?").bind(status, Date.now(), id),
-    ...(status === "deactivated" ? [db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id)] : []),
-    auditUser(db, ctx, actorId, id, `platform.user_${status === "active" ? "reactivated" : "deactivated"}`, reason),
+    ...(status === "deactivated" ? [db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id), ...endAllConnections(db, id)] : []),
+    auditUser(db, ctx, actorId, id, `platform.user_${status === "active" ? "reactivated" : "deactivated"}`, reason, status === "deactivated" ? CONNECTIONS_ENDED : {}),
   ]);
   if (!saved) throw lastAdministrator();
 }
 
 export async function endSessions(db: D1Database, ctx: AuditContext, actorId: string, id: string, reason: string) {
   await findStatus(db, id);
-  await db.batch([
+  const [keys, , , apps] = await db.batch([
+    ...endAllConnections(db, id),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
-    auditUser(db, ctx, actorId, id, "platform.user_signed_out", reason),
+    auditUser(db, ctx, actorId, id, "platform.user_signed_out", reason, CONNECTIONS_ENDED),
   ]);
+  return { keysEnded: keys?.meta.changes ?? 0, appsEnded: apps?.meta.changes ?? 0 };
 }
 
 export async function listAdministrators(db: D1Database) {

@@ -22,4 +22,4 @@ Status: accepted, 2026-12-24
 - The OAuth plugin is built once when the Worker starts. Building it for each request took more than the free plan's 10 ms.
 - An AI that reads names and notes can be misled by text a user typed. It can still only read, or draft something a person checks.
 - Tokens are bound to `APP_URL`. When the hostname changes, AI apps must connect again. API keys keep working at the new address.
-- Anyone can register an app. That gives it nothing, and unused ones are deleted after a day.
+- Anyone can register an app. That gives it nothing, and unused ones are limited in number and deleted after an hour.

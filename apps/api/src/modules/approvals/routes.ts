@@ -29,7 +29,9 @@ export const approvals = new OpenAPIHono<AppEnv>({ defaultHook })
       const access = c.get("access");
       // A key has no permission to approve, but it may show what waits for its owner.
       const rules = c.get("credential") ? await loadRules(c.env.DB, access.orgId, access.membershipId) : access.rules;
-      return reply(c, await service.listRequests(c.env.DB, { ...access, rules }, c.req.valid("query").status));
+      const requests = await service.listRequests(c.env.DB, { ...access, rules }, c.req.valid("query").status);
+      // What applicants wrote about themselves is for the people who decide, not for scripts and AI apps.
+      return reply(c, c.get("credential") ? requests.map((r) => (r.operation === "membership_application" ? { ...r, payload: {} } : r)) : requests);
     },
   )
   .openapi(write(`${base}/{id}/decide`, "Approve or reject", one, contracts.decisionSchema, contracts.decisionResultSchema), async (c) =>

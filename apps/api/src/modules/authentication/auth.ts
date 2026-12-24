@@ -9,6 +9,7 @@ import { canEmail, emailInsert, sendEmail } from "../../platform/email";
 import { guard, runGuarded } from "../../platform/guard";
 import { errorFields, log } from "../../platform/log";
 import * as schema from "../../platform/schema";
+import { CONNECTIONS_ENDED, endAllConnections } from "../api-access/service";
 import { hashPassword, verifyPassword } from "./password";
 import { oauthServer } from "./oauth-server";
 import { hashSessionTokens } from "./token-adapter";
@@ -112,11 +113,12 @@ export function createAuth(env: Env, deps: Deps) {
         }),
       onPasswordReset: async ({ user }) => {
         await env.DB.batch([
-          audit("auth.password_reset", user.id),
+          ...endAllConnections(env.DB, user.id),
+          audit("auth.password_reset", user.id, CONNECTIONS_ENDED),
           emailInsert(env.DB, {
             to: user.email,
             subject: "Your password was changed",
-            text: "Your password was reset and every device was signed out. If this was not you, reset it again and contact support.",
+            text: "Your password was reset and every device was signed out. Your API keys and connected apps were stopped too. If this was not you, reset it again and contact support.",
           }),
         ]);
       },

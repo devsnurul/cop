@@ -99,6 +99,13 @@
       "when": 1798098523415,
       "tag": "0013_api_access",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798102898604,
+      "tag": "0014_app_registration_limit",
+      "breakpoints": true
     }
   ]
 }

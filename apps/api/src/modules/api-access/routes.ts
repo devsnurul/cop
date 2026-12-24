@@ -2,6 +2,7 @@ import * as contracts from "@cop/contracts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { AppEnv } from "../../app";
+import { limitBody } from "../../platform/limits";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import { AUTH_PATH } from "../authentication/auth";
@@ -29,7 +30,7 @@ const connections = new OpenAPIHono<AppEnv>({ defaultHook })
   )
   .openapi(
     createRoute({ method: "post", path: keys, summary: "Create an API key. The key is shown only in this answer", middleware: requireMemberRecentCheck, request: { params: org, ...jsonBody(contracts.apiKeyInputSchema) }, responses: responds(contracts.apiKeyCreatedSchema) }),
-    async (c) => reply(c, await service.createKey(c.env.DB, auditContext(c), c.get("access"), c.req.valid("json"))),
+    async (c) => reply(c, await service.createKey(c.env.DB, auditContext(c), c.get("access"), c.get("session"), c.req.valid("json"))),
   )
   .openapi(
     createRoute({ method: "post", path: `${keys}/{id}/revoke`, summary: "Stop an API key at once", middleware: requireMember, request: { params: one }, responses: responds(doneSchema) }),
@@ -73,12 +74,15 @@ const mobile = new OpenAPIHono<AppEnv>({ defaultHook })
 // OAuth 2.1 for AI apps. These follow the OAuth standards, not this API's own shapes. No other address of the library is exposed.
 const oauth = new OpenAPIHono<AppEnv>();
 const oauthPath = "/auth/oauth2";
+// These requests are always small. Without this, one that calls itself an upload could be as large as a file.
+oauth.use(`${oauthPath}/*`, limitBody(8 * 1024));
 oauth.get(`${oauthPath}/authorize`, limitByIp, connect.authorize);
 oauth.post(`${oauthPath}/token`, limitByIp, (c) => connect.forward(c));
 oauth.post(`${oauthPath}/revoke`, limitByIp, (c) => connect.forward(c));
 oauth.post(`${oauthPath}/register`, limitByIp, async (c) => {
-  const input = connect.registrationSchema.safeParse(await c.req.json().catch(() => null));
-  if (!input.success) return c.json({ error: "invalid_client_metadata", error_description: "Send redirect_uris, and use none, client_secret_post or client_secret_basic." }, 400);
+  const isJson = /^application\/json\b/i.test(c.req.header("content-type") ?? "");
+  const input = connect.registrationSchema.safeParse(isJson ? await c.req.json().catch(() => null) : null);
+  if (!input.success) return c.json({ error: "invalid_client_metadata", error_description: "Send JSON with 1 to 5 redirect_uris of at most 200 characters, and use none, client_secret_post or client_secret_basic." }, 400);
   return connect.register(c, input.data);
 });
 
