@@ -20,6 +20,7 @@ Each deployed environment has its own Workers, D1 database, R2 buckets, queues a
 | `.github/workflows/ci.yml` | Every pull request, and before every deployment | Types, lint, tests, rule tests, both builds, migration check |
 | `.github/workflows/deploy.yml` | Merge to `main` | Checks, then deploys to **staging** |
 | `.github/workflows/deploy.yml` | "Run workflow" on `main` | Checks, then deploys to **production**. Refused unless the same commit already reached staging. |
+| `.github/workflows/mobile.yml` | A change in the phone app, or a tag `mobile-v*` | Builds the app and starts it on an emulator and a simulator. For a tag it publishes the unsigned files. The owner signs the `.apk` ([how](apps/mobile/README.md)) and puts it in the bucket `cop-downloads-production` as `joint-venture.apk`. |
 | `.github/workflows/backup.yml` | Every night, or by hand | Copies the production database to a locked bucket |
 
 Each deployment records the database restore point, applies migrations, deploys the API, deploys the web app, then calls the health check. It stops at the first failure.

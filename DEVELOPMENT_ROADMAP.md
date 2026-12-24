@@ -184,6 +184,14 @@ Importing opening balances came with v1.5.0.
 - [x] "No messages" for each person, and one message for a family that shares a number
 - [x] Released to https://jointventure.space (2026-12-25)
 
+### v1.8.0, the phone app and pages people can find
+
+- [x] App for Android and iPhone in `apps/mobile`, with sign-in in the phone's browser
+- [x] Android file on the website, and an install page for every device
+- [x] Guides for investment groups, clubs and somitis, two of them in Bangla, from keyword research (`docs/marketing`)
+- [ ] Privacy page and account deletion, which both stores need
+- [ ] Google Play and App Store (developer accounts), push notifications (Firebase)
+
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 
 ## Needed from the owner
