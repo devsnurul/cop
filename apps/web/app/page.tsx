@@ -63,7 +63,7 @@ export default function Home() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED).replaceAll("<", "\\u003c") }} />
       <main>
-        <div data-theme="dark" className="stage text-foreground">
+        <div className="stage text-foreground">
           <header className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-4 sm:px-8">
             <Link href="/"><Logo /></Link>
             <nav aria-label="Page" className="text-muted-foreground ml-auto flex gap-6 pr-4 text-sm max-md:hidden">
@@ -73,6 +73,7 @@ export default function Home() {
               <a href="#questions" className="hover:text-foreground">Questions</a>
             </nav>
             <Button asChild variant="ghost" className="max-md:ml-auto"><Link href="/login" prefetch={false}>Sign in</Link></Button>
+            <ThemeButton />
           </header>
           <div className="mx-auto max-w-6xl px-4 pt-12 pb-24 sm:px-8 sm:pt-20 sm:pb-32">
             <div className="grid items-end gap-6 lg:grid-cols-[3fr_2fr] lg:gap-16">
@@ -161,7 +162,7 @@ export default function Home() {
           </section>
         </div>
 
-        <section data-theme="dark" aria-labelledby="start" className="stage text-foreground relative overflow-hidden">
+        <section aria-labelledby="start" className="stage text-foreground relative overflow-hidden">
           <Mark className="absolute top-1/2 -right-16 h-[28rem] -translate-y-1/2 opacity-15 max-md:hidden" />
           <div className="relative mx-auto max-w-6xl space-y-8 px-4 py-20 sm:px-8 sm:py-28">
             <h2 id="start" className="max-w-xl text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">Try it with your own group.</h2>
@@ -171,7 +172,6 @@ export default function Home() {
       </main>
       <footer className="text-muted-foreground mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 py-6 text-sm sm:px-8">
         <p>{SITE_NAME} keeps records. It does not hold money, and it is not a bank or an investment adviser.</p>
-        <ThemeButton />
       </footer>
     </>
   );

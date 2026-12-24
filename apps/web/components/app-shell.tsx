@@ -11,7 +11,7 @@ import { Announcements } from "@/components/announcements";
 import { Initial, Logo, Mark } from "@/components/brand";
 import { CommandPalette } from "@/components/command-palette";
 import { Notice } from "@/components/notice";
-import { currentTheme, setTheme, THEMES, type Theme } from "@/components/theme";
+import { currentTheme, setTheme, ThemeButton, THEMES, type Theme } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callApi, openPage } from "@/lib/api";
@@ -141,6 +141,7 @@ export function AppShell({ me, title, children }: { me: Me | undefined; title: s
               <NotificationBell />
             </>
           )}
+          <ThemeButton />
           <UserMenu me={me} />
         </header>
         {me && <Announcements />}

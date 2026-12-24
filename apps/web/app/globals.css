@@ -29,7 +29,6 @@
   --chart-2: #f16d28;
 }
 
-/* Also works on a part of a page, such as the top of the landing page. */
 [data-theme="dark"] {
   color-scheme: dark;
   --background: oklch(0.17 0.01 170);
@@ -52,8 +51,15 @@
   --chart-2: #e76624;
 }
 
-/* The dark parts of the landing page and the side of the sign-in pages. */
+/* The green parts of the landing page and the side of the sign-in pages. */
 .stage {
+  --background: oklch(0.945 0.026 167);
+  --muted-foreground: oklch(0.44 0.025 170);
+  --accent: oklch(0.89 0.04 167);
+  --border: oklch(0.84 0.03 167);
+  background: linear-gradient(oklch(0.905 0.05 166), var(--background) 65%);
+}
+[data-theme="dark"] .stage {
   --background: oklch(0.235 0.036 172);
   --muted-foreground: oklch(0.77 0.02 170);
   --accent: oklch(0.34 0.045 171);

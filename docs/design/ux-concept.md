@@ -41,7 +41,7 @@ The logo options are in [logo-options.png](logo-options.png). A was chosen: it s
 | Numbers | `tabular-nums` always. Right-aligned in tables. |
 | Spacing | Steps of 4. 24 between cards, 24 inside a card (16 on phones). |
 | Colour | Pine green for the one main action and for "you are here". Grays lean slightly green. Red only for errors and what can't be undone, amber for waiting, green for approved. |
-| Dark parts | `.stage` with `data-theme="dark"`: landing opening, closing, and sign-in side. |
+| Green parts | `.stage`: landing opening, closing, and sign-in side. Light or dark, like the rest of the page. |
 | Depth | Fine borders, a lit top edge on cards. Shadows only for things that float. |
 | Motion | 160 to 400 ms, once, to show where something came from. Off with "reduce motion". |
 | Corners | 6 controls, 8 rows, 12 cards |
