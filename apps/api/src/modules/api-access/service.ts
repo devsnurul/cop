@@ -19,22 +19,28 @@ const seesAll = (access: Access) => (decide(access, "member.update").allowed ? 1
 export const organizationName = async (db: D1Database, orgId: string) =>
   (await db.prepare("SELECT name FROM organizations WHERE id = ?").bind(orgId).first<string>("name")) ?? "";
 
-export async function createKey(db: D1Database, ctx: AuditContext, access: Access, owner: { email: string }, input: z.output<typeof apiKeyInputSchema>) {
+/** Ending every session is how an account is recovered. Checked in the same batch, so nothing made at that moment stays behind. */
+export const SIGNED_IN = "EXISTS (SELECT 1 FROM sessions WHERE id = ? AND user_id = ?)";
+export const signedOut = () => new AppError(401, "UNAUTHENTICATED", "Please sign in.");
+
+export async function createKey(db: D1Database, ctx: AuditContext, access: Access, session: { id: string; email: string }, input: z.output<typeof apiKeyInputSchema>) {
   const id = crypto.randomUUID();
   const key = `${KEY_PREFIX}${randomToken()}`;
   const prefix = key.slice(0, KEY_PREFIX.length + 6);
   const now = Date.now();
   const saved = await runGuarded(db, [
+    guard(db, SIGNED_IN, session.id, access.userId),
     guard(db, "(SELECT COUNT(*) FROM api_keys WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?) < ?", access.orgId, access.userId, now, MAX_KEYS),
     db
       .prepare("INSERT INTO api_keys (org_id, id, user_id, name, key_hash, prefix, scope, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(access.orgId, id, access.userId, input.name, await sha256(key), prefix, input.scope, Date.parse(input.expiresAt), now),
     auditInsert(db, ctx, { action: "api_key.created", actorId: access.userId, orgId: access.orgId, resourceType: "api_key", resourceId: id, metadata: { ...input, prefix } }),
     emailInsert(db, {
-      to: owner.email, subject: "An API key was created",
-      text: `The API key "${input.name}" was created for your account in ${await organizationName(db, access.orgId)}. If this was not you, stop it in the organization's settings and secure the account you sign in with.`,
+      to: session.email, subject: "An API key was created",
+      text: `An API key that starts with ${prefix} was created for your account in ${await organizationName(db, access.orgId)}. If this was not you, stop it in the organization's settings and secure the account you sign in with.`,
     }),
   ]);
+  if (!saved && !(await db.prepare(`SELECT 1 WHERE ${SIGNED_IN}`).bind(session.id, access.userId).first())) throw signedOut();
   if (!saved) throw new AppError(409, "TOO_MANY_KEYS", `You already have ${MAX_KEYS} keys here. Stop one you no longer use.`);
   return { id, key };
 }
@@ -79,7 +85,7 @@ export async function listApps(db: D1Database, access: Access): Promise<Connecte
 }
 
 /** ?1 is the organization, and `consents` picks the rows of oauth_consents. Tokens first, because they are found through the consent. */
-const removeConsents = (db: D1Database, consents: string, ...values: unknown[]) =>
+export const removeConsents = (db: D1Database, consents: string, ...values: unknown[]) =>
   [
     ...["oauth_access_tokens", "oauth_refresh_tokens"].map(
       (table) => `DELETE FROM ${table} WHERE org_id = ?1 AND (client_id, user_id) IN (SELECT client_id, user_id FROM oauth_consents WHERE org_id = ?1 AND ${consents})`,

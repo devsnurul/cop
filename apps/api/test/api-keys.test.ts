@@ -77,7 +77,13 @@ describe("which routes a key may use", () => {
     expect(byKey.text).not.toContain("My private story");
   });
 
-  it("counts unknown keys against the caller's address", async () => {
+  it("takes a name in any language, but no line breaks or hidden direction marks", async () => {
+    const create = async (name: string) => (await f.asker.client.post(`${f.o.root}/api-keys`, { name, scope: "read", expiresAt: inDays(1) })).code;
+    for (const name of ["a\nb", "a\u0000b", "a\u2028b", "a\u202eb"]) expect([name, await create(name)]).toEqual([name, "INVALID_INPUT"]);
+    expect(await create("র\u200d্যাংক 👨\u200d👩\u200d👧")).toBeUndefined();
+  });
+
+  it("counts unknown keys against the caller's address, apart from sign-in", async () => {
     const counted: string[] = [];
     const real = testEnv.AUTH_LIMIT;
     testEnv.AUTH_LIMIT = { limit: ({ key }: { key: string }) => { counted.push(key); return Promise.resolve({ success: counted.length <= 2 }); } };
@@ -86,7 +92,9 @@ describe("which routes a key may use", () => {
       const codes = [];
       for (let i = 0; i < 3; i++) codes.push((await guess(`jvk_guess${String(i)}`)).code);
       expect(codes).toEqual(["INVALID_CREDENTIAL", "INVALID_CREDENTIAL", "TOO_MANY_REQUESTS"]);
-      expect(counted).toEqual(Array(3).fill("2001:db8:1:2"));
+      expect(counted).toEqual(Array(3).fill("credential:2001:db8:1:2"));
+      await new Client().call("POST", "/auth/login", {}, { "cf-connecting-ip": "2001:db8:1:2::9" });
+      expect(counted.at(-1)).toBe("2001:db8:1:2");
       const { key } = await newKey(f.asker);
       expect((await guess(key)).status).toBe(200); // A real key is not slowed down by its neighbours.
     } finally {

@@ -7,7 +7,8 @@ export type ApiScope = z.infer<typeof apiScopeSchema>;
 
 const inOneYear = () => new Date().setUTCFullYear(new Date().getUTCFullYear() + 1);
 export const apiKeyInputSchema = z.object({
-  name: z.string().trim().min(2, "Enter at least 2 characters.").max(60),
+  name: z.string().trim().min(2, "Enter at least 2 characters.").max(60)
+    .refine((text) => !/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(text), "Use one line of ordinary text."),
   scope: apiScopeSchema,
   expiresAt: futureSchema.refine((t) => Date.parse(t) <= inOneYear(), "Choose a time within one year."),
 });

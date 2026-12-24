@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createKey } from "../src/modules/api-access/service";
+import type { Access } from "../src/modules/authorization/access";
 import { applyDueRecoveries } from "../src/modules/authentication/recovery";
 import { randomToken, sha256 } from "../src/platform/crypto";
 import { all, Client, newEmail, PASSWORD, tokenFor, withMfa, withToken } from "./client";
@@ -99,6 +101,19 @@ it("keeps keys and apps after an ordinary password change, and says so", async (
 
 it("tells the person when a key is created", async () => {
   const notice = (await notices(person.email)).find((n) => n.subject === "An API key was created");
-  expect(notice?.text).toMatch(/"Script".*Test/);
-  expect(notice?.text).not.toMatch(/jvk_/);
+  const prefix = String((await all("SELECT prefix FROM api_keys WHERE user_id = ?", left.id))[0]?.prefix);
+  expect(notice?.text).toContain(`starts with ${prefix} was created for your account in Test`);
+  expect(notice?.text).not.toContain("Script");
+});
+
+it("creates no key for someone who was signed out while it was being made", async () => {
+  const [member] = await all("SELECT id FROM memberships WHERE org_id = ? AND user_id = ?", left.org, left.id);
+  const access: Access = { orgId: left.org, userId: left.id, membershipId: String(member?.id), timezone: "Asia/Dhaka", rules: [] };
+  const input = { name: "Late", scope: "read" as const, expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
+  const create = (id: string) => createKey(env.DB, { requestId: "t", ip: null }, access, { id, email: person.email }, input);
+  const [session] = await all("SELECT id FROM sessions WHERE user_id = ?", left.id);
+  await create(String(session?.id));
+  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(left.id).run();
+  await expect(create(String(session?.id))).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  expect(await all("SELECT 1 FROM api_keys WHERE user_id = ? AND name = 'Late'", left.id)).toHaveLength(1);
 });

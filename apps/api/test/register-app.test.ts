@@ -14,7 +14,7 @@ const fill = (n: number, age = 0) =>
   ).bind(n, Date.now() - age).run();
 
 beforeEach(async () => {
-  await env.DB.batch(["oauth_client_resources", "oauth_clients"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["oauth_client_resources", "oauth_clients", "attempt_locks"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 it("keeps at most 100 apps that nobody connected, even with requests at the same time", async () => {
@@ -36,17 +36,39 @@ it("does not count connected apps, and makes room again after an hour without wa
   expect(await count()).toBe(2); // The connected one and the new one.
 });
 
-it("lets one address register 20 apps an hour, so it can't use up everyone's room", async () => {
+const counted = (key: string, n: number) =>
+  env.DB.prepare("INSERT INTO attempt_locks (key, failed_count, locked_until, updated_at) VALUES (?1, ?2, ?3, 1)").bind(`register:${key}`, n, Date.now() + HOUR).run();
+const counts = async () => Object.fromEntries((await all("SELECT key, failed_count FROM attempt_locks WHERE key LIKE 'register:%'")).map((r) => [String(r.key).slice(9), r.failed_count]));
+const from = (ip: string, input: unknown = body()) => register(input, { "cf-connecting-ip": ip });
+
+it("lets one address register 20 apps an hour, even with requests at the same time", async () => {
   // Different addresses of one IPv6 network count as one.
-  const from = (i: number) => register(body(), { "cf-connecting-ip": `2001:db8:1:2::${i.toString(16)}` });
-  await env.DB.prepare("INSERT INTO attempt_locks (key, failed_count, locked_until, updated_at) VALUES ('register:2001:db8:1:2', 18, ?, 1)").bind(Date.now() + HOUR).run();
-  const statuses = [];
-  for (let i = 1; i <= 4; i++) statuses.push((await from(i)).status);
-  expect(statuses).toEqual([201, 201, 429, 429]);
-  expect((await register(body(), { "cf-connecting-ip": "2001:db8:1:3::1" })).status).toBe(201);
+  await counted("2001:db8:1:2", 18);
+  const replies = await Promise.all([1, 2, 3, 4].map((i) => from(`2001:db8:1:2::${String(i)}`)));
+  expect(replies.map((r) => r.status).sort()).toEqual([201, 201, 429, 429]);
+  expect(await count()).toBe(2);
+  expect((await from("2001:db8:1:3::1")).status).toBe(201);
   await env.DB.prepare("UPDATE attempt_locks SET locked_until = 1 WHERE key = 'register:2001:db8:1:2'").run();
-  expect((await from(1)).status).toBe(201);
-  expect((await all("SELECT failed_count FROM attempt_locks WHERE key = 'register:2001:db8:1:2'"))[0]?.failed_count).toBe(1);
+  expect((await from("2001:db8:1:2::1")).status).toBe(201);
+  expect((await counts())["2001:db8:1:2"]).toBe(1);
+});
+
+it("lets one IPv6 /48 register 40 apps an hour, whichever of its networks they come from", async () => {
+  await counted("2001:db8:1", 39);
+  const statuses = [];
+  for (const ip of ["2001:db8:1:a::1", "2001:db8:1:b::1", "2001:db8:2:a::1"]) statuses.push((await from(ip)).status);
+  expect(statuses).toEqual([201, 429, 201]);
+});
+
+it("counts only apps that were really registered", async () => {
+  expect((await from("203.0.113.7", { nothing: true })).status).toBe(400);
+  expect((await from("203.0.113.7", body({ redirect_uris: ["http://evil.example/x"] }))).status).toBe(400);
+  await fill(100);
+  expect((await from("203.0.113.7")).status).toBe(503);
+  expect(await counts()).toEqual({});
+  await env.DB.prepare("DELETE FROM oauth_clients").run();
+  expect((await from("203.0.113.7")).status).toBe(201);
+  expect(await counts()).toEqual({ "203.0.113.7": 1 });
 });
 
 it("counts an IPv6 network as one address", () => {

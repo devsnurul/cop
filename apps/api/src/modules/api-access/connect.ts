@@ -7,6 +7,7 @@ import { auditInsert } from "../../platform/audit";
 import { forgetUnusedApps } from "../../platform/cleanup";
 import { emailInsert } from "../../platform/email";
 import { AppError } from "../../platform/errors";
+import { guard, runGuarded } from "../../platform/guard";
 import { addressKey, tooManyRequests } from "../../platform/limits";
 import { AUTH_PATH } from "../authentication/auth";
 import { MCP_PATH } from "../authentication/credentials";
@@ -14,7 +15,7 @@ import { chosenOrganization, STAY_CONNECTED } from "../authentication/oauth-serv
 import { auditContext, getAuth, mustBeRecent } from "../authentication/session";
 import { loadAccess } from "../authorization/access";
 import { listMine } from "../organizations/service";
-import { organizationName } from "./service";
+import { organizationName, removeConsents, SIGNED_IN, signedOut } from "./service";
 
 /**
  * What an app may say about itself. Everything else is dropped, above all the addresses that the OAuth library would
@@ -50,30 +51,46 @@ export async function authorize(c: Context<AppEnv>) {
 }
 
 const HOUR = 60 * 60 * 1000;
-/** So that one address can't use up the 100 places that migration 0014 leaves for apps nobody connected yet. */
-const APPS_PER_HOUR = 20;
+/** Apps that one address, and one IPv6 /48 (what a provider gives a customer), may register in an hour. Together there are 100 places: see migration 0014. */
+const APPS_PER_HOUR = { address: 20, network: 40 };
+/** ?1 is a list of limits by key, ?2 is now. Here "locked_until" is when the hour ends. */
+const HAS_ROOM = `NOT EXISTS (SELECT 1 FROM json_each(?1) l JOIN attempt_locks a ON a.key = l.key WHERE a.locked_until > ?2 AND a.failed_count >= l.value)`;
+
+function registrationLimits(ip: string | undefined): string {
+  if (!ip) return "{}";
+  const address = addressKey(ip);
+  return JSON.stringify({
+    [`register:${address}`]: APPS_PER_HOUR.address,
+    ...(ip.includes(":") ? { [`register:${address.split(":").slice(0, 3).join(":")}`]: APPS_PER_HOUR.network } : {}),
+  });
+}
 
 export async function register(c: Context<AppEnv>, input: z.output<typeof registrationSchema>) {
   const db = c.env.DB;
-  const ip = c.req.header("cf-connecting-ip");
+  const limits = registrationLimits(c.req.header("cf-connecting-ip"));
   const now = Date.now();
-  if (ip) {
-    // Here "locked_until" is when the hour ends. Counting and checking are one statement, so parallel requests can't pass together.
-    const counted = await db
-      .prepare(
-        `INSERT INTO attempt_locks (key, failed_count, locked_until, updated_at) VALUES (?1, 1, ?2, ?3)
-         ON CONFLICT (key) DO UPDATE SET failed_count = CASE WHEN locked_until <= ?3 THEN 1 ELSE failed_count + 1 END,
-           locked_until = CASE WHEN locked_until <= ?3 THEN ?2 ELSE locked_until END, updated_at = ?3
-         WHERE locked_until <= ?3 OR failed_count < ?4`,
-      )
-      .bind(`register:${addressKey(ip)}`, now + HOUR, now, APPS_PER_HOUR)
-      .run();
-    if (counted.meta.changes === 0) throw tooManyRequests("an hour");
-  }
+  if (!(await db.prepare(`SELECT 1 WHERE ${HAS_ROOM}`).bind(limits, now).first())) throw tooManyRequests("an hour");
   await forgetUnusedApps(db).run();
   const response = await forward(c, new Request(`${c.env.APP_URL}${AUTH_PATH}/oauth2/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) }));
   // Most likely the limit in the database.
   if (response.status >= 500) return c.json({ error: "temporarily_unavailable", error_description: "No app can be added right now. Try again in an hour." }, 503);
+  if (!response.ok) return response;
+  // Only a registered app counts. Checked again in the same batch, so parallel requests can't pass together.
+  const counted = await runGuarded(db, [
+    guard(db, HAS_ROOM, limits, now),
+    db
+      .prepare(
+        `INSERT INTO attempt_locks (key, failed_count, locked_until, updated_at) SELECT key, 1, ?2 + ${HOUR}, ?2 FROM json_each(?1) WHERE true
+         ON CONFLICT (key) DO UPDATE SET failed_count = CASE WHEN locked_until <= ?2 THEN 1 ELSE failed_count + 1 END,
+           locked_until = CASE WHEN locked_until <= ?2 THEN excluded.locked_until ELSE locked_until END, updated_at = ?2`,
+      )
+      .bind(limits, now),
+  ]);
+  if (!counted) {
+    const { client_id } = await response.json<{ client_id: string }>();
+    await db.prepare("DELETE FROM oauth_clients WHERE client_id = ?").bind(client_id).run();
+    throw tooManyRequests("an hour");
+  }
   return response;
 }
 
@@ -118,19 +135,32 @@ export async function decide(c: Context<AppEnv>, input: z.output<typeof connectD
     forward(c, new Request(`${c.env.APP_URL}${AUTH_PATH}/oauth2/consent`, { method: "POST", headers, body: JSON.stringify({ accept: input.accept, scope, oauth_query: input.query }) })),
   );
   const answer = z.object({ url: z.string() }).safeParse(await response.json().catch(() => null));
-  if (!response.ok || !answer.success) throw expired();
+  const connected = response.ok && answer.success;
   if (orgId) {
-    const consent = await c.env.DB.prepare("SELECT id FROM oauth_consents WHERE client_id = ? AND user_id = ? AND org_id = ?").bind(app.client_id, session.userId, orgId).first<{ id: string }>();
-    await c.env.DB.batch([
-      auditInsert(c.env.DB, auditContext(c), {
-        action: "connected_app.connected", actorId: session.userId, orgId, resourceType: "connected_app", ...(consent ? { resourceId: consent.id } : {}),
-        metadata: { appName: app.name, scope: input.accept ? input.scope : null },
-      }),
-      emailInsert(c.env.DB, {
-        to: session.email, subject: "An app was connected",
-        text: `"${app.name ?? "Unnamed app"}" was connected to your account in ${await organizationName(c.env.DB, orgId)}. The app chose this name itself. If this was not you, disconnect it in the organization's settings and secure the account you sign in with.`,
-      }),
+    const db = c.env.DB;
+    const consent = await db.prepare("SELECT id FROM oauth_consents WHERE client_id = ? AND user_id = ? AND org_id = ?").bind(app.client_id, session.userId, orgId).first<{ id: string }>();
+    const signedIn = await runGuarded(db, [
+      guard(db, SIGNED_IN, session.id, session.userId),
+      ...(connected
+        ? [
+            auditInsert(db, auditContext(c), {
+              action: "connected_app.connected", actorId: session.userId, orgId, resourceType: "connected_app", ...(consent ? { resourceId: consent.id } : {}),
+              metadata: { appName: app.name, scope: input.accept ? input.scope : null },
+            }),
+            // Without the app's name, which it chose itself: mail programs turn some names into links.
+            emailInsert(db, {
+              to: session.email, subject: "An app was connected",
+              text: `An app was connected to your account in ${await organizationName(db, orgId)}. If this was not you, disconnect it in the organization's settings and secure the account you sign in with.`,
+            }),
+          ]
+        : []),
     ]);
+    if (!signedIn) {
+      // The library saved the connection by itself, perhaps just after a recovery removed the others.
+      await db.batch(removeConsents(db, "client_id = ?2 AND user_id = ?3", orgId, app.client_id, session.userId));
+      throw signedOut();
+    }
   }
+  if (!connected) throw expired();
   return { url: answer.data.url };
 }

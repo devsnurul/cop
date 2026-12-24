@@ -18,8 +18,8 @@ export function addressKey(ip: string): string {
 
 export const tooManyRequests = (wait = "a minute") => new AppError(429, "TOO_MANY_REQUESTS", `Too many requests. Wait ${wait} and try again.`);
 
-/** Approximate, per location. The exact limits are the attempt counts in the database. */
-export async function limitAddress(c: Context<AppEnv>): Promise<void> {
+/** Approximate, per location. The exact limits are the attempt counts in the database. `kind` counts something apart from sign-in. */
+export async function limitAddress(c: Context<AppEnv>, kind = ""): Promise<void> {
   const ip = c.req.header("cf-connecting-ip");
-  if (ip && !(await c.env.AUTH_LIMIT.limit({ key: addressKey(ip) })).success) throw tooManyRequests();
+  if (ip && !(await c.env.AUTH_LIMIT.limit({ key: kind + addressKey(ip) })).success) throw tooManyRequests();
 }

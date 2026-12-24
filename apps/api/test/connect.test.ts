@@ -121,7 +121,24 @@ describe("connecting", () => {
     const mine = await openOrganization(person, "Savers");
     await connect(person, "read", mine.org);
     const sent = (await all("SELECT payload_json FROM outbox WHERE topic = 'email.send'")).map((r) => JSON.parse(String(r.payload_json)) as { to: string; subject: string; text: string });
-    expect(sent.find((n) => n.to === person.email && n.subject === "An app was connected")?.text).toMatch(/"Claude".*Savers/);
+    expect(sent.find((n) => n.to === person.email && n.subject === "An app was connected")?.text).toMatch(/An app was connected to your account in Savers/);
+    expect(JSON.stringify(sent)).not.toContain("Claude"); // The app chose its name, and mail programs turn some names into links.
+  });
+
+  it("connects nothing for someone who was signed out while they decided", async () => {
+    const person = await withMfa();
+    const mine = await openOrganization(person);
+    const clientId = await register();
+    const { query } = await open(person.client, clientId);
+    // A recovery that ends just before the library saves the connection.
+    await env.DB.prepare("CREATE TRIGGER test_recovery AFTER INSERT ON oauth_consents BEGIN DELETE FROM sessions WHERE user_id = NEW.user_id; END").run();
+    try {
+      const decided = await person.client.post("/auth/connect/decide", { accept: true, query, organizationId: mine.org, scope: "read" });
+      expect([decided.code, decided.text.includes("code=")]).toEqual(["UNAUTHENTICATED", false]);
+    } finally {
+      await env.DB.prepare("DROP TRIGGER test_recovery").run();
+    }
+    expect(await all("SELECT 1 FROM oauth_consents WHERE client_id = ?", clientId)).toEqual([]);
   });
 
   it("asks again every time, whatever the app sends, and never gives a code without a decision", async () => {

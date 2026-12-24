@@ -111,8 +111,9 @@ async function resolve(c: Context<AppEnv>, token: string, kind: keyof typeof KIN
   const { table, find } = KINDS[kind];
   const row = await find(db, hash, `${APP_URL}${MCP_PATH}`).first<Row>();
   if (!row) {
-    // Each guess has its own key, so the limit above never stops guessing.
-    await limitAddress(c);
+    // Each guess has its own key, so the limit above never stops guessing. Counted apart from sign-in, so that one
+    // forgotten script can't keep everyone at its address from signing in.
+    await limitAddress(c, "credential:");
     throw invalid();
   }
 
