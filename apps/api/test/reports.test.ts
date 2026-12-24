@@ -59,7 +59,8 @@ it("say in a statement which money has really moved", async () => {
   await share(40);
   await f.must("/payouts/pay", { payoutId: (await f.payouts()).find((p) => p.legalName === "Own")?.id, paidOn: day(), method: "bank_transfer", reference: "OUT-R2" });
   await share(80);
-  const { movements } = (await get(f, `/reports/shareholders/${f.own}`, f.member)).data as unknown as { movements: Row[] };
+  const { movements, funds } = (await get(f, `/reports/shareholders/${f.own}`, f.member)).data as unknown as { movements: Row[]; funds: Row[] };
+  expect(funds).toEqual([expect.objectContaining({ profitPaid: taka(10) })]);
   expect(movements).toHaveLength(3);
   expect(movements).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: "distribution", amount: taka(10), paid: true, note: "OUT-R2" }),

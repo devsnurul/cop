@@ -121,7 +121,7 @@ export async function shareholderStatement(db: D1Database, access: Access, perso
     ((pools?.results ?? []) as { poolId: string; name: string }[]).map(async ({ poolId, name }) => {
       const state = await readPool(db, orgId, poolId, date);
       const units = state.units.get(person.id) ?? 0n;
-      const sum = (...kinds: Move["kind"][]) => add(moves.filter((m) => m.poolId === poolId && kinds.includes(m.kind)).map((m) => BigInt(m.amount))).toString();
+      const sum = (...kinds: Move["kind"][]) => add(moves.filter((m) => m.poolId === poolId && m.paid === 1 && kinds.includes(m.kind)).map((m) => BigInt(m.amount))).toString();
       return {
         poolId, name, units: units.toString(), totalUnits: state.totalUnits.toString(), value: share(state, units).toString(), withdrawable: payable(state, person.id, units).toString(),
         capital: state.capitalOf(person.id).toString(), contributed: sum("contribution"), withdrawn: sum("withdrawal", "capital_return"), profitPaid: sum("distribution"),
