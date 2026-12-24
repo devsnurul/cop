@@ -175,6 +175,7 @@ Importing opening balances came with v1.5.0.
 - [x] Each organization connects its own Brevo, Resend, SendGrid, Alpha SMS, BulkSMSBD or Twilio account
 - [x] Choice of notices, a daily limit, a test message and a list of the last messages
 - [x] Members add their own number, and can turn each channel off
+- [x] Released to https://jointventure.space (2026-12-24)
 - [ ] A real message delivered through each company
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
