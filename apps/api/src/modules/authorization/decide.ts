@@ -1,5 +1,4 @@
 import type { Conditions, Permission, Rule } from "@cop/contracts";
-import { SENSITIVE_READS } from "./roles";
 
 /**
  * What the action is about. Leave a field out only when it is not known: an unknown value never
@@ -82,10 +81,3 @@ export function canGive(actor: Actor, rule: Rule, now = Date.now()): boolean {
     );
   });
 }
-
-/** Someone with any of these must use 2FA. */
-export const isPrivileged = (rules: readonly Rule[]) =>
-  rules.some(
-    (r) =>
-      r.effect === "allow" && !r.conditions.ownOnly && (!r.permission.endsWith(".read") || SENSITIVE_READS.includes(r.permission)),
-  );

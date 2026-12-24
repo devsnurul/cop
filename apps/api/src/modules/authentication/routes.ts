@@ -10,7 +10,7 @@ import * as emailChange from "./email-change";
 import * as mfa from "./mfa";
 import * as recovery from "./recovery";
 import * as service from "./service";
-import { auditContext, copyCookies, getAuth, requireMfaSetup, requireRecentCheck, requireSession, requireSignIn } from "./session";
+import { auditContext, copyCookies, getAuth, requireRecentCheck, requireSession, requireSignIn } from "./session";
 
 const done = { done: true as const };
 const reply = <T>(c: Context<AppEnv>, data: T) => c.json({ data, meta: { requestId: c.get("requestId") } }, 200);
@@ -44,6 +44,19 @@ function requireGoogle(c: Context<AppEnv>) {
   if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) {
     throw new AppError(404, "NOT_FOUND", "Google sign-in is not set up.");
   }
+}
+
+/** For someone who is signed in. With `confirmSession` it only checks who is there, and links nothing: see auth.ts. */
+async function linkGoogle(c: Context<AppEnv>, returnTo: string, additionalData: { confirmSession?: string } = {}) {
+  requireGoogle(c);
+  const page = `${c.env.APP_URL}${returnTo}`;
+  const { headers, response } = await getAuth(c, true).api.linkSocialAccount({
+    body: { provider: "google", callbackURL: page, errorCallbackURL: page, additionalData },
+    headers: c.req.raw.headers,
+    returnHeaders: true,
+  });
+  copyCookies(c, headers);
+  return { url: response.url };
 }
 
 const accounts = new OpenAPIHono<AppEnv>({ defaultHook })
@@ -94,25 +107,29 @@ const accounts = new OpenAPIHono<AppEnv>({ defaultHook })
       return reply(c, done);
     },
   )
-  .openapi(act("/auth/google/start", "Start Google sign-in", contracts.redirectSchema, limitByIp), async (c) => {
-    requireGoogle(c);
-    const { headers, response } = await getAuth(c, true).api.signInSocial({
-      body: { provider: "google", callbackURL: `${c.env.APP_URL}/security`, errorCallbackURL: `${c.env.APP_URL}/login` },
-      headers: c.req.raw.headers,
-      returnHeaders: true,
-    });
-    copyCookies(c, headers);
-    return reply(c, { url: response.url ?? "" });
-  })
+  .openapi(
+    createRoute({
+      method: "post", path: "/auth/google/start", summary: "Start Google sign-in", middleware: limitByIp,
+      request: { body: { required: false, content: { "application/json": { schema: contracts.returnToSchema.partial() } } } }, responses: responds(contracts.redirectSchema),
+    }),
+    async (c) => {
+      requireGoogle(c);
+      const { headers, response } = await getAuth(c, true).api.signInSocial({
+        body: { provider: "google", callbackURL: `${c.env.APP_URL}${c.req.valid("json").returnTo ?? "/security"}`, errorCallbackURL: `${c.env.APP_URL}/login` },
+        headers: c.req.raw.headers,
+        returnHeaders: true,
+      });
+      copyCookies(c, headers);
+      return reply(c, { url: response.url ?? "" });
+    },
+  )
   .openapi(act("/auth/google/link", "Add Google sign-in to this account", contracts.redirectSchema, requireRecentCheck), async (c) => {
-    requireGoogle(c);
-    const { headers, response } = await getAuth(c, true).api.linkSocialAccount({
-      body: { provider: "google", callbackURL: `${c.env.APP_URL}/security`, errorCallbackURL: `${c.env.APP_URL}/security` },
-      headers: c.req.raw.headers,
-      returnHeaders: true,
-    });
-    copyCookies(c, headers);
-    return reply(c, { url: response.url });
+    return reply(c, await linkGoogle(c, "/security"));
+  })
+  .openapi(post("/auth/google/confirm", "Confirm it is you with Google", contracts.returnToSchema, contracts.redirectSchema, requireSession), async (c) => {
+    const session = c.get("session");
+    await service.mustConfirmWithGoogle(c.env.DB, session);
+    return reply(c, await linkGoogle(c, c.req.valid("json").returnTo, { confirmSession: session.id }));
   })
   .openapi(act("/auth/google/unlink", "Remove Google sign-in", doneSchema, requireRecentCheck), async (c) => {
     await service.unlinkGoogle(c.env, auditContext(c), c.get("session"));
@@ -126,10 +143,10 @@ accounts.get("/auth/callback/google", (c) => {
 });
 
 const twoFactor = new OpenAPIHono<AppEnv>({ defaultHook })
-  .openapi(act("/auth/mfa/enroll", "Start 2FA setup", contracts.enrollmentSchema, requireMfaSetup), async (c) =>
+  .openapi(act("/auth/mfa/enroll", "Start 2FA setup", contracts.enrollmentSchema, requireRecentCheck), async (c) =>
     reply(c, await mfa.startEnrollment(c.env, c.get("session"))),
   )
-  .openapi(post("/auth/mfa/confirm", "Turn on 2FA", contracts.totpCodeSchema, contracts.recoveryCodesSchema, requireMfaSetup), async (c) =>
+  .openapi(post("/auth/mfa/confirm", "Turn on 2FA", contracts.totpCodeSchema, contracts.recoveryCodesSchema, requireRecentCheck), async (c) =>
     reply(c, { recoveryCodes: await mfa.confirmEnrollment(c.env, auditContext(c), c.get("session"), c.req.valid("json").code) }),
   )
   .openapi(post("/auth/mfa/verify", "Check an authenticator code", contracts.totpCodeSchema, doneSchema, requireSignIn), async (c) => {

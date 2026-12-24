@@ -13,7 +13,7 @@ import { DEFAULT_TIERS, OPERATION_DEFINITIONS } from "./operations";
 const notFound = () => new AppError(404, "NOT_FOUND", "Not found.");
 const MAX_TRIES = 5;
 
-async function currentTiers(db: D1Database, orgId: string, operation: Operation) {
+export async function currentTiers(db: D1Database, orgId: string, operation: Operation) {
   const row = await db
     .prepare("SELECT version, tiers_json FROM approval_policies WHERE org_id = ? AND operation = ? ORDER BY version DESC LIMIT 1")
     .bind(orgId, operation)

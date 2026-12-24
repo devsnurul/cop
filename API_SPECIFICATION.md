@@ -44,9 +44,9 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 |---|---|
 | 400 | Invalid input |
 | 401 | Not signed in |
-| 403 | Not allowed, or `MFA_REQUIRED` / `STEP_UP_REQUIRED` |
+| 403 | Not allowed, or `MFA_REQUIRED` (enter the 2FA code), `MFA_SETUP_REQUIRED` (this organization requires 2FA), `STEP_UP_REQUIRED` (confirm it is you) |
 | 404 | Not found, or belongs to another organization |
-| 409 | State changed, duplicate, or rule conflict such as `PERIOD_CLOSED`, `HOLDINGS_FROZEN` or `VALUATION_CHANGED` |
+| 409 | State changed, duplicate, or rule conflict such as `PLAN_LIMIT_REACHED`, `PERIOD_CLOSED`, `HOLDINGS_FROZEN` or `VALUATION_CHANGED` |
 | 422 | Valid input that breaks a business rule, such as `INSUFFICIENT_BALANCE`, `INSUFFICIENT_UNITS`, `VALUATION_TOO_OLD` or `EXCEEDS_DISTRIBUTABLE` |
 | 429 | Too many requests |
 
@@ -56,10 +56,12 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 
 | Path | Operations |
 |---|---|
-| `/auth/*` | providers, register, verify email, login, logout, password forgot, reset, change and confirm, Google start, link, unlink and callback. `providers` says whether Google and email are available. Without email, the password and email change addresses answer 404. |
+| `/auth/*` | providers, register, verify email, login, logout, password forgot, reset, change and confirm, Google start, link, confirm, unlink and callback. `google/start` and `google/confirm` take `returnTo`, a path on this site. `google/confirm` passes step-up for someone without 2FA. `providers` says whether Google and email are available. Without email, the password and email change addresses answer 404. |
 | `/auth/mfa/*` | enroll, confirm, verify, recovery codes, disable, lost (ask for a reset), lost/stop |
 | `/auth/email-change/*` | request, confirm, cancel |
-| `/users/me` | profile (not email), sessions, linked identities |
+| `/users/me` | profile (not email, with `platformAdmin`), sessions, linked identities |
+| `/invitations` | `view` and `accept`, with the token in the body |
+| `/announcements` | what the platform tells this person now |
 | `/organizations` | list mine, create |
 | `/membership-applications` | my applications: apply by short name, answer, withdraw |
 | `/notifications` | list (organizations, and `account` for security notices when the site has no email), mark all as read, `preferences` (which ones are also emailed) |
@@ -74,6 +76,7 @@ Every command that moves money or changes holdings only creates an approval requ
 | `/` | read, update settings and policies |
 | `/membership-applications` | list, request information. Approve or reject under `/approvals`. |
 | `/memberships` | list, change status. Roles are under `/permissions`. |
+| `/invitations` | list, create (the reply is the only time the link is shown), revoke |
 | `/shareholders` | list, register, read, representatives, agreements. Approve under `/approvals`. Their statement is under `/reports`. |
 | `/ownership` | share classes, `changes` (ask to issue, transfer or cancel), holdings on a date, history. Approve under `/approvals`. The screen works out dilution. |
 | `/funds` | list funds and individual investments, create a fund, read one with its holders, `unit-changes` |
@@ -95,7 +98,20 @@ Every command that moves money or changes holdings only creates an approval requ
 
 ### Platform, under `/platform`
 
-Account recoveries (built): list, approve, reject. Planned: organizations, users, access grants, settings, feature flags, health, usage, audit. Uses separate permissions from organization roles.
+For platform administrators only. Any other signed-in person gets 404. Every change needs a fresh check, and a `reason` where it affects someone. No reply holds an organization's financial data, documents or identity details.
+
+| Path | Operations |
+|---|---|
+| `/overview` | counts, sign-ups and active users for 30 days, storage, database size, messages, last daily check |
+| `/organizations` | list (`search`, `status`, `plan`), read, `status` (suspend or activate), `plan` |
+| `/plans` | list, create or replace by key |
+| `/users` | list (`search`, `status`), read, `status` (deactivate or reactivate), `end-sessions` |
+| `/administrators` | list, add, remove |
+| `/announcements` | list, add for everyone or one organization, end |
+| `/audit-logs` | list (`action` prefix, `actorId`, `organizationId`, `result`, `from`, `to`) |
+| `/account-recoveries` | list, approve, reject |
+
+Not built: support access to an organization's data, feature flags.
 
 ## 3. Example: a distribution
 

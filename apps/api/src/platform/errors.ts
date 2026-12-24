@@ -22,6 +22,9 @@ export function errorBody(
 }
 
 const RULES: Record<string, string> = {
+  "plan: members": "This organization's plan has no room for another active member. Ask the platform for a larger plan.",
+  "plan: funds": "This organization's plan has no room for another fund. Ask the platform for a larger plan.",
+  "plan: storage": "This organization's plan has no storage left for this file. Ask the platform for a larger plan.",
   "distribution: another one is pending": "Another distribution for this is already waiting for approval.",
   "distribution: holdings changed after the record date": "Holdings changed today. Try again tomorrow.",
   "record: already paid": "This was already paid.",
@@ -51,5 +54,5 @@ const RULES: Record<string, string> = {
 export function brokenRule(error: unknown): AppError | null {
   const text = error instanceof Error ? error.message : "";
   const rule = Object.keys(RULES).find((key) => text.includes(key));
-  return rule ? new AppError(409, "RULE_BROKEN", RULES[rule] ?? "") : null;
+  return rule ? new AppError(409, rule.startsWith("plan:") ? "PLAN_LIMIT_REACHED" : "RULE_BROKEN", RULES[rule] ?? "") : null;
 }

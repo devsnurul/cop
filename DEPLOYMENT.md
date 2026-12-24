@@ -76,7 +76,7 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
 
 **7. Protect production.** In the `production` environment, add a required reviewer and allow only the `main` branch. In branch rules, require a pull request and passing checks on `main`.
 
-**8. Name the first platform administrators.** They approve 2FA resets, and two are needed. After each has registered and turned on 2FA, run this from `apps/api`:
+**8. Name the first platform administrators.** They approve 2FA resets, and two are needed. 2FA is not required, but turn it on for these accounts. After the first has signed in, run this from `apps/api`. They can add the others on the platform page.
 
 ```
 npx wrangler d1 execute DB --remote --env staging --command "INSERT INTO platform_admins (user_id, created_at) SELECT id, unixepoch() * 1000 FROM users WHERE email = '<their email>'"

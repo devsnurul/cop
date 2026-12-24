@@ -1,6 +1,6 @@
 import type { Conditions, Permission, Rule } from "@cop/contracts";
 import { describe, expect, it } from "vitest";
-import { canGive, decide, isPrivileged, type Target } from "../src/modules/authorization/decide";
+import { canGive, decide, type Target } from "../src/modules/authorization/decide";
 import { BUILT_IN_ROLES } from "../src/modules/authorization/roles";
 
 const rule = (permission: Permission, more: Partial<Rule> = {}): Rule => ({
@@ -87,13 +87,6 @@ describe("canGive", () => {
     expect(canGive(onePool, rule("fund.read", { scopeType: "pool", scopeId: "p1" }))).toBe(true);
     expect(canGive(actor(rule("fund.read"), rule("fund.read", { effect: "deny" })), rule("fund.read"))).toBe(false);
   });
-});
-
-it("requires 2FA for every built-in role except shareholder and read-only", () => {
-  const free = Object.entries(BUILT_IN_ROLES)
-    .filter(([, role]) => !isPrivileged(role.rules.map((r) => rule(r.permission, { conditions: r.conditions }))))
-    .map(([key]) => key);
-  expect(free).toEqual(["shareholder", "read_only"]);
 });
 
 it("keeps the limits of the built-in roles", () => {

@@ -4,7 +4,7 @@ import type { AppEnv } from "../../app";
 import { auditInsert } from "../../platform/audit";
 import { AppError } from "../../platform/errors";
 import { auditContext, requireRecentCheck, requireSession, type CurrentSession } from "../authentication/session";
-import { decide, isPrivileged, type Actor, type Target } from "./decide";
+import { decide, type Actor, type Target } from "./decide";
 import { BUILT_IN_ROLES, type SystemRoleKey } from "./roles";
 
 export type Access = Actor & { orgId: string; membershipId: string };
@@ -74,10 +74,10 @@ async function loadAccess(db: D1Database, session: CurrentSession, orgId: string
   // The same answer as for an organization that does not exist.
   if (!row) throw new AppError(404, "NOT_FOUND", "Not found.");
   if (row.status !== "active") throw new AppError(403, "ORGANIZATION_SUSPENDED", "This organization is suspended.");
-  const rules = await loadRules(db, orgId, row.id);
-  if (!session.mfaEnabled && (row.require_mfa === 1 || isPrivileged(rules))) {
-    throw new AppError(403, "MFA_SETUP_REQUIRED", "Turn on 2FA to use this organization.");
+  if (!session.mfaEnabled && row.require_mfa === 1) {
+    throw new AppError(403, "MFA_SETUP_REQUIRED", "This organization asks every member to use 2FA. Turn it on to continue.");
   }
+  const rules = await loadRules(db, orgId, row.id);
   return { orgId, membershipId: row.id, userId: session.userId, timezone: row.timezone, rules };
 }
 

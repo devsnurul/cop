@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { applyDueEmailChanges } from "../src/modules/authentication/email-change";
 import { applyDueRecoveries } from "../src/modules/authentication/recovery";
 import { createOrganization } from "../src/modules/organizations/service";
-import { all, Client, mailsTo, newEmail, PASSWORD, register, signedIn, tokenFor, totpCode, withMfa } from "./client";
+import { all, Client, mailsTo, newEmail, register, signedIn, tokenFor, totpCode, withMfa } from "./client";
 
 const notices = async (email: string) =>
   (await all("SELECT payload_json FROM outbox")).map((m) => JSON.parse(String(m.payload_json)) as { to: string; subject: string; text: string }).filter((m) => m.to === email);
@@ -103,7 +103,7 @@ describe("lost phone and recovery codes", () => {
     id = mine[0]?.id ?? "";
   });
 
-  it("needs two administrators and 72 hours, then forces new 2FA", async () => {
+  it("needs two administrators and 72 hours, then lets the person in without 2FA", async () => {
     const owner = await withMfa();
     const { orgId } = await createOrganization(env.DB, { requestId: "t", ip: null }, { name: "O", slug: crypto.randomUUID(), ownerId: await userId(owner.email) });
     await env.DB.prepare("INSERT INTO memberships (org_id, id, user_id, status, joined_at) VALUES (?, 'm', ?, 'active', 1)").bind(orgId, await userId(user.email)).run();
@@ -123,8 +123,7 @@ describe("lost phone and recovery codes", () => {
     expect((await user.client.get("/users/me")).status).toBe(401);
     const client = new Client();
     expect((await client.login(user.email)).data).toEqual({ mfaRequired: false });
-    expect((await client.get("/users/me")).code).toBe("MFA_SETUP_REQUIRED");
-    expect((await client.post("/auth/password/change", { currentPassword: PASSWORD, newPassword: "a brand new password" })).code).toBe("MFA_SETUP_REQUIRED");
+    expect((await client.get("/users/me")).data.mfaEnabled).toBe(false);
     const { data } = await client.post("/auth/mfa/enroll");
     expect((await client.post("/auth/mfa/confirm", { code: totpCode(String(data.secret)) })).status).toBe(200);
     expect((await client.get("/users/me")).status).toBe(200);

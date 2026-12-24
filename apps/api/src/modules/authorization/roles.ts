@@ -10,7 +10,7 @@ const own = (...permissions: Permission[]): BuiltInRule[] =>
 
 const isRead = (p: Permission) => p.endsWith(".read");
 /** Reading these is as sensitive as changing other things. */
-export const SENSITIVE_READS: readonly Permission[] = ["identity_document.read", "audit_log.read"];
+const SENSITIVE_READS: readonly Permission[] = ["identity_document.read", "audit_log.read"];
 const ordinaryReads = all((p) => isRead(p) && !SENSITIVE_READS.includes(p));
 
 export const BUILT_IN_ROLES = {

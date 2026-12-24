@@ -8,6 +8,8 @@ export * from "./permissions";
 import { z } from "zod";
 
 export const metaSchema = z.object({ requestId: z.string() });
+/** For lists. Send `nextCursor` back as `cursor` for the next page. It is null on the last one. */
+export const pageMetaSchema = metaSchema.extend({ nextCursor: z.string().nullable() });
 
 export const apiErrorSchema = z.object({
   error: z.object({
@@ -32,3 +34,4 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export * from "./capital";
 export * from "./reports";
 export * from "./csv";
+export * from "./platform";

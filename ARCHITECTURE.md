@@ -71,7 +71,7 @@ Example: approving a contribution.
 
 1. Validate the request and `Idempotency-Key`.
 2. Load the session, membership and permissions from D1.
-3. Check permission, amount limit, separation of duties and recent 2FA.
+3. Check permission, amount limit, separation of duties and a recent check that it is really this person.
 4. Load the records and calculate in TypeScript.
 5. Build one atomic batch: guards, status change, units issued, journal entry, audit event, outbox message.
 6. Submit it. Everything commits or nothing does.

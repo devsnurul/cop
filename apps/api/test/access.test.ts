@@ -65,15 +65,16 @@ describe("organization access", () => {
     ).rejects.toThrow(/FOREIGN KEY/);
   });
 
-  it("needs 2FA for privileged roles, and for everyone when the organization asks", async () => {
+  it("needs 2FA from everyone when the organization asks, and otherwise from nobody", async () => {
     const { client, email } = await signedIn();
     const id = await join(org, email, "shareholder");
     expect((await client.get(url("/me"))).status).toBe(200);
     await env.DB.prepare("UPDATE organizations SET require_mfa = 1 WHERE id = ?").bind(org).run();
     expect((await client.get(url("/me"))).code).toBe("MFA_SETUP_REQUIRED");
     await env.DB.prepare("UPDATE organizations SET require_mfa = 0 WHERE id = ?").bind(org).run();
-    await env.DB.prepare("UPDATE membership_roles SET role_id = 'accountant' WHERE membership_id = ?").bind(id).run();
-    expect((await client.get(url("/me"))).code).toBe("MFA_SETUP_REQUIRED");
+    await env.DB.prepare("UPDATE membership_roles SET role_id = 'owner' WHERE membership_id = ?").bind(id).run();
+    expect((await client.get(url("/me"))).status).toBe(200);
+    expect(await all("SELECT require_mfa FROM organizations WHERE id = ?", (await newOrg(email)).orgId)).toEqual([{ require_mfa: 0 }]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { futureSchema } from "./permissions";
 
 const timezone = z.string().max(64).refine((tz) => {
   try {
@@ -42,3 +43,20 @@ export const memberSchema = z.object({
 });
 export type Member = z.infer<typeof memberSchema>;
 export const memberStatusSchema = z.object({ status: memberSchema.shape.status, reason: z.string().trim().min(3, "Give a reason.").max(500) });
+
+const MAX_INVITATION_DAYS = 30;
+export const invitationInputSchema = z.object({
+  expiresAt: futureSchema.refine((t) => Date.parse(t) <= Date.now() + MAX_INVITATION_DAYS * 86_400_000, `Choose a time within ${MAX_INVITATION_DAYS} days.`),
+  maxUses: z.number().int().min(1).max(500).default(1),
+  /** Given to everyone who joins with the link. */
+  roleId: z.string().max(64).nullable().default(null),
+});
+/** The only time the link is shown. */
+export const invitationCreatedSchema = z.object({ id: z.string(), url: z.url() });
+export const invitationSchema = z.object({
+  id: z.string(), roleId: z.string().nullable(), roleName: z.string().nullable(), maxUses: z.number(), uses: z.number(),
+  status: z.enum(["active", "used", "expired", "revoked"]), createdByName: z.string(), expiresAt: z.iso.datetime(), createdAt: z.iso.datetime(),
+});
+export type Invitation = z.infer<typeof invitationSchema>;
+export const invitationViewSchema = z.object({ organizationName: z.string(), roleName: z.string().nullable(), expiresAt: z.iso.datetime() });
+export const invitationAcceptedSchema = z.object({ organizationId: z.string() });

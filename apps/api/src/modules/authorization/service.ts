@@ -31,6 +31,13 @@ export async function mustManage(db: D1Database, access: Access, membershipId: s
   mustHold(access, (await loadRules(db, access.orgId, membershipId)).filter((rule) => rule.effect === "allow"));
 }
 
+/** The role, if `access` may give it to someone else for this scope and time. */
+export async function mustGiveRole(db: D1Database, access: Access, roleId: string, scope: Pick<Rule, "scopeType" | "scopeId" | "expiresAt"> = wholeOrganization) {
+  const role = await findRole(db, access.orgId, roleId);
+  mustHold(access, role.rules.map((rule) => ({ ...rule, ...scope })));
+  return role;
+}
+
 async function findRole(db: D1Database, orgId: string, roleId: string) {
   const [role, permissions] = await db.batch([
     db
@@ -166,10 +173,9 @@ export async function assignRole(
   input: Scope & { roleId: string; expiresAt: string | null },
 ) {
   await mustManage(db, access, membershipId);
-  const role = await findRole(db, access.orgId, input.roleId);
   const expiresAt = input.expiresAt ? Date.parse(input.expiresAt) : null;
   const { scopeType, scopeId } = input;
-  mustHold(access, role.rules.map((rule) => ({ ...rule, scopeType, scopeId, expiresAt })));
+  const role = await mustGiveRole(db, access, input.roleId, { scopeType, scopeId, expiresAt });
   const id = crypto.randomUUID();
   await db.batch([
     db

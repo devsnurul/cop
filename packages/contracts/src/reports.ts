@@ -62,9 +62,3 @@ export const notificationListSchema = z.object({
 export const notificationPreferencesSchema = z.record(kind, z.boolean());
 export const announcementSchema = z.object({ title: z.string().trim().min(3, "Enter at least 3 characters.").max(150), body: z.string().trim().min(3, "Write the announcement.").max(3000) });
 export const announcementListSchema = z.array(announcementSchema.extend({ id: z.string(), authorName: z.string(), at: z.iso.datetime() }));
-
-export const platformOrganizationSchema = z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.enum(["active", "suspended"]), members: z.number(), createdAt: z.iso.datetime() });
-export const platformStatusSchema = z.object({ status: z.enum(["active", "suspended"]), reason: z.string().trim().min(3, "Give a reason.").max(500) });
-export const platformOverviewSchema = z.object({
-  organizations: z.number(), users: z.number(), documents: z.number(), storageBytes: z.number(), messagesWaiting: z.number(), oldestMessageMinutes: z.number(), pendingRecoveries: z.number(),
-});

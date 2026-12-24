@@ -25,11 +25,11 @@ export const users = sqliteTable("users", {
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
   status: text("status", { enum: ["active", "deactivated"] }).notNull().default("active"),
-  // Set after a manual recovery: nothing else works until 2FA is on again.
+  // Not used since 2FA became optional (ADR-0009). Kept, because removing a column from a live table is not worth the risk.
   mfaSetupRequired: integer("mfa_setup_required", { mode: "boolean" }).notNull().default(false),
   createdAt: time("created_at").notNull(),
   updatedAt: time("updated_at").notNull(),
-});
+}, (t) => [index("users_created").on(t.createdAt, t.id)]);
 
 export const authAccounts = sqliteTable(
   "auth_accounts",
@@ -135,8 +135,27 @@ export const auditEvents = sqliteTable(
     metadataJson: text("metadata_json").notNull().default("{}"),
     createdAt: integer("created_at").notNull(),
   },
-  (t) => [index("audit_events_org").on(t.orgId, t.createdAt), index("audit_events_actor").on(t.actorId, t.createdAt)],
+  (t) => [
+    index("audit_events_org").on(t.orgId, t.createdAt),
+    index("audit_events_actor").on(t.actorId, t.createdAt),
+    index("audit_events_active").on(t.createdAt, t.actorId),
+    // Must stay the same text as PLATFORM_EVENTS in platform-administration/service.ts, or the platform log reads every event.
+    index("audit_events_platform").on(t.createdAt, t.id).where(sql.raw("(org_id IS NULL OR action IN ('organization.suspended', 'organization.activated') OR (action >= 'platform.' AND action < 'platform/'))")),
+  ],
 );
+
+/** What an organization may use. Triggers in migration 0012 refuse more than the limits. No billing: the price is only a note. */
+export const plans = sqliteTable("plans", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+  maxMembers: integer("max_members").notNull(),
+  maxFunds: integer("max_funds").notNull(),
+  maxStorageBytes: integer("max_storage_bytes").notNull(),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  /** In poisha. Null when no price is decided. */
+  price: integer("price"),
+  createdAt: integer("created_at").notNull(),
+});
 
 export const organizations = sqliteTable("organizations", {
   id: text("id").primaryKey(),
@@ -146,8 +165,10 @@ export const organizations = sqliteTable("organizations", {
   timezone: text("timezone").notNull().default("Asia/Dhaka"),
   requireMfa: integer("require_mfa", { mode: "boolean" }).notNull().default(false),
     maxValuationDays: integer("max_valuation_days").notNull().default(90),
+  // No foreign key: SQLite can't add one with a default to an existing table. Plans are never deleted, and an unknown plan allows nothing.
+  planKey: text("plan_key").notNull().default("free"),
   createdAt: integer("created_at").notNull(),
-});
+}, (t) => [index("organizations_created").on(t.createdAt, t.id)]);
 
 const orgId = () => text("org_id").notNull().references(() => organizations.id);
 const scopeColumns = {
@@ -403,6 +424,29 @@ export const applicationMessages = sqliteTable(
     primaryKey({ columns: [t.orgId, t.id] }),
     index("application_messages_application").on(t.orgId, t.applicationId),
     foreignKey({ columns: [t.orgId, t.applicationId], foreignColumns: [membershipApplications.orgId, membershipApplications.id] }),
+  ],
+);
+
+/** Links that let someone join. Only the hash of the token is kept. */
+export const invitations = sqliteTable(
+  "invitations",
+  {
+    orgId: orgId(),
+    id: text("id").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    // No foreign key, so a role can still be deleted. The link then stops working.
+    roleId: text("role_id"),
+    maxUses: integer("max_uses").notNull(),
+    uses: integer("uses").notNull().default(0),
+    expiresAt: integer("expires_at").notNull(),
+    revokedAt: integer("revoked_at"),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.id] }),
+    index("invitations_latest").on(t.orgId, t.createdAt),
+    check("invitations_uses", sql`${t.uses} <= ${t.maxUses}`),
   ],
 );
 
@@ -921,6 +965,28 @@ export const announcements = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.orgId, t.id] }), index("announcements_latest").on(t.orgId, t.createdAt)],
 );
+
+/** From platform administrators to everyone, or to one organization. */
+export const platformAnnouncements = sqliteTable(
+  "platform_announcements",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id").references(() => organizations.id),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    startsAt: integer("starts_at").notNull(),
+    endsAt: integer("ends_at").notNull(),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("platform_announcements_ends").on(t.endsAt), index("platform_announcements_latest").on(t.createdAt, t.id)],
+);
+
+/** What the daily check found. Names of problems and organization IDs only, never amounts. */
+export const integrityChecks = sqliteTable("integrity_checks", {
+  checkedAt: integer("checked_at").primaryKey(),
+  problemsJson: text("problems_json").notNull(),
+});
 
 /** Notices about a person's own account, kept here only when the site cannot send email. */
 export const accountNotices = sqliteTable(

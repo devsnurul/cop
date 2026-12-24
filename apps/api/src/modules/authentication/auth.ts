@@ -1,9 +1,11 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { APIError, getOAuthState } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { drizzle } from "drizzle-orm/d1";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { canEmail, emailInsert, sendEmail } from "../../platform/email";
+import { guard, runGuarded } from "../../platform/guard";
 import { errorFields, log } from "../../platform/log";
 import * as schema from "../../platform/schema";
 import { hashPassword, verifyPassword } from "./password";
@@ -51,6 +53,11 @@ export function createAuth(env: Env, deps: Deps) {
     auditInsert(env.DB, deps, { action, actorId, resourceType: "user", resourceId: actorId, metadata });
   // Tokens go in the part of the link after "#", which browsers never send to a server or its logs.
   const link = (path: string, token: string) => `${env.APP_URL}${path}#token=${encodeURIComponent(token)}`;
+  /** Set when this Google answer is only to confirm who is there. Our own route writes it into the stored state. */
+  const confirming = async () => {
+    const state = await getOAuthState();
+    return typeof state?.confirmSession === "string" && state.link ? { sessionId: state.confirmSession, userId: state.link.userId } : null;
+  };
   const baseAdapter = drizzleAdapter(drizzle(env.DB), {
     provider: "sqlite",
     schema: {
@@ -125,15 +132,37 @@ export function createAuth(env: Env, deps: Deps) {
     databaseHooks: {
       account: {
         create: {
-          before: (account) => Promise.resolve({ data: { ...account, ...withoutTokens } }),
+          // Confirming with a Google account that is not linked yet must fail, not link it.
+          before: async (account) => ((await confirming()) ? false : { data: { ...account, ...withoutTokens } }),
           after: async (account) => {
             await audit("auth.sign_in_method_added", account.userId, { method: account.providerId }).run();
           },
         },
-        update: { before: (account) => Promise.resolve({ data: { ...account, ...withoutTokens } }) },
+        update: {
+          before: (account) => Promise.resolve({ data: { ...account, ...withoutTokens } }),
+          // Better Auth gets here only when this Google account is already linked to the user who started.
+          after: async () => {
+            const confirmed = await confirming();
+            if (!confirmed) return;
+            await runGuarded(env.DB, [
+              guard(
+                env.DB,
+                `EXISTS (SELECT 1 FROM sessions WHERE id = ?1 AND user_id = ?2)
+                 AND NOT EXISTS (SELECT 1 FROM totp_credentials WHERE user_id = ?2 AND confirmed_at IS NOT NULL)`,
+                confirmed.sessionId, confirmed.userId,
+              ),
+              env.DB.prepare("UPDATE sessions SET verified_at = ? WHERE id = ?").bind(Date.now(), confirmed.sessionId),
+              audit("auth.confirmed_with_google", confirmed.userId),
+            ]);
+          },
+        },
       },
       session: {
         create: {
+          before: async (session) => {
+            const user = await env.DB.prepare("SELECT status FROM users WHERE id = ?").bind(session.userId).first<{ status: string }>();
+            if (user?.status === "deactivated") throw new APIError("FORBIDDEN", { code: "ACCOUNT_DEACTIVATED", message: "This account is deactivated." });
+          },
           after: async (session) => {
             await audit("auth.signed_in", session.userId).run();
           },

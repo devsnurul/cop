@@ -35,9 +35,10 @@ export async function findProblems(db: D1Database, now = Date.now()): Promise<Pr
 /** Daily. The log line is what a Cloudflare alert watches, because email may be the part that is broken. */
 export async function checkIntegrity(db: D1Database): Promise<void> {
   const problems = await findProblems(db);
+  await db.prepare("INSERT INTO integrity_checks (checked_at, problems_json) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(Date.now(), JSON.stringify(problems)).run();
   if (problems.length === 0) return log("info", "integrity.ok");
   log("error", "integrity.failed", { problems: JSON.stringify(problems) });
   const { results } = await db.prepare("SELECT u.email FROM platform_admins a JOIN users u ON u.id = a.user_id AND u.status = 'active'").all<{ email: string }>();
   const text = `The daily check found:\n\n${problems.map((p) => `- ${p.problem}${p.orgIds.length > 0 ? ` (organization ${p.orgIds.join(", ")})` : ""}`).join("\n")}\n\nStop money movement in these organizations until this is explained. See "When something goes wrong" in SECURITY.md.`;
-  if (results.length > 0) await db.batch(results.map((r) => emailInsert(db, { to: r.email, subject: "CoP: the daily check found a problem", text })));
+  if (results.length > 0) await db.batch(results.map((r) => emailInsert(db, { to: r.email, subject: "Joint Venture: the daily check found a problem", text })));
 }

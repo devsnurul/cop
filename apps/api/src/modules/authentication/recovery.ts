@@ -146,12 +146,11 @@ export async function applyDueRecoveries(db: D1Database) {
       db.prepare("DELETE FROM recovery_codes WHERE user_id = ?").bind(userId),
       db.prepare("DELETE FROM attempt_locks WHERE key = ?").bind(`mfa:${userId}`),
       db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
-      db.prepare("UPDATE users SET mfa_setup_required = 1 WHERE id = ?").bind(userId),
       auditInsert(db, { requestId: "schedule", ip: null }, { action: "auth.mfa_reset", actorId: null, resourceType: "user", resourceId: userId }),
       emailInsert(db, {
         to: email,
         subject: "Your 2FA was reset",
-        text: "Your 2FA was reset and every device was signed out. Sign in and set up 2FA again to continue.",
+        text: "Your 2FA was reset and every device was signed out. Sign in, and turn 2FA on again under My account to protect it.",
       }),
     ]);
   }

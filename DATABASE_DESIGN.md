@@ -27,7 +27,7 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 
 | Table | Main columns |
 |---|---|
-| `users` | email (unique, normalized), name, email_verified, status, mfa_setup_required; timezone and locale come later |
+| `users` | email (unique, normalized), name, email_verified, status (`active`/`deactivated`), mfa_setup_required (unused since 2FA became optional); timezone and locale come later |
 | `auth_accounts` | user_id, provider, provider_subject, password_hash; unique (provider, provider_subject) |
 | `sessions` | user_id, token_hash, expires_at, mfa_verified_at, verified_at (last password or 2FA check), ip, user_agent. Ending a session deletes it. |
 | `verifications` | identifier_hash, value, expires_at. Deleted when used. |
@@ -42,7 +42,9 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 
 | Table | Main columns |
 |---|---|
-| `organizations` | name, slug, legal_type, status, base_currency, timezone, fiscal_year_start |
+| `organizations` | name, slug, legal_type, status, base_currency, timezone, fiscal_year_start, require_mfa (off by default), plan_key (`free` by default) |
+| `plans` | key, name, max_members, max_funds, max_storage_bytes, active, price (poisha, may be null). Never deleted. |
+| `invitations` (org) | token_hash (unique), role_id, max_uses, uses, expires_at, revoked_at, created_by |
 | `org_policies` (org) | key, value_json, version (2FA enforcement, retention, maximum valuation age) |
 | `memberships` (org) | user_id, status, department, joined_at, ended_at; unique (org_id, user_id) |
 | `membership_applications` (org) | user_id, approval_request_id, status; one open per person. The approval holds the reviewer and reason. |
@@ -131,6 +133,8 @@ Receivables, payables, expenses and income are journal entries on mapped account
 | `account_notices` | user_id, title, body, read_at. Security notices, kept here only when the site cannot send email. |
 | `notification_opt_outs` | user_id, kind (kinds this person does not want by email) |
 | `announcements` (org) | title, body, created_by |
+| `platform_announcements` | org_id (null for everyone), title, body, starts_at, ends_at, created_by |
+| `integrity_checks` | result of each daily check. Deleted after 90 days. |
 | `audit_events`* | org_id (nullable), actor_type, actor_id, action, resource_type, resource_id, result, request_id, ip, metadata_json |
 | `outbox` | topic, payload_json, status, attempts, available_at |
 | `idempotency_keys` | actor_id, org_id, key, request_hash, response_json, expires_at; unique (actor_id, key) |
@@ -156,6 +160,7 @@ The SQL is in [design-checks/ledger.sql](design-checks/ledger.sql), and [design-
 | Holdings | Append-only, never negative, never backdated into settled history |
 | Distributions | One pending per target. Content is locked after submission. Holdings are frozen while one is pending. |
 | Approvals | The creator can never decide, directly or through delegation. Each person counts once per request, across all steps. |
+| Plan limits | Adding or reactivating a member, adding a fund and saving a file version fail once the organization's plan is full. Two requests at the same moment cannot both take the last place. An unknown plan allows nothing. |
 
 Every entry balances **per pool** as well as in total, so each pool has its own correct balance sheet. Moving value between pools needs explicit due-to and due-from lines.
 

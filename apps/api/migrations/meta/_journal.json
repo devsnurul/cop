@@ -85,6 +85,13 @@
       "when": 1798088077916,
       "tag": "0011_account_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798096404042,
+      "tag": "0012_platform",
+      "breakpoints": true
     }
   ]
 }

@@ -55,7 +55,7 @@ export function createApp() {
   // Browsers send Origin on every state-changing request, so a missing one is refused too.
   app.use(async (c, next) => {
     if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("origin") !== c.env.APP_URL) {
-      throw new AppError(403, "ORIGIN_NOT_ALLOWED", "This request did not come from the CoP website.");
+      throw new AppError(403, "ORIGIN_NOT_ALLOWED", "This request did not come from the Joint Venture website.");
     }
     await next();
   });
@@ -89,6 +89,6 @@ export function createApp() {
   app.route("/api/v1", reporting);
   app.route("/api/v1", notificationRoutes);
   app.route("/api/v1", platformAdministration);
-  app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "CoP API", version: "1" } });
+  app.doc31("/api/v1/openapi.json", { openapi: "3.1.0", info: { title: "Joint Venture API", version: "1" } });
   return app;
 }

@@ -1,6 +1,6 @@
 # Security Design
 
-Status: implemented, except online payments (their webhooks, credentials and `PAYMENT_CREDENTIAL_KEYS`) and platform support access to an organization's data. Neither exists in v1.0.0. No independent security test has been done.
+Status: implemented, except online payments (their webhooks, credentials and `PAYMENT_CREDENTIAL_KEYS`) and platform support access to an organization's data. Neither exists yet. No independent security test has been done.
 
 ## 1. Authentication
 
@@ -12,12 +12,12 @@ Status: implemented, except online payments (their webhooks, credentials and `PA
 | Mobile, later | The same sessions through a bearer token |
 | Password lockout | Counted per email in D1, before the password is checked. After five wrong attempts sign-in locks for 1 minute, doubling up to 1 hour. It starts short because anyone who knows an email can cause it. Responses never reveal whether an account exists. |
 | Password reset | Single-use token, hashed, valid 30 minutes. Revokes all other sessions. Does not bypass 2FA. |
-| Email change | Needs a password or 2FA check from the last 5 minutes and a link sent to the new address. The change happens 72 hours after the request. Until then the old address stays in use, including for password reset, and it can cancel. Cancelling signs out every device. |
+| Email change | Needs a fresh check (see step-up below) and a link sent to the new address. The change happens 72 hours after the request. Until then the old address stays in use, including for password reset, and it can cancel. Cancelling signs out every device. |
 | Links in emails | The token comes after `#`, so it never reaches a server log |
 
 ### A site without email
 
-With no `EMAIL_FROM`, passwords and email changes are off and Google is the only way in. Every notice that would be emailed is shown under Notifications instead. Someone who can't sign in doesn't see them, so a 2FA reset relies more on the other owners, who see the notice and can stop it. Anyone who takes over a person's Google account still needs their 2FA code, so 2FA matters more here.
+With no `EMAIL_FROM`, passwords and email changes are off and Google is the only way in. Every notice that would be emailed is shown under Notifications instead. Someone who can't sign in doesn't see them, so a 2FA reset relies more on the other owners, who see the notice and can stop it. For someone without 2FA, their Google account is the only protection: whoever takes it over can do everything they can. 2FA is optional, so owners, finance roles and platform administrators should be told to turn it on.
 
 ### OAuth and OIDC
 
@@ -35,8 +35,19 @@ With no `EMAIL_FROM`, passwords and email changes are off and Google is the only
 - **Recovery codes:** ten codes of at least 128 bits, shown once, stored as hashes, used once.
 - **Guessing:** wrong TOTP and recovery codes are counted together, per user, in D1. Five failures lock 2FA for 15 minutes, doubling each time, and the user is emailed. A new session does not reset the count.
 - Disabling 2FA or regenerating codes requires fresh verification and sends an email.
-- Privileged roles cannot be used without 2FA.
-- **Step-up:** sensitive actions need 2FA within the last 5 minutes. These are approving money movement, changing ownership, changing roles, changing approval or security policies, reopening a period, exporting identity documents, and changing payout or payment provider details.
+- 2FA is optional for every role, including owners and platform administrators ([ADR-0009](ADR/0009-optional-2fa.md)). An organization can require it from all its members. That is off until the organization approves it.
+- Someone who has turned on 2FA must always use it, at sign-in and for step-up.
+- **Step-up:** sensitive actions need a fresh check from the last 5 minutes. These include approving money movement, changing roles, changing approval or security policies, opening identity documents, making invitation links, and every change by a platform administrator.
+
+| The person has | What passes step-up |
+|---|---|
+| 2FA | A 2FA code or recovery code only |
+| A password, no 2FA | The password, or Google if it is linked |
+| Google only | Choosing their Google account again |
+
+**Step-up with Google.** `POST /auth/google/confirm` starts a normal Google sign-in with new PKCE, `state` and `nonce` values. It counts only if the Google subject is already linked to the signed-in person, the same session is still live, and that person has no 2FA. The last two are checked again when Google answers. Another Google account is refused and never linked. The person returns to a path on this site; anything else is refused.
+
+**What it does not prove.** Google says it "does not support Google Account reauth requests". `prompt` accepts only `none`, `consent` and `select_account`, and `max_age` is not documented. We send `select_account`, so the person must choose their account, but Google may not ask for a password. Someone at an unlocked computer where the person is signed in to Google can pass. It does stop a stolen session cookie used on another computer. Only 2FA closes this gap. Google can return the time of the last sign-in (`auth_time`) for published and verified apps that turn it on; we could refuse old ones later, but the person would have no direct way to renew it.
 
 ### Lost phone and lost recovery codes
 
@@ -45,7 +56,7 @@ Password reset does not help here, on purpose. Recovery is manual:
 1. The user asks support, which checks their identity against documents already on file.
 2. Two platform administrators approve. Neither can be the user.
 3. The user, and the other owners of their organizations, are emailed. A 72-hour wait starts, and any of them can stop it.
-4. 2FA is reset, all sessions end, and the user must enroll again before doing anything else.
+4. 2FA is reset and all sessions end. The user can sign in without 2FA and is asked to set it up again only where an organization requires it.
 
 Every step is audited. Organizations are advised to have at least two owners.
 
@@ -53,7 +64,7 @@ Every step is audited. Organizations are advised to have at least two owners.
 
 Permissions are named `resource.action`, such as `distribution.approve`. Everything is denied unless allowed. Each check runs in this order:
 
-1. Is the session valid, with 2FA where required?
+1. Is the session valid, with 2FA if the person has it or the organization requires it?
 2. Is the membership in **this** organization active, and is the organization active?
 3. Does any explicit deny match? If so, refuse.
 4. Does any role or grant allow it, within its scope (organization, pool, investment or single resource) and before it expires?
@@ -90,9 +101,27 @@ Field-level visibility (step 7) covers the identity number of a shareholder. Onl
 
 Changing an approval or security policy is itself a request. It needs approval under the policy **currently** in force, so one person cannot weaken a control.
 
+### Invitation links
+
+Someone who may approve applications can make a link that lets people join at once. It has an expiry of at most 30 days, a use limit and optionally a role that the person could give themselves.
+
+- The token has 256 random bits, comes after `#`, is stored only as a hash and is shown once.
+- It stops working when it is revoked, or when the person who made it leaves or loses the right to give that role.
+- It can't bring back someone suspended or removed, and it can't get around an approval policy that asks for more people or a certain role.
+- Anyone who has the link can use it. A link for a powerful role should have one use and a short expiry.
+
 ### Platform administrators
 
-They can see organization names, status and usage, but not financial records or documents. Support access requires a written justification, a second administrator's approval and an expiry time. It is read-only, visible to the organization, and fully audited.
+They manage organizations, users, plans, announcements and other administrators under `/platform` ([ADR-0010](ADR/0010-platform-administration-and-plans.md)). Every address checks this on the server. Any other signed-in person gets 404.
+
+- They see names, emails, status, counts and storage. They never see an organization's financial records, documents or identity details. A test reads every platform address and checks this.
+- The log they see holds only account events and administrators' actions. Events inside an organization can hold amounts, so they are left out.
+- Suspending an organization or deactivating a user deletes no records. Deactivating ends the person's sessions and blocks sign-in.
+- Every change needs a fresh check and is audited. Those that affect a person or organization need a reason.
+- Nobody can deactivate themselves, and one active administrator always remains, even under simultaneous requests.
+- One administrator can add another alone. So a taken-over administrator account could add a second one and approve a 2FA reset with it. The 72-hour wait and the notices are what remain against that.
+
+Access to an organization's data for support is not built. It would require a written justification, a second administrator's approval and an expiry time. It is read-only, visible to the organization, and fully audited.
 
 ## 3. Threats and controls
 
@@ -141,7 +170,7 @@ Each organization connects its **own** merchant account, so members' money goes 
 
 | Situation | First step | Then |
 |---|---|---|
-| An account may be taken over | Suspend the membership (Members), or have the person sign out other devices | Read the audit log for that person. Reverse wrong entries, never edit them. |
+| An account may be taken over | Suspend the membership (Members), or deactivate the user on the platform page | Read the audit log for that person. Reverse wrong entries, never edit them. |
 | The daily check finds a problem | Suspend the organization on the platform page, so nothing moves | Compare with the last backup. A rule was bypassed, so check who used the Cloudflare account. |
 | A Cloudflare or GitHub token leaked | Revoke it there first | Create a new one, then review recent deployments and database queries. |
 | `AUTH_SECRET` leaked | Replace it. Everyone is signed out. | |

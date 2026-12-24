@@ -10,6 +10,7 @@ export async function cleanUp(db: D1Database): Promise<void> {
     db.prepare("DELETE FROM notifications WHERE created_at < ?").bind(now - 180 * DAY),
     db.prepare("DELETE FROM account_notices WHERE created_at < ?").bind(now - 180 * DAY),
     db.prepare("DELETE FROM idempotency_keys WHERE created_at < ?").bind(now - 30 * DAY),
+    db.prepare("DELETE FROM integrity_checks WHERE checked_at < ?").bind(now - 90 * DAY),
     db.prepare("DELETE FROM outbox WHERE status = 'done' AND created_at < ?").bind(now - 30 * DAY),
   ]);
 }

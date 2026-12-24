@@ -4,7 +4,7 @@ Status: proposed (Phase 1).
 
 ## 1. Purpose and scope
 
-CoP lets independent organizations manage members, shareholders, pooled and individual investments, accounting and profit distribution. Each organization's data is private to it. The web application comes first, and a mobile application will later use the same API.
+Joint Venture lets independent organizations manage members, shareholders, pooled and individual investments, accounting and profit distribution. Each organization's data is private to it. The web application comes first, and a mobile application will later use the same API.
 
 **Out of scope:** acting as a bank, wallet or custodian; executing trades; giving investment advice; filing taxes.
 
@@ -29,8 +29,8 @@ CoP lets independent organizations manage members, shareholders, pooled and indi
 | AUTH-2 | Sign in with Google; other OIDC providers through configuration | 3 |
 | AUTH-3 | Link an external identity only after the user proves ownership of the existing account | 3 |
 | AUTH-4 | TOTP 2FA with QR and manual entry, plus single-use hashed recovery codes | 3 |
-| AUTH-5 | 2FA required for privileged roles, and for everyone where the organization chooses | 3 |
-| AUTH-6 | Fresh 2FA verification before sensitive financial actions | 3 |
+| AUTH-5 | 2FA is optional, and required for everyone in an organization that chooses it | 3 |
+| AUTH-6 | A fresh check (2FA, password or Google) before sensitive actions | 3 |
 | AUTH-8 | Protected email change, and a manual recovery process for users who lose all 2FA methods | 3 |
 | AUTH-7 | List and revoke active sessions | 3 |
 | ACL-1 | System and custom roles with explicit deny and temporary grants | 3 |

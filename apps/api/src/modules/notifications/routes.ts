@@ -6,6 +6,7 @@ import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import { auditContext, requireSession } from "../authentication/session";
 import { authorize, requireMember } from "../authorization/access";
+import { currentAnnouncements } from "../platform-administration/announcements";
 import * as service from "./service";
 
 const org = z.object({ orgId: z.string().max(64) });
@@ -27,6 +28,8 @@ export const notificationRoutes = new OpenAPIHono<AppEnv>({ defaultHook })
       return reply(c, { done: true as const });
     },
   )
+  .openapi(createRoute({ method: "get", path: "/announcements", summary: "Platform announcements to show me now", middleware: requireSession, responses: responds(z.array(contracts.currentAnnouncementSchema)) }), async (c) =>
+    reply(c, await currentAnnouncements(c.env.DB, c.get("session").userId)))
   .openapi(
     createRoute({ method: "get", path: "/organizations/{orgId}/announcements", summary: "Announcements", middleware: requireMember, request: { params: org }, responses: responds(contracts.announcementListSchema) }),
     async (c) => reply(c, await service.listAnnouncements(c.env.DB, c.get("access").orgId)),

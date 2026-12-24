@@ -11,7 +11,7 @@ const LOCK = { baseMs: 15 * 60 * 1000, maxMs: 24 * 60 * 60 * 1000 };
 const RECOVERY_CODES = 10;
 
 const totp = (secret: string, label = "") =>
-  new TOTP({ issuer: "Combination of Power", label, secret: Secret.fromBase32(secret) });
+  new TOTP({ issuer: "Joint Venture", label, secret: Secret.fromBase32(secret) });
 const secretContext = (userId: string) => `totp:${userId}`;
 const lockKey = (userId: string) => `mfa:${userId}`;
 const hashRecoveryCode = (code: string) => sha256(code.toLowerCase().replace(/[^0-9a-f]/g, ""));
@@ -92,7 +92,6 @@ export async function confirmEnrollment(env: Env, ctx: AuditContext, session: Cu
         `UPDATE sessions SET mfa_verified_at = ?1, verified_at = ?1 WHERE id = ?2
          AND EXISTS (SELECT 1 FROM totp_credentials WHERE user_id = sessions.user_id AND confirmed_at = ?1)`,
       ).bind(now, session.id),
-      env.DB.prepare("UPDATE users SET mfa_setup_required = 0 WHERE id = ?").bind(session.userId),
       auditInsert(env.DB, ctx, { action: "auth.mfa_enabled", actorId: session.userId }),
       emailInsert(env.DB, {
         to: session.email,

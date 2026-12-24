@@ -54,6 +54,10 @@ export async function signIn(env: Env, ctx: AuditContext, auth: Auth, input: { e
       await record("failed");
       throw new AppError(401, "INVALID_CREDENTIALS", "The email or password is not correct.");
     }
+    if (hasCode(error, "ACCOUNT_DEACTIVATED")) {
+      await record("failed");
+      throw new AppError(403, "ACCOUNT_DEACTIVATED", "This account is deactivated. Contact support.");
+    }
     if (error instanceof AppError) await record("locked");
     throw error;
   }
@@ -76,6 +80,13 @@ export async function confirmPassword(env: Env, auth: Auth, session: CurrentSess
   if (session.mfaEnabled) throw new AppError(409, "MFA_CODE_NEEDED", "Use your 2FA code instead.");
   await withPassword(env, session, () => auth.api.verifyPassword({ body: { password }, headers }));
   await env.DB.prepare("UPDATE sessions SET verified_at = ? WHERE id = ?").bind(Date.now(), session.id).run();
+}
+
+/** Google can confirm a person only when it is one of their sign-in methods and they have no 2FA. */
+export async function mustConfirmWithGoogle(db: D1Database, session: CurrentSession) {
+  if (session.mfaEnabled) throw new AppError(409, "MFA_CODE_NEEDED", "Use your 2FA code instead.");
+  const linked = await db.prepare("SELECT 1 FROM auth_accounts WHERE user_id = ? AND provider = 'google'").bind(session.userId).first();
+  if (!linked) throw new AppError(409, "GOOGLE_NOT_LINKED", "Google sign-in is not set up for this account.");
 }
 
 async function withPassword<T>(env: Env, session: CurrentSession, action: () => Promise<T>): Promise<T> {
@@ -131,7 +142,7 @@ export async function unlinkGoogle(env: Env, ctx: AuditContext, session: Current
 }
 
 export async function getMe(env: Env, session: CurrentSession): Promise<Me> {
-  const [accounts, codes, change] = await Promise.all([
+  const [accounts, codes, change, admin] = await Promise.all([
     env.DB.prepare("SELECT provider FROM auth_accounts WHERE user_id = ? ORDER BY provider")
       .bind(session.userId)
       .all<{ provider: string }>(),
@@ -141,12 +152,14 @@ export async function getMe(env: Env, session: CurrentSession): Promise<Me> {
     env.DB.prepare("SELECT new_email FROM email_changes WHERE user_id = ? AND status = 'pending'")
       .bind(session.userId)
       .first<{ new_email: string }>(),
+    env.DB.prepare("SELECT 1 FROM platform_admins WHERE user_id = ?").bind(session.userId).first(),
   ]);
   return {
     id: session.userId,
     name: session.name,
     email: session.email,
     mfaEnabled: session.mfaEnabled,
+    platformAdmin: admin !== null,
     pendingEmail: change?.new_email ?? null,
     recoveryCodesLeft: codes?.n ?? 0,
     signInMethods: accounts.results.map((a) => (a.provider === "google" ? "google" : "password")),

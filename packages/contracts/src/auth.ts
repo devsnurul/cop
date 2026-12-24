@@ -15,6 +15,8 @@ export const recoveryCodeSchema = z.object({ code: z.string().trim().min(1, "Ent
 
 export const doneSchema = z.object({ done: z.literal(true) });
 export const loginResultSchema = z.object({ mfaRequired: z.boolean() });
+/** A page of this site to come back to after Google. Never another site. */
+export const returnToSchema = z.object({ returnTo: z.string().max(500).regex(/^\/(?![/\\])[^\\\s]*$/, "Give a page of this site, such as /security.") });
 export const redirectSchema = z.object({ url: z.url() });
 /** `email` is off when the site cannot send email. Then there are no passwords, because nobody could confirm or reset one. */
 export const providersSchema = z.object({ google: z.boolean(), email: z.boolean() });
@@ -26,6 +28,8 @@ export const meSchema = z.object({
   name: z.string(),
   email: z.string(),
   mfaEnabled: z.boolean(),
+  /** May use /platform. */
+  platformAdmin: z.boolean(),
   /** A new address waiting to replace the current one. */
   pendingEmail: z.string().nullable(),
   recoveryCodesLeft: z.number().int(),

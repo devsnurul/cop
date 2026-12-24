@@ -50,7 +50,7 @@ const scope = {
 const scopeIsComplete = (v: { scopeType: string; scopeId: string | null }) =>
   (v.scopeType === "organization") === (v.scopeId === null);
 const SCOPE_MESSAGE = "Give an ID for every scope except the whole organization.";
-const future = z.iso.datetime().refine((t) => Date.parse(t) > Date.now(), "Choose a time in the future.");
+export const futureSchema = z.iso.datetime().refine((t) => Date.parse(t) > Date.now(), "Choose a time in the future.");
 
 export const roleInputSchema = z.object({
   name: z.string().trim().min(1).max(60),
@@ -62,7 +62,7 @@ export const roleInputSchema = z.object({
     .refine((rules) => new Set(rules.map((r) => r.permission + r.effect)).size === rules.length, "Each permission can appear once."),
 });
 export const assignRoleSchema = z
-  .object({ roleId: z.string().max(64), ...scope, expiresAt: future.nullable().default(null) })
+  .object({ roleId: z.string().max(64), ...scope, expiresAt: futureSchema.nullable().default(null) })
   .refine(scopeIsComplete, SCOPE_MESSAGE);
 export const grantInputSchema = z
   .object({
@@ -70,7 +70,7 @@ export const grantInputSchema = z
     effect,
     ...scope,
     conditions: conditionsSchema.default({}),
-    expiresAt: future.nullable().default(null),
+    expiresAt: futureSchema.nullable().default(null),
     reason: z.string().trim().min(3).max(500),
   })
   .refine(scopeIsComplete, SCOPE_MESSAGE);

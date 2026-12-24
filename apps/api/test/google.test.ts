@@ -1,5 +1,6 @@
+import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { all, Client, newEmail, register, signedIn, withMfa } from "./client";
+import { all, Client, newEmail, register, signedIn, totpCode, withMfa } from "./client";
 
 type Person = { sub: string; email: string };
 let person: Person;
@@ -45,9 +46,9 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-async function google(client: Client, who: Person, path = "/auth/google/start", change: (callback: URL) => void = () => undefined) {
+async function google(client: Client, who: Person, path = "/auth/google/start", change: (callback: URL) => void = () => undefined, body?: object) {
   person = who;
-  const { data } = await client.post(path);
+  const { data } = await client.post(path, body);
   const start = new URL(String(data.url));
   nonce = start.searchParams.get("nonce");
   const callback = new URL(start.searchParams.get("redirect_uri") ?? "");
@@ -135,5 +136,102 @@ describe("Google sign-in", () => {
     await google(again, who);
     expect((await again.get("/users/me")).code).toBe("MFA_REQUIRED");
     expect(email).toBeTruthy();
+  });
+});
+
+describe("confirming with Google", () => {
+  const userId = async (email: string) => String((await all("SELECT id FROM users WHERE email = ?", email))[0]?.id);
+  const makeOld = async (email: string) =>
+    env.DB.prepare("UPDATE sessions SET created_at = 1, verified_at = NULL, mfa_verified_at = CASE WHEN mfa_verified_at IS NULL THEN NULL ELSE 1 END WHERE user_id = ?").bind(await userId(email)).run();
+  const confirm = (client: Client, who: Person, returnTo = "/organizations/x/settings", change?: (callback: URL) => void) => google(client, who, "/auth/google/confirm", change, { returnTo });
+  const locked = async (client: Client) => (await client.post("/auth/google/link")).code === "STEP_UP_REQUIRED";
+  async function googleUser() {
+    const [client, who] = [new Client(), newPerson()];
+    await google(client, who);
+    await makeOld(who.email);
+    expect(await locked(client)).toBe(true);
+    return { client, who };
+  }
+
+  it("lets someone without 2FA and without a password pass, and returns them to their page", async () => {
+    const { client, who } = await googleUser();
+    const { start, location } = await confirm(client, who);
+    expect(start.searchParams.get("prompt")).toBe("select_account");
+    expect(start.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(location).toBe("http://localhost:3000/organizations/x/settings");
+    expect(await locked(client)).toBe(false);
+    expect((await client.post("/auth/mfa/enroll")).status).toBe(200);
+    expect(await all("SELECT 1 FROM audit_events WHERE action = 'auth.confirmed_with_google' AND actor_id = ?", await userId(who.email))).toHaveLength(1);
+    await env.DB.prepare("UPDATE sessions SET verified_at = verified_at - 301000 WHERE user_id = ?").bind(await userId(who.email)).run();
+    expect(await locked(client)).toBe(true);
+  });
+
+  it("refuses another Google account, whether it is new or belongs to someone else, and links nothing", async () => {
+    const { client, who } = await googleUser();
+    const other = newPerson();
+    await google(new Client(), other);
+    for (const wrong of [newPerson(), other, { ...newPerson(), email: who.email }]) {
+      expect((await confirm(client, wrong)).location).toContain("error=");
+      expect(await locked(client)).toBe(true);
+    }
+    expect((await client.get("/users/me")).data.email).toBe(who.email);
+    expect(await all("SELECT provider_subject FROM auth_accounts WHERE user_id = ?", await userId(who.email))).toEqual([{ provider_subject: who.sub }]);
+  });
+
+  it("refuses a changed state, a wrong nonce, a cancelled check, another browser and an ended session", async () => {
+    const { client, who } = await googleUser();
+    await confirm(client, who, "/a", (url) => url.searchParams.set("state", "invented"));
+    await confirm(client, who, "/a", () => (nonce = "wrong"));
+    await confirm(client, who, "/a", (url) => { url.searchParams.delete("code"); url.searchParams.set("error", "access_denied"); });
+    let answer = "";
+    await confirm(client, who, "/a", (url) => { answer = url.href; url.searchParams.set("state", "invented"); });
+    await new Client().call("GET", answer);
+    expect(await locked(client)).toBe(true);
+    await confirm(client, who, "/a", () => client.cookies.delete("__Host-cop.session_token"));
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(await userId(who.email)).run();
+    expect((await client.get("/users/me")).status).toBe(401);
+  });
+
+  it("cannot replace a 2FA code, even when 2FA is turned on while Google is open", async () => {
+    const { client, email, secret } = await withMfa();
+    const who = newPerson();
+    await google(client, who, "/auth/google/link");
+    await makeOld(email);
+    expect((await client.post("/auth/google/confirm", { returnTo: "/security" })).code).toBe("MFA_CODE_NEEDED");
+    const pending = new Client();
+    await google(pending, who);
+    expect((await pending.post("/auth/google/confirm", { returnTo: "/security" })).code).toBe("MFA_REQUIRED");
+    expect((await client.post("/auth/mfa/verify", { code: totpCode(secret) })).status).toBe(200);
+
+    const late = await googleUser();
+    const id = await userId(late.who.email);
+    person = late.who;
+    const { data } = await late.client.post("/auth/google/confirm", { returnTo: "/security" });
+    const start = new URL(String(data.url));
+    nonce = start.searchParams.get("nonce");
+    await env.DB.prepare("INSERT INTO totp_credentials (user_id, secret_ciphertext, confirmed_at, created_at) VALUES (?, 'x', 1, 1)").bind(id).run();
+    const callback = new URL(start.searchParams.get("redirect_uri") ?? "");
+    callback.search = new URLSearchParams({ code: "test-code", state: start.searchParams.get("state") ?? "" }).toString();
+    await late.client.call("GET", callback.href);
+    expect(await all("SELECT verified_at, mfa_verified_at FROM sessions WHERE user_id = ?", id)).toEqual([{ verified_at: null, mfa_verified_at: null }]);
+  });
+
+  it("needs Google to be a sign-in method, and never returns to another site", async () => {
+    const { client } = await signedIn();
+    expect((await client.post("/auth/google/confirm", { returnTo: "/security" })).code).toBe("GOOGLE_NOT_LINKED");
+    for (const returnTo of ["//evil.example", "/\\evil.example", "https://evil.example", "/\t/evil.example", "evil", "javascript:alert(1)", ""]) {
+      expect((await client.post("/auth/google/confirm", { returnTo })).code).toBe("INVALID_INPUT");
+      expect((await client.post("/auth/google/start", { returnTo })).code).toBe("INVALID_INPUT");
+    }
+    const visitor = new Client();
+    expect((await google(visitor, newPerson(), "/auth/google/start", undefined, { returnTo: "/join" })).location).toBe("http://localhost:3000/join");
+  });
+
+  it("keeps a deactivated person out", async () => {
+    const { who } = await googleUser();
+    await env.DB.prepare("UPDATE users SET status = 'deactivated' WHERE id = ?").bind(await userId(who.email)).run();
+    const again = new Client();
+    expect((await google(again, who)).location).toContain("error=ACCOUNT_DEACTIVATED");
+    expect((await again.get("/users/me")).status).toBe(401);
   });
 });

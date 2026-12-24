@@ -1,4 +1,6 @@
-# Combination of Power (CoP)
+# Joint Venture
+
+It was called Combination of Power up to v1.0.0. Package, Worker and database names still start with `cop`.
 
 A multi-tenant platform for organizations that pool money, invest it, and share the results. It covers membership, shareholding, pooled and individual investments, double-entry accounting, approvals, profit distribution and reporting. The base currency is BDT.
 
