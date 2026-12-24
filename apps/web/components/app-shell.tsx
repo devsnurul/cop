@@ -2,7 +2,7 @@
 
 import { doneSchema, type Me } from "@cop/contracts";
 import { useMutation } from "@tanstack/react-query";
-import { Bell, Building2, Check, ChevronsUpDown, LogOut, Menu, Search, ShieldCheck, UserRound, X, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Check, ChevronsUpDown, Coffee, LogOut, Menu, Search, ShieldCheck, type LucideIcon, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
@@ -242,6 +242,9 @@ function UserMenu({ me }: { me: Me | undefined }) {
         )}
         <DropdownMenu.Item asChild>
           <Link href="/security" prefetch={false} className={MENU_ITEM}><UserRound aria-hidden className="text-muted-foreground size-4" /> My account</Link>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item asChild>
+          <Link href="/support" prefetch={false} className={MENU_ITEM}><Coffee aria-hidden className="text-muted-foreground size-4" /> Buy me a coffee</Link>
         </DropdownMenu.Item>
         <DropdownMenu.Separator className={LINE} />
         <DropdownMenu.Label className="text-muted-foreground px-2.5 py-1 text-xs">Theme</DropdownMenu.Label>

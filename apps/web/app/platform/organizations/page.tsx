@@ -114,7 +114,7 @@ function ChangePlan({ id, current }: { id: string; current: string }) {
         <p className="text-sm">There is no other active plan. <Link className="font-medium underline underline-offset-4" href="/platform/plans">Create one</Link> first.</p>
       ) : (
         <>
-          <p className="text-sm">The new limits count from now on. If the organization already uses more, it keeps everything but can&apos;t add more. Nobody is charged.</p>
+          <p className="text-sm">The new limits count from now on. If the organization already uses more, it keeps everything but can&apos;t add more.</p>
           <SaveForm
             schema={planForm}
             submitLabel="Change plan"

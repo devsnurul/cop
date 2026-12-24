@@ -120,7 +120,8 @@ Built in this order, because each step depends on the one before.
 - [x] New name, logo, design, landing page and search data
 - [x] Every page redesigned and checked in a browser with sample data
 - [x] 2FA optional, with a fresh Google sign-in for sensitive actions
-- [x] Super admin panel, plans with limits (nobody is charged), announcements
+- [x] Super admin panel, plans with limits (never a price), announcements
+- [x] Free for everyone, with a "Buy me a coffee" page for gifts by bKash or Nagad
 - [x] Invitation links
 - [x] API keys, MCP server and OAuth for AI apps, sign-in for a mobile app (off until an app exists)
 - [x] Two rounds of internal security review. This does not replace an independent test.

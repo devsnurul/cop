@@ -1,6 +1,6 @@
 "use client";
 
-import { doneSchema, formatTaka, parseTaka, planKeySchema, type Plan } from "@cop/contracts";
+import { doneSchema, planKeySchema, type Plan } from "@cop/contracts";
 import { z } from "zod";
 import { Loaded, SaveForm, Section } from "@/components/app-ui";
 import { PanelButton } from "@/components/panel";
@@ -13,7 +13,6 @@ const whole = z.string().regex(/^[1-9]\d{0,8}$/, "Enter a whole number above zer
 const form = z.object({
   key: planKeySchema.shape.key, name: z.string().trim().min(2, "Enter at least 2 characters."), members: whole, funds: whole,
   storage: z.string().regex(/^\d{1,6}(\.\d{1,3})?$/, "Enter gigabytes, such as 5 or 0.5.").refine((gb) => Number(gb) > 0, "Enter more than zero."),
-  price: z.string().refine((text) => text.trim() === "" || parseTaka(text) !== null, "Enter an amount, such as 500, or leave it empty."),
   active: z.enum(["yes", "no"]), reason: z.string().trim().min(3, "Give a reason."),
 });
 /** New organizations start on it, so it can't be closed. */
@@ -23,8 +22,8 @@ export default function Page() {
   const plans = usePlans();
   return (
     <>
-      <Section title="No payments yet" action={<PanelButton label="Create a plan" variant="default"><PlanForm taken={plans.data?.map((p) => p.key) ?? []} /></PanelButton>}>
-        <p className="text-muted-foreground max-w-prose text-sm">Nobody is charged, and no price is shown to organizations. A price here is only a note for later. The limits already work: at a limit, an organization can&apos;t add more.</p>
+      <Section title="Limits, not prices" action={<PanelButton label="Create a plan" variant="default"><PlanForm taken={plans.data?.map((p) => p.key) ?? []} /></PanelButton>}>
+        <p className="text-muted-foreground max-w-prose text-sm">The service is free for everyone. A plan only sets how much an organization may use, so one group can&apos;t fill the shared database.</p>
       </Section>
       <Loaded query={plans} empty="No plans.">
         {(list) => (
@@ -37,9 +36,8 @@ export default function Page() {
                     <CardDescription>{plan.organizations === 1 ? "1 organization" : `${plan.organizations} organizations`}</CardDescription>
                     <CardAction><PanelButton label="Edit" about={plan.name} title={`Edit ${plan.name}`}><PlanForm plan={plan} taken={[]} /></PanelButton></CardAction>
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                    <p className="text-3xl font-semibold tracking-tight">{plan.price === null ? <span className="text-muted-foreground text-lg font-normal tracking-normal">No price set</span> : `৳${formatTaka(plan.price)}`}</p>
-                    <dl className="grid grid-cols-3 gap-4 border-t pt-4 text-sm">
+                  <CardContent>
+                    <dl className="grid grid-cols-3 gap-4 text-sm">
                       {[["Members", plan.limits.members.toLocaleString("en-IN")], ["Funds", plan.limits.funds.toLocaleString("en-IN")], ["Storage", size(plan.limits.storageBytes)]].map(([label, value]) => (
                         <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>
                       ))}
@@ -72,14 +70,13 @@ function PlanForm({ plan, taken }: { plan?: Plan; taken: string[] }) {
           { name: "members", label: "Active members", numeric: true, value: String(plan?.limits.members ?? 100) },
           { name: "funds", label: "Funds", numeric: true, value: String(plan?.limits.funds ?? 20) },
           { name: "storage", label: "File storage in GB", value: storage },
-          { name: "price", label: "Price in taka", value: plan?.price ? formatTaka(plan.price) : "", hint: "Optional. Nobody is charged." },
           ...(plan?.key === DEFAULT ? [] : [{ name: "active" as const, label: "Can be given to organizations", value: plan?.active === false ? "no" : "yes", options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No, keep it only where it is used now" }] }]),
           reasonField,
         ]}
         hidden={{ ...(plan ? { key: plan.key } : {}), ...(plan?.key === DEFAULT ? { active: "yes" as const } : {}) }}
         onSubmit={(v) =>
           callApi("PUT", `/platform/plans/${v.key}`, doneSchema, {
-            name: v.name, active: v.active === "yes", price: v.price.trim() === "" ? null : parseTaka(v.price), reason: v.reason,
+            name: v.name, active: v.active === "yes", price: null, reason: v.reason,
             // The text is rounded, so an unchanged one keeps the exact number.
             limits: { members: Number(v.members), funds: Number(v.funds), storageBytes: plan && v.storage === storage ? plan.limits.storageBytes : toBytes(v.storage) },
           })}

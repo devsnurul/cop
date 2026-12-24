@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Facts, Table } from "@/components/ui/data";
-import { DESCRIPTION, OPEN_GRAPH, SITE_NAME, SITE_URL } from "@/lib/site";
+import { DESCRIPTION, OPEN_GRAPH, SITE_NAME, SITE_URL, SOURCE_URL } from "@/lib/site";
 import { FEATURE_ART, FEATURE_GLYPHS, Joint, STEP_ART } from "./art";
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { ...OPEN_GRAPH, url: "/" } };
@@ -44,8 +44,8 @@ const SAFEGUARDS = [
 const QUESTIONS = [
   [`Does ${SITE_NAME} hold our money?`, "No. It is record-keeping software. It is not a bank, a wallet or an investment adviser. Your money stays in your group's own bank account."],
   ["Can members pay online?", "No. People pay by bank transfer, cheque or cash, as they do now. You record the payment and someone else confirms it."],
-  ["Is it ready for real money?", "This is a free trial release. Try it with sample figures first. An independent security test and a review by an accountant have not been done yet."],
-  ["What does it cost?", "The trial is free. Paid plans may come later."],
+  ["Is it ready for real money?", "Not yet. Try it with sample figures first. An independent security test and a review by an accountant have not been done yet."],
+  ["What does it cost?", "Nothing. It is free for everyone, with no paid version, and the code is public on GitHub. If it helps you, you can buy the maker a coffee."],
   ["Can I be a member of more than one group?", "Yes. One account can belong to several organizations, with a different role in each."],
   ["Can we take our records out?", "Yes. Reports export as CSV files that open in Excel, and your browser can save them as PDF."],
 ];
@@ -170,8 +170,12 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className="text-muted-foreground mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 py-6 text-sm sm:px-8">
+      <footer className="text-muted-foreground mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 py-6 text-sm sm:px-8">
         <p>{SITE_NAME} keeps records. It does not hold money, and it is not a bank or an investment adviser.</p>
+        <p className="flex gap-6">
+          <Link href="/support" prefetch={false} className="text-foreground font-medium underline-offset-4 hover:underline">Buy me a coffee</Link>
+          <a href={SOURCE_URL} rel="noopener" className="text-foreground font-medium underline-offset-4 hover:underline">Source code</a>
+        </p>
       </footer>
     </>
   );

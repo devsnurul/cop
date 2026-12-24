@@ -56,7 +56,7 @@ export const PLATFORM_PAGES: { group: string | null; pages: OrgPage[] }[] = [
       { path: "", label: "Health", about: "How the whole site is doing.", needs: null, icon: Activity },
       { path: "/organizations", label: "Organizations", about: "Every group on this site, its plan and what it uses.", needs: null, icon: Building2 },
       { path: "/users", label: "Users", about: "Everyone with an account.", needs: null, icon: UsersRound },
-      { path: "/plans", label: "Plans", about: "How much an organization may use. Nobody is charged yet.", needs: null, icon: Layers },
+      { path: "/plans", label: "Plans", about: "How much an organization may use. Everything is free.", needs: null, icon: Layers },
       { path: "/announcements", label: "Announcements", about: "A message at the top of every page.", needs: null, icon: Megaphone },
     ],
   },
