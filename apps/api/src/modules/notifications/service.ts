@@ -9,16 +9,20 @@ export const ANNOUNCEMENT_TOPIC = "announcement.sent";
 export const decidedInsert = (db: D1Database, payload: { orgId: string; requestId: string }) => outboxInsert(db, DECIDED_TOPIC, payload);
 
 type Notice = { messageId: string; orgId: string; kind: NotificationKind; title: string; path: string };
-/** In the app for everyone, and by email unless they turned that off. The same message never notifies a person twice. */
+/**
+ * In the app for everyone, and by email unless they turned that off. The same message never notifies a person twice.
+ * Someone who has not read the same words from the last hour gets no second copy, so an uploaded file makes one notice and not a hundred.
+ */
 export async function notify(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, notice: Notice, userIds: string[]): Promise<void> {
   const { DB: db } = env;
   const { results } = await db
     .prepare(
       `SELECT u.id, u.email, o.name, EXISTS (SELECT 1 FROM notification_opt_outs x WHERE x.user_id = u.id AND x.kind = ?2) AS quiet
        FROM users u JOIN organizations o ON o.id = ?1 JOIN memberships m ON m.org_id = o.id AND m.user_id = u.id AND m.status = 'active'
-       WHERE u.status = 'active' AND u.id IN (SELECT value FROM json_each(?3)) AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.id = ?4 || ':' || u.id)`,
+       WHERE u.status = 'active' AND u.id IN (SELECT value FROM json_each(?3)) AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.id = ?4 || ':' || u.id)
+         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = u.id AND n.org_id = ?1 AND n.read_at IS NULL AND n.created_at > ?5 AND n.kind = ?2 AND n.title = ?6 AND n.path = ?7)`,
     )
-    .bind(notice.orgId, notice.kind, JSON.stringify(userIds), notice.messageId)
+    .bind(notice.orgId, notice.kind, JSON.stringify(userIds), notice.messageId, Date.now() - 3_600_000, notice.title, notice.path)
     .all<{ id: string; email: string; name: string; quiet: number }>();
   if (results.length === 0) return;
   const now = Date.now();

@@ -22,7 +22,7 @@ export function addPolicy(html) {
 }
 
 /** Pages without anything that needs React. Their links are normal links, and <details> and the theme button work without it. */
-const PLAIN = ["index.html", "404.html", "_not-found.html"];
+const PLAIN = ["index.html", "404.html", "_not-found.html", "offline.html"];
 /** Leaves only the two short scripts of app/layout.tsx and the data for search engines. */
 export const withoutNext = (html) => {
   const page = html.replace(/<link rel="preload" as="script"[^>]*>/g, "");

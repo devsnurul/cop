@@ -3,7 +3,7 @@ import type { Operation } from "@cop/contracts";
 import type { z } from "zod";
 import type { AuditContext } from "../../platform/audit";
 import { today } from "../../platform/dates";
-import { AppError } from "../../platform/errors";
+import { AppError, REFERENCE_WAITING } from "../../platform/errors";
 import { prepareRequest } from "../approvals/service";
 import type { Access } from "../authorization/access";
 import { findInvestment } from "../investments/service";
@@ -15,6 +15,17 @@ type In<K extends keyof typeof contracts> = (typeof contracts)[K] extends z.ZodT
 export const notFuture = (access: Access, date: string) => {
   if (date > today(access.timezone)) throw new AppError(422, "FUTURE_DATE", "The date can't be in the future.");
 };
+/** The same payment, sent once more before anyone decided the first. Without this, uploading a file twice would ask for everything twice. */
+export async function mustNotWait(db: D1Database, orgId: string, operations: Operation[], { method, reference }: { method: string; reference: string }) {
+  const waiting = await db
+    .prepare(
+      `SELECT 1 FROM approval_requests WHERE org_id = ? AND status = 'pending' AND operation IN (SELECT value FROM json_each(?))
+         AND payload_json ->> 'method' = ? AND lower(payload_json ->> 'reference') = lower(?)`,
+    )
+    .bind(orgId, JSON.stringify(operations), method, reference)
+    .first();
+  if (waiting) throw new AppError(409, "ALREADY_WAITING", REFERENCE_WAITING);
+}
 export const send = async (db: D1Database, ctx: AuditContext, access: Access, operation: Operation, payload: object, amount?: bigint, subjectIds: (string | null)[] = []) => {
   const { id, statements } = await prepareRequest(db, ctx, {
     orgId: access.orgId, operation, payload, createdBy: access.userId, subjectIds: subjectIds.filter((s) => s !== null), ...(amount === undefined ? {} : { amount }),
@@ -58,6 +69,7 @@ export async function askContribution(db: D1Database, ctx: AuditContext, access:
   if (await db.prepare("SELECT 1 FROM contributions WHERE org_id = ? AND method = ? AND lower(reference) = lower(?)").bind(access.orgId, input.method, input.reference).first()) {
     throw new AppError(409, "ALREADY_RECORDED", "This payment reference was already recorded.");
   }
+  await mustNotWait(db, access.orgId, ["contribution"], input);
   if (input.documentId) {
     // Evidence must be this shareholder's, so nobody can point at another person's document.
     const found = await db.prepare("SELECT 1 FROM documents WHERE org_id = ? AND id = ? AND shareholder_id = ?").bind(access.orgId, input.documentId, input.shareholderId).first();

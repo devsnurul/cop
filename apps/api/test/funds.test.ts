@@ -1,5 +1,9 @@
+import { contributionInputSchema } from "@cop/contracts";
+import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { askContribution } from "../src/modules/capital/requests";
 import { split } from "../src/modules/capital/split";
+import { runGuarded } from "../src/platform/guard";
 import { all } from "./client";
 import { day, openFund, taka } from "./fund";
 
@@ -67,8 +71,14 @@ describe("contributions", () => {
   it("record one bank reference once, even when two approvals arrive together", async () => {
     const rahim = await f.holder("Rahim");
     const body = f.money(rahim, taka(500), { reference: "TRX-1" });
-    const asked = [await f.send(f.asker, "/contributions", body), await f.send(f.asker, "/contributions", { ...body, reference: "trx-1" })];
-    const results = await Promise.all(asked.map((a) => f.o.decide(f.approver, a.data.id)));
+    // Prepared before the first is saved, like two requests that arrive at the same moment.
+    const [asker] = await all("SELECT user_id FROM memberships WHERE org_id = ? AND id = ?", f.o.org, f.asker.membershipId);
+    const access = { orgId: f.o.org, membershipId: f.asker.membershipId, userId: String(asker?.user_id), timezone: "Asia/Dhaka", rules: [] };
+    const second = await askContribution(env.DB, { requestId: "r", ip: null }, access, contributionInputSchema.parse({ ...body, reference: "trx-1" }));
+    const first = await f.send(f.asker, "/contributions", body);
+    expect((await f.send(f.asker, "/contributions", { ...body, reference: "trx-1" })).code).toBe("ALREADY_WAITING");
+    expect(await runGuarded(env.DB, second.statements)).toBe(true);
+    const results = await Promise.all([first.data.id, second.result.id].map((id) => f.o.decide(f.approver, id)));
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect((await f.details()).netAssets).toBe(taka(500));
     expect((await f.act("/contributions", body)).code).toBe("ALREADY_RECORDED");

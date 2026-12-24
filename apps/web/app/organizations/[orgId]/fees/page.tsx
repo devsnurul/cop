@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { formatDay } from "@/lib/dates";
 import { ChargeFee } from "./charge";
 import { Plans } from "./plans";
+import { UploadPayments } from "./upload";
 
 export default function Page() {
   const { canAll } = useOrganization();
@@ -38,7 +39,7 @@ function AllFees() {
               />
             )}
           </Loaded>
-          {can("club_money.create") && <div className="flex flex-wrap gap-2"><RecordPayment variant="default" size="default" /><ChargeFee /></div>}
+          {can("club_money.create") && <div className="flex flex-wrap gap-2"><RecordPayment variant="default" size="default" /><ChargeFee /><UploadPayments /></div>}
         </CardContent>
       </Card>
       <Tabs label="Fees" tabs={[{ value: "fees", label: "Who owes what", content: <Dues /> }, { value: "plans", label: "Plans", content: <Plans /> }]} />

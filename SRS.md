@@ -56,15 +56,18 @@ Joint Venture lets independent organizations manage members, shareholders, poole
 | ANA-1 | Organization, investment and shareholder dashboards | 6 |
 | ANA-2 | Forecasting and risk concentration | 6 |
 | NTF-1 | In-app and email notifications with preferences | 7 |
-| RPT-2 | Exports with permission checks: CSV that opens in Excel, and PDF through the browser's "Save as PDF". There are no .xlsx files. | 7 |
+| RPT-2 | Exports with permission checks: CSV that opens in Excel, and PDF through the browser's "Save as PDF". There are no .xlsx downloads. | 7 |
 | PLT-1 | Platform administration, health, usage, feature flags | 7 |
 | CLB-1 | An organization chooses what it is, and which features its pages show | 8 |
-| CLB-2 | Member register of up to 1,000 people without accounts, with import from CSV. Private details only for those who keep the register and the linked person. | 8 |
+| CLB-2 | Member register of up to 1,000 people without accounts, with import from an Excel or CSV file. Private details only for those who keep the register and the linked person. | 8 |
 | CLB-3 | Fees once, monthly, quarterly or yearly. Charging twice skips who was charged. Part payments, waivers, and what is overdue. | 8 |
 | CLB-4 | Other income and spending, in the same double-entry books. Mistakes are reversed. | 8 |
 | CLB-5 | A second person approves every fee payment, waiver, income, expense and reversal. Nobody approves their own. | 8 |
 | CLB-6 | Events with replies and attendance, weekly repeats, teams with a squad, match results | 8 |
 | CLB-7 | Committee posts, with past terms kept | 8 |
+| UPL-1 | Upload of .xlsx or .csv files for members, bank lines, fee payments, club income and spending, and shareholder contributions. Columns are found by their heading. The person sees every line before anything is sent. | 9 |
+| UPL-2 | Each uploaded money line is a request of its own, with the same checks as one typed by hand, and a second person approves it. A payment reference that already waits or is recorded is refused, so the same file twice adds nothing twice. | 9 |
+| APP-1 | The website can be installed as an app (PWA). Without a connection it shows an offline page. It never keeps records of a group on the device. | 9 |
 
 Audit events are not a separate phase. Every feature writes them from Phase 3 onward.
 

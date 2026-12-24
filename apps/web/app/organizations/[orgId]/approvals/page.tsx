@@ -2,7 +2,7 @@
 
 import { approvalListSchema, roleSchema, type ApprovalRequest, type Role } from "@cop/contracts";
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { Empty, formatDate, Loaded } from "@/components/app-ui";
 import { Decide } from "@/components/decide";
@@ -12,6 +12,7 @@ import { taka } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { Tabs } from "@/components/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDay } from "@/lib/dates";
 import { otherMoney } from "@/lib/fees";
@@ -19,6 +20,10 @@ import { cn } from "@/lib/utils";
 import { Delegations } from "./delegations";
 import { describe, NAMES, STATUS } from "./describe";
 import { Rules } from "./rules";
+import { Several, useSeveral } from "./several";
+
+/** An uploaded file can make a hundred requests, and each one shown asks the API about its fees. */
+const AT_ONCE = 20;
 
 export default function Page() {
   const { can } = useOrganization();
@@ -61,24 +66,46 @@ function Requests({ roles }: { roles: Role[] }) {
         {(all) => {
           const list = all.filter((r) => (!operation || r.operation === operation) && matches(`${NAMES[r.operation]} ${r.createdByName} ${describe(r, roles)}`, text));
           if (list.length === 0) return <Empty>No request matches. Change the search or the kind.</Empty>;
-          return (
-            <Card>
-              <CardContent>
-                <ul className="divide-y">{list.map((r) => <Request key={r.id} request={r} roles={roles} />)}</ul>
-              </CardContent>
-            </Card>
-          );
+          return <List key={status} list={list} roles={roles} />;
         }}
       </Loaded>
     </>
   );
 }
 
-function Request({ request, roles }: { request: ApprovalRequest; roles: Role[] }) {
+function List({ list, roles }: { list: ApprovalRequest[]; roles: Role[] }) {
+  const [most, setMost] = useState(AT_ONCE);
+  const shown = list.slice(0, most);
+  const several = useSeveral(shown);
+  return (
+    <>
+      <Several {...several} />
+      <Card>
+        <CardContent>
+          <ul className="divide-y">
+            {shown.map((r) => (
+              <Request
+                key={r.id} request={r} roles={roles}
+                tick={several.possible.length > 1 && several.possible.includes(r) && (
+                  <input type="checkbox" className="accent-primary mt-1.5 size-5 shrink-0" aria-label={`Choose ${describe(r, roles)}`} checked={several.chosen.includes(r)} onChange={(e) => several.choose(r.id, e.target.checked)} />
+                )}
+              />
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+      {list.length > most && <Button variant="outline" onClick={() => setMost(most + AT_ONCE)}>Show more ({list.length - most} left)</Button>}
+    </>
+  );
+}
+
+function Request({ request, roles, tick }: { request: ApprovalRequest; roles: Role[]; tick?: ReactNode }) {
   const { can } = useOrganization();
   return (
     <li className="space-y-4 py-6 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
+      <div className="flex items-start gap-3">
+        {tick}
+        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-6 gap-y-1">
         <div className="min-w-0">
           <h2 className="text-lg leading-snug font-semibold">{NAMES[request.operation]}</h2>
           <p className="text-muted-foreground text-sm">Asked by {request.createdByName}, {formatDate(request.createdAt)}</p>
@@ -87,6 +114,7 @@ function Request({ request, roles }: { request: ApprovalRequest; roles: Role[] }
           {request.overdue && <Badge variant="destructive">Overdue</Badge>}
           {request.status !== "pending" && <Badge variant={request.status === "approved" ? "success" : request.status === "rejected" ? "destructive" : "outline"}>{STATUS[request.status]}</Badge>}
           {request.amount !== null && <p className="text-xl font-semibold tabular-nums"><span className="sr-only">Amount: </span>{taka(request.amount)}</p>}
+        </div>
         </div>
       </div>
       <p className="max-w-prose break-words">{describe(request, roles)}</p>

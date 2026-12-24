@@ -2,7 +2,7 @@
 
 import { doneSchema, type Me } from "@cop/contracts";
 import { useMutation } from "@tanstack/react-query";
-import { Bell, Building2, Check, ChevronsUpDown, Coffee, LogOut, Menu, Search, ShieldCheck, type LucideIcon, UserRound, X } from "lucide-react";
+import { Bell, Building2, Check, ChevronsUpDown, Coffee, LogOut, Menu, Search, ShieldCheck, Smartphone, type LucideIcon, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
@@ -10,11 +10,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Announcements } from "@/components/announcements";
 import { Initial, Logo, Mark } from "@/components/brand";
 import { CommandPalette } from "@/components/command-palette";
-import { Notice } from "@/components/notice";
+import { Notice, notify } from "@/components/notice";
 import { currentTheme, setTheme, ThemeButton, THEMES, type Theme } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callApi, openPage } from "@/lib/api";
+import { install, useInstallWay, useOnline } from "@/lib/install";
 import { findPage, ORG_PAGES, orgPages, PLATFORM_PAGES, shownPages } from "@/lib/navigation";
 import { useIds } from "@/lib/path";
 import { useAccess, useNotifications, useOrganizations } from "@/lib/session";
@@ -145,6 +146,7 @@ export function AppShell({ me, title, children }: { me: Me | undefined; title: s
           <ThemeButton />
           <UserMenu me={me} />
         </header>
+        <Offline />
         {me && <Announcements />}
         <main id="content" tabIndex={-1} className="mx-auto max-w-5xl space-y-6 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-10">
           {children}
@@ -226,8 +228,13 @@ function NotificationBell() {
   );
 }
 
+const Offline = () => (
+  <p role="status" className="bg-foreground text-background text-center text-sm font-medium not-empty:px-4 not-empty:py-2">{useOnline() ? null : "You are offline. What you see may be old, and changes can't be saved."}</p>
+);
+
 function UserMenu({ me }: { me: Me | undefined }) {
   const [theme, setChoice] = useState<Theme>("system");
+  const installWay = useInstallWay();
   const signOut = useMutation({ mutationFn: () => callApi("POST", "/auth/logout", doneSchema), onSuccess: () => openPage("/login") });
   return (
     <DropdownMenu.Root modal={false} onOpenChange={(open) => open && setChoice(currentTheme())}>
@@ -247,6 +254,11 @@ function UserMenu({ me }: { me: Me | undefined }) {
         <DropdownMenu.Item asChild>
           <Link href="/support" prefetch={false} className={MENU_ITEM}><Coffee aria-hidden className="text-muted-foreground size-4" /> Buy me a coffee</Link>
         </DropdownMenu.Item>
+        {installWay && (
+          <DropdownMenu.Item className={MENU_ITEM} onSelect={() => (installWay === "button" ? void install() : notify("Open this page in Safari, tap Share, then Add to Home Screen."))}>
+            <Smartphone aria-hidden className="text-muted-foreground size-4" /> Install the app
+          </DropdownMenu.Item>
+        )}
         <DropdownMenu.Separator className={LINE} />
         <DropdownMenu.Label className="text-muted-foreground px-2.5 py-1 text-xs">Theme</DropdownMenu.Label>
         <DropdownMenu.RadioGroup

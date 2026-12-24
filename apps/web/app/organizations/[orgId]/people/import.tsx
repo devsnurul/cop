@@ -1,7 +1,7 @@
 "use client";
 
 import { MAX_PEOPLE, parsePeopleCsv, PEOPLE_CSV_HEAD } from "@cop/contracts";
-import { Download, FileUp } from "lucide-react";
+import { FileUp } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { ActionButton } from "@/components/app-ui";
@@ -10,23 +10,21 @@ import { Table } from "@/components/finance";
 import { notify } from "@/components/notice";
 import { useOrganization } from "@/components/organization";
 import { PanelButton, useClosePanel } from "@/components/panel";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ChooseFile, Unused, Wrong, type ChosenFile } from "@/components/upload";
 import { ApiFailure, callApi } from "@/lib/api";
 import { formatDay, todayIn } from "@/lib/dates";
 
 const MOST = 300;
-// The mark at the start makes Excel read Bangla letters correctly.
-const SAMPLE = `\uFEFF${PEOPLE_CSV_HEAD}\r\nRahim Uddin,,Senior,2026-01-15,+8801700000000,rahim@example.com,1990-05-20,\r\nNila Akter,,Junior,2026-02-01,,,2014-08-09,"Mother, +8801800000000"\r\n`;
+const SAMPLE = [PEOPLE_CSV_HEAD, "Rahim Uddin,,Senior,2026-01-15,+8801700000000,rahim@example.com,1990-05-20,", 'Nila Akter,,Junior,2026-02-01,,,2014-08-09,"Mother, +8801800000000"'];
 
 export const ImportPanel = () => <PanelButton label="Import a list" title="Import people from a file" icon={FileUp} wide><Import /></PanelButton>;
 
 function Import() {
   const { organization } = useOrganization();
   const close = useClosePanel();
-  const [text, setText] = useState("");
+  const [file, setFile] = useState<ChosenFile | null>(null);
   const room = MAX_PEOPLE - (useRegister().data?.length ?? 0);
-  const rows = parsePeopleCsv(text, todayIn(organization.timezone));
+  const { rows, unused } = parsePeopleCsv(file?.rows ?? "", todayIn(organization.timezone));
   const people = rows.flatMap((r) => (r.person ? [r.person] : []));
   const wrong = rows.filter((r) => r.error);
   const send = async () => {
@@ -43,11 +41,10 @@ function Import() {
   };
   return (
     <>
-      <p className="text-sm">The file needs these columns, in this order: {PEOPLE_CSV_HEAD.replaceAll(",", ", ").toLowerCase()}. Only the name must be filled in. Write dates as 2026-01-31. Someone without a joining date joins today.</p>
-      <p className="text-muted-foreground text-sm">In Excel, save the file as &quot;CSV UTF-8&quot;. Excel can drop the first 0 of a phone number, so look at the list before you add it.</p>
-      <Button asChild size="sm" variant="outline"><a href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`} download="people.csv"><Download aria-hidden /> Get a sample file</a></Button>
-      <Input type="file" accept=".csv,text/csv" aria-label="CSV file" className="h-auto py-2" onChange={(e) => void e.target.files?.[0]?.text().then(setText)} />
-      {text && rows.length === 0 && <p role="alert" className="text-destructive text-sm">There is nobody in this file.</p>}
+      <p className="text-sm">Columns: {PEOPLE_CSV_HEAD.replaceAll(",", ", ").toLowerCase()}. Only the name must be filled in. Use date cells in Excel, or write dates as 2026-01-31. Someone without a joining date joins today.</p>
+      <p className="text-muted-foreground text-sm">Excel can drop the first 0 of a phone number, so look at the list before you add it.</p>
+      <ChooseFile sample={SAMPLE} name="people" onChoose={setFile} />
+      {file && rows.length === 0 && <p role="alert" className="text-destructive text-sm">There is nobody in this file.</p>}
       {rows.length > 0 && (
         <>
           <p role="status" className={wrong.length > 0 || rows.length > MOST || rows.length > room ? "text-destructive text-sm font-medium" : "text-sm font-medium"}>
@@ -56,8 +53,9 @@ function Import() {
               : wrong.length > 0 ? `${wrong.length} of ${rows.length} lines need a correction. Change the file and choose it again. Nobody was added yet.`
               : `${rows.length} ${rows.length === 1 ? "person is" : "people are"} ready. Check them before you add them.`}
           </p>
-          {wrong.length > 0 && <ul className="text-sm">{wrong.slice(0, 20).map((r) => <li key={r.line} className="break-words"><span className="font-medium">Line {r.line}.</span> {r.error}</li>)}</ul>}
-          {wrong.length === 0 && rows.length <= MOST && rows.length <= room && <ActionButton key={text} label={`Add ${rows.length === 1 ? "this person" : `these ${rows.length} people`}`} primary run={send} />}
+          <Unused columns={unused} />
+          <Wrong rows={wrong} />
+          {wrong.length === 0 && rows.length <= MOST && rows.length <= room && <ActionButton key={file?.id} label={`Add ${rows.length === 1 ? "this person" : `these ${rows.length} people`}`} primary run={send} />}
           <Table
             text
             head={["Name", "Number", "Category", "Joined", "Phone"]}

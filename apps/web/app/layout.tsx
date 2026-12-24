@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: { default: `${SITE_NAME}: records for investment groups, clubs and associations`, template: `%s | ${SITE_NAME}` },
   description: DESCRIPTION,
   applicationName: SITE_NAME,
+  appleWebApp: { title: SITE_NAME },
   openGraph: OPEN_GRAPH,
   twitter: { card: "summary_large_image" },
   ...(IS_STAGING ? { robots: { index: false, follow: false } } : {}),

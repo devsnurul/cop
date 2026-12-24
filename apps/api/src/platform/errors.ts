@@ -21,7 +21,9 @@ export function errorBody(
   return { error: { code, message, fields }, meta: { requestId } };
 }
 
-export const REFERENCE_USED = "This payment reference was already recorded. If one transfer paid for several people, add the person's name after the reference.";
+const SHARED_TRANSFER = "If one transfer paid for several people, add the person's name after the reference.";
+export const REFERENCE_USED = `This payment reference was already recorded. ${SHARED_TRANSFER}`;
+export const REFERENCE_WAITING = `This payment reference already waits for approval. ${SHARED_TRANSFER}`;
 export const registerFull = () => new AppError(409, "PLAN_LIMIT_REACHED", `The member register is full. It holds up to ${MAX_PEOPLE.toLocaleString("en-IN")} people.`);
 
 const RULES: Record<string, string> = {

@@ -144,6 +144,15 @@ Built in this order, because each step depends on the one before.
 - [ ] A real club has used it for a month
 - [ ] An accountant has checked the cash basis for fees
 
+### v1.3.0, uploads and the installable app
+
+- [x] Excel and CSV upload for members, bank lines, fee payments, club money and contributions
+- [x] A reference that already waits for approval is refused, so a file sent twice adds nothing twice
+- [x] Several payments approved together, and one unread notice an hour instead of one for each line
+- [x] Installable app with an offline page
+- [ ] Upload tried with files saved by Microsoft Excel and Google Sheets
+- [ ] Installed on a real Android phone and a real iPhone
+
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 
 ## Needed from the owner

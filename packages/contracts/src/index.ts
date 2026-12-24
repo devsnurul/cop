@@ -36,5 +36,6 @@ export * from "./clubs";
 export * from "./dates";
 export * from "./reports";
 export * from "./csv";
+export * from "./uploads";
 export * from "./platform";
 export * from "./api-access";

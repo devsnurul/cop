@@ -13,6 +13,7 @@ import { Tabs } from "@/components/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDay, todayIn } from "@/lib/dates";
+import { UploadContributions } from "./upload";
 
 const KINDS = { withdrawal: "Withdrawal", capital_return: "Return of capital", distribution: "Share of profit" };
 const reasonForm = z.object({ reason: z.string().trim().min(3, "Give a reason.") });
@@ -36,6 +37,7 @@ export default function Page() {
   return (
     <>
       <Totals person={person} />
+      {(["contribution.create", "contribution.read", "shareholder.read", "fund.read"] as const).every(can) && <UploadContributions />}
       {people.length > 2 && <Filters><Pick label="Shareholder" value={person} options={people} onChange={setPerson} /></Filters>}
       <Tabs
         label="Payments"

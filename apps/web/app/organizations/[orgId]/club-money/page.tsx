@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDay, todayIn } from "@/lib/dates";
 import { monthName } from "../numbers";
+import { UploadMoney } from "./upload";
 
 const moneyForm = z.object({
   accountId: chosen("Choose what it was for."), amount: takaText, date: chosen("Choose a date."), method: z.enum(["bank_transfer", "cheque", "cash", "other"]), reference: z.string().trim().min(2, "Enter the bank or receipt reference."),
@@ -50,6 +51,7 @@ export default function Page() {
           <div className="flex flex-wrap gap-2">
             <PanelButton label="Record income" icon={Plus} variant="default"><MoneyForm kind="income" /></PanelButton>
             <PanelButton label="Record spending" icon={Minus}><MoneyForm kind="spending" /></PanelButton>
+            <UploadMoney />
           </div>
         )}
         <Records />

@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { findMoney } from "../src/modules/club-money/operations";
-import { askMoneyReversal } from "../src/modules/club-money/requests";
+import { askDuePayment, askMoneyReversal } from "../src/modules/club-money/requests";
+import { findPerson } from "../src/modules/people/service";
 import { runGuarded } from "../src/platform/guard";
 import { findProblems } from "../src/platform/integrity";
 import { all } from "./client";
@@ -19,6 +20,16 @@ const dues = (by: Person = f.approver, query = "status=all") => f.o.list(by, `/d
 const dueOf = async (personId: string) => (await dues(f.approver, `status=all&personId=${personId}`))[0] as Row;
 const payment = (personId: string, dueId: unknown, amount: string, more: object = {}) => ({ personId, receivedOn: day(), method: "bank_transfer", reference: `CLUB-${++reference}`, lines: [{ dueId, amount }], ...more });
 const pay = (...args: Parameters<typeof payment>) => f.send(f.asker, "/dues/payments", payment(...args));
+/** Prepared before another request is saved, and saved after it, like two that arrive at the same moment. */
+async function prepared(input: ReturnType<typeof payment>) {
+  const [asker] = await all("SELECT user_id FROM memberships WHERE org_id = ? AND id = ?", f.o.org, f.asker.membershipId);
+  const access = { orgId: f.o.org, membershipId: f.asker.membershipId, userId: String(asker?.user_id), timezone: "Asia/Dhaka", rules: [] };
+  const { statements, result } = await askDuePayment(env.DB, { requestId: "r", ip: null }, access, await findPerson(env.DB, f.o.org, input.personId), { ...input, method: "bank_transfer", lines: input.lines.map((l) => ({ dueId: String(l.dueId), amount: l.amount })) });
+  return async () => {
+    expect(await runGuarded(env.DB, statements)).toBe(true);
+    return { data: result as Row };
+  };
+}
 const approve = (asked: { data: Row }, by = f.approver) => f.o.decide(by, asked.data.id);
 const account = async (code: string) => String((await f.o.list(f.approver, "/accounting/accounts")).find((a) => a.code === code)?.id);
 const other = async (code: string, more: object = {}) => ({ kind: "income", accountId: await account(code), amount: taka(300), date: day(), method: "cash", reference: `CLUB-${++reference}`, description: "Sponsor of the match", ...more });
@@ -104,7 +115,9 @@ describe("paying fees", () => {
     const [one, two] = [await dueOf(rahim), await dueOf(karim)];
     const [first, second] = [await pay(rahim, one.id, taka(500)), await pay(rahim, one.id, taka(500))];
     const same = { reference: "TRX-9" };
-    const [third, fourth] = [await pay(karim, two.id, taka(100), same), await pay(karim, two.id, taka(100), { reference: "trx-9" })];
+    const late = await prepared(payment(karim, two.id, taka(100), { reference: "trx-9" }));
+    const [third, fourth] = [await pay(karim, two.id, taka(100), same), await late()];
+    expect((await pay(karim, two.id, taka(100), same)).code).toBe("ALREADY_WAITING");
     expect((await approve(first)).data.status).toBe("approved");
     const refused = await approve(second);
     expect(refused).toMatchObject({ status: 409, code: "RULE_BROKEN" });
@@ -279,11 +292,13 @@ describe("requests and fees that change", () => {
   it("explains how one transfer can pay for two children, and lists the oldest waiting request first", async () => {
     const [one, two] = [await add("Rahim"), await add("Karim")];
     await charge();
+    const late = await prepared(payment(two, (await dueOf(two)).id, taka(500), { reference: "TRX-5" }));
     const first = await pay(one, (await dueOf(one)).id, taka(500), { reference: "TRX-5" });
-    const second = await pay(two, (await dueOf(two)).id, taka(500), { reference: "TRX-5" });
+    expect((await pay(two, (await dueOf(two)).id, taka(500), { reference: "TRX-5" })).text).toContain("add the person's name after the reference");
+    const second = await late();
     const third = await pay(two, (await dueOf(two)).id, taka(500), { reference: "TRX-5 Karim" });
     const ids = async (status: string) => (await f.o.list(f.approver, `/approvals?status=${status}`)).map((r) => r.id);
-    expect(await ids("pending")).toEqual([first.data.id, second.data.id, third.data.id]);
+    expect(await ids("pending")).toEqual([second.data.id, first.data.id, third.data.id]); // The second was made before the first was saved.
     await approve(first);
     expect((await approve(second)).text).toContain("add the person's name after the reference");
     expect((await pay(two, (await dueOf(two)).id, taka(500), { reference: "trx-5" })).text).toContain("add the person's name after the reference");

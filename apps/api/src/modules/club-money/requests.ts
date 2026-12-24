@@ -5,7 +5,7 @@ import { AppError, REFERENCE_USED } from "../../platform/errors";
 import { guard } from "../../platform/guard";
 import { listAccounts, mustBeOpen } from "../accounting/service";
 import type { Access } from "../authorization/access";
-import { notFuture, send } from "../capital/requests";
+import { mustNotWait, notFuture, send } from "../capital/requests";
 import type { findPerson } from "../people/service";
 import { findDues, mustStand, type findMoney } from "./operations";
 
@@ -25,6 +25,7 @@ async function mustBeUsable(db: D1Database, access: Access, date: string, paymen
     .bind(access.orgId, payment.method, payment.reference)
     .first();
   if (used) throw new AppError(409, "ALREADY_RECORDED", REFERENCE_USED);
+  await mustNotWait(db, access.orgId, ["due_payment", "club_money"], payment);
 }
 /** The request names the person's account as its subject, so that account must still be the same when it is saved. */
 const sameAccount = (db: D1Database, orgId: string, personId: string, membershipId: string | null) =>
