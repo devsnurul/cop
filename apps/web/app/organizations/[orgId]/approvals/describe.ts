@@ -9,6 +9,7 @@ export const NAMES: Record<Operation, string> = {
   shareholder_registration: "Register a shareholder",
   journal_entry: "Post an accounting entry",
   journal_reversal: "Reverse an accounting entry",
+  opening_balance: "Bring in balances from old books",
   period_reopen: "Reopen an accounting period",
   share_change: "Change share ownership",
   unit_change: "Change who holds units",
@@ -77,6 +78,12 @@ export function describe({ operation, payload }: ApprovalRequest, roles: Role[])
     case "journal_entry": {
       const lines = payload.lines as { account: string; debit: string | null; credit: string | null }[];
       return `${asText(payload.date)}, ${asText(payload.description)}. ${lines.map((l) => `${l.account}: ${l.debit ? "debit" : "credit"} ৳${formatTaka(l.debit ?? l.credit ?? "0")}`).join("; ")}`;
+    }
+    case "opening_balance": {
+      const lines = payload.lines as { account: string; shareholder: string | null; investment: string | null; units: string | null; debit: string | null; credit: string | null }[];
+      const one = (l: (typeof lines)[number]) =>
+        `${l.account}${l.shareholder ? ` of ${l.shareholder}` : ""}${l.investment ? ` in ${l.investment}` : ""}: ${l.debit ? "debit" : "credit"} ${taka(l.debit ?? l.credit ?? "0")}${l.units ? ` for ${formatUnits(l.units)} units` : ""}`;
+      return `${payload.fund ? asText(payload.fund) : "The organization itself"}, on ${formatDay(asText(payload.date))}. ${lines.map(one).join("; ")}`;
     }
     case "journal_reversal":
       return `Reverse entry ${String(payload.entryNo)} (${asText(payload.description)}) on ${asText(payload.date)}. Reason: ${asText(payload.reason)}`;

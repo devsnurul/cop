@@ -51,7 +51,7 @@ type DraftTier = { upTo: string; steps: Draft[] };
 const LINK = "text-sm underline underline-offset-4";
 const EMPTY: Draft = { roleId: "", requiredCount: "1", deadlineHours: "" };
 const HAS_AMOUNT: Operation[] = [
-  "journal_entry", "journal_reversal", "capital_call", "commitment_cancel", "contribution", "unit_issue", "withdrawal", "capital_return", "payout",
+  "journal_entry", "journal_reversal", "opening_balance", "capital_call", "commitment_cancel", "contribution", "unit_issue", "withdrawal", "capital_return", "payout",
   "investment_funding", "investment_income", "investment_sale", "investment_valuation", "expense", "distribution",
   "due_payment", "due_waiver", "club_money", "club_money_reversal",
 ];

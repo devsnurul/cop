@@ -7,6 +7,7 @@ import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
 import { auditContext } from "../authentication/session";
 import { authorize, requireMember, requireMemberRecentCheck } from "../authorization/access";
+import { askOpening } from "./opening";
 import * as service from "./service";
 
 const base = "/organizations/{orgId}/accounting" as const;
@@ -81,6 +82,14 @@ const journal = new OpenAPIHono<AppEnv>({ defaultHook })
     const input = c.req.valid("json");
     return reply(c, await once(c, input, async () => {
       const request = await service.askEntry(c.env.DB, auditContext(c), access, input);
+      return { statements: request.statements, result: { id: request.id } };
+    }));
+  })
+  .openapi(command(`${base}/opening-balances`, "Ask to bring in the balances of old books", org, contracts.openingInputSchema), async (c) => {
+    const input = c.req.valid("json");
+    const access = await authorize(c, "journal_entry.create", { poolId: input.poolId });
+    return reply(c, await once(c, input, async () => {
+      const request = await askOpening(c.env.DB, auditContext(c), access, input);
       return { statements: request.statements, result: { id: request.id } };
     }));
   })

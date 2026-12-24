@@ -16,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { callApi } from "@/lib/api";
 import { formatDay, todayIn } from "@/lib/dates";
 import { EntryForm } from "./entry-form";
+import { OpeningBalances } from "./opening";
 import { UploadEntries } from "./upload";
 
 /** An empty cell is easier to read than a zero. */
@@ -43,6 +44,7 @@ export function Journal({ accounts, base }: { accounts: Account[]; base: string 
         </Filters>
         {can("journal_entry.create") && (
           <div className="flex flex-wrap gap-2">
+            <OpeningBalances accounts={accounts} />
             <UploadEntries accounts={accounts} />
             <PanelButton label="Add an entry" title="Add an entry by hand" icon={Plus} variant="default" size="default" wide>
               <EntryForm accounts={accounts.filter((a) => !a.control)} base={base} />
@@ -89,9 +91,9 @@ function EntryRow({ entry, base }: { entry: Entry; base: string }) {
         {...(entry.lines.length > 2 && { foot: ["Total", formatTaka(add(entry.lines.map((l) => l.debit)).toString()), formatTaka(add(entry.lines.map((l) => l.credit)).toString())] })}
       />
       </div>
-      {entry.sourceType === "manual" && !entry.reversed && can("journal_entry.create") && (
+      {["manual", "opening_balance"].includes(entry.sourceType) && !entry.reversed && can("journal_entry.create") && (
         <PanelButton label="Reverse" about={`entry ${entry.entryNo}`} title="Reverse this entry" variant="ghost">
-          <p className="text-sm">A posted entry is never changed. This adds an opposite entry after someone else approves it.</p>
+          <p className="text-sm">A posted entry is never changed. This adds an opposite entry after someone else approves it.{entry.sourceType === "opening_balance" && " The units that came with it are taken back too. For a fund, this works only while nothing else has happened there."}</p>
           <SaveForm
             schema={reversalInputSchema}
             submitLabel="Send for approval"

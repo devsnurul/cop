@@ -8,6 +8,7 @@ import { prepareRequest } from "../approvals/service";
 import type { Access } from "../authorization/access";
 import { CONTROL_KEYS, DEFAULT_CHART } from "./chart";
 import { postEntry, reverseEntry } from "./journal";
+import { OPENING, undoOpening } from "./opening";
 
 type EntryInput = z.output<typeof entryInputSchema>;
 const notFound = () => new AppError(404, "NOT_FOUND", "Not found.");
@@ -170,27 +171,31 @@ export function postManualEntry(db: D1Database, { orgId, id, payload, createdBy 
 export async function askReversal(db: D1Database, ctx: AuditContext, access: Access, id: string, input: { date: string; reason: string }) {
   const entry = await db
     .prepare(
-      `SELECT e.entry_no, e.entry_date, e.description, e.source_type, (SELECT CAST(SUM(debit) AS TEXT) FROM journal_lines WHERE org_id = e.org_id AND entry_id = e.id) AS amount,
+      `SELECT e.entry_no, e.entry_date, e.description, e.source_type, e.source_id, (SELECT CAST(SUM(debit) AS TEXT) FROM journal_lines WHERE org_id = e.org_id AND entry_id = e.id) AS amount,
               EXISTS (SELECT 1 FROM journal_entries r WHERE r.org_id = e.org_id AND r.reversal_of = e.id) AS reversed
        FROM journal_entries e WHERE e.org_id = ? AND e.id = ? AND e.status = 'posted'`,
     )
     .bind(access.orgId, id)
-    .first<{ entry_no: number; entry_date: string; description: string; source_type: string; amount: string; reversed: number }>();
+    .first<{ entry_no: number; entry_date: string; description: string; source_type: string; source_id: string; amount: string; reversed: number }>();
   if (!entry) throw notFound();
-  if (entry.source_type !== "manual") throw new AppError(409, "NOT_MANUAL", "This entry belongs to another record. Correct that record instead.");
+  if (entry.source_type !== "manual" && entry.source_type !== OPENING) throw new AppError(409, "NOT_MANUAL", "This entry belongs to another record. Correct that record instead.");
   if (entry.reversed) throw new AppError(409, "ALREADY_REVERSED", "This entry was already reversed.");
   if (input.date < entry.entry_date) throw new AppError(422, "TOO_EARLY", "The reversal can't be dated before the entry.");
   await mustBeOpen(db, access.orgId, input.date);
+  // Asked now for the early answer. The approval asks again.
+  if (entry.source_type === OPENING) await undoOpening(db, access.orgId, { id, sourceId: entry.source_id }, { id: "", date: input.date });
   return prepareRequest(db, ctx, {
     orgId: access.orgId, operation: "journal_reversal", createdBy: access.userId, amount: BigInt(entry.amount),
     payload: { entryId: id, entryNo: entry.entry_no, description: entry.description, ...input },
   });
 }
-export function postReversal(db: D1Database, { orgId, id, payload, createdBy }: ApprovedRequest) {
+export async function postReversal(db: D1Database, { orgId, id, payload, createdBy }: ApprovedRequest) {
   const { entryId, entryNo, date, reason } = payload as { entryId: string; entryNo: number; date: string; reason: string };
-  return reverseEntry(db, {
+  const entry = await db.prepare("SELECT source_type, source_id FROM journal_entries WHERE org_id = ? AND id = ?").bind(orgId, entryId).first<{ source_type: string; source_id: string }>();
+  const undone = entry?.source_type === OPENING ? await undoOpening(db, orgId, { id: entryId, sourceId: entry.source_id }, { id, date }) : [];
+  return [...undone, ...reverseEntry(db, {
     orgId, id: crypto.randomUUID(), date, description: `Reversal of entry ${entryNo}: ${reason}`, createdBy, sourceType: "reversal", sourceId: id, reversalOf: entryId,
-  });
+  })];
 }
 
 // Reading

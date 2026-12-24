@@ -1,4 +1,5 @@
-import type { PAYMENT_METHODS } from "./capital";
+import { MAX_OPENING_LINES } from "./accounting";
+import { parseUnits, type PAYMENT_METHODS } from "./capital";
 import { MAX_FEE } from "./clubs";
 import { arrange, isDay, plain, type Columns, type SheetFile } from "./csv";
 import { formatTaka, parseTaka } from "./money";
@@ -187,6 +188,95 @@ export function parseEntries(file: SheetFile, accounts: { id: string; code: stri
     if (before) return wrong(`The entry on line ${before} has the same date, description and total. If this is another one, change its description.`);
     seen.set(key, first);
     return { line: first, shown, more, value: { date: said.date, description: said.description, amount: String(debits), lines: lines.map((l) => ({ ...l, poolId: fund?.id ?? null })) }, error: null };
+  });
+  return { rows: read, unused };
+}
+
+const OPENING_COLUMNS = {
+  fund: ["Fund", "Fund name", "Belongs to"], date: ["Date", "Balance date"], account: ["Account", "Account code"], shareholder: ["Shareholder", "Legal name"], investment: ["Investment", "Investment name"],
+  units: ["Units"], debit: ["Debit", "Debit (BDT)", "Dr"], credit: ["Credit", "Credit (BDT)", "Cr"],
+} satisfies Columns<string>;
+export const OPENING_UPLOAD_HEAD = Object.values(OPENING_COLUMNS).map(([name]) => name);
+/** The accounts that need a name beside them. The others that follow records can't be brought in, and this says what to do instead. */
+export const CAPITAL_CODE = "3000";
+export const COST_CODE = "1500";
+export const NOT_FROM_OLD_BOOKS: Record<string, string> = {
+  "1590": "Leave it and 3200 out. Bring in the cost, then record a valuation of the investment.", "3200": "Leave it and 1590 out. Bring in the cost, then record a valuation of the investment.",
+  "2100": "Add this money to the capital of the shareholder.", "2200": "Pay it before you change over, or use 2000 Accounts payable.",
+  "3300": "Add it to 3100 Retained earnings.", "4200": "Add fees of the past to 3100 Retained earnings.",
+};
+export type OpeningBalances = {
+  poolId: string | null; date: string; amount: string;
+  lines: { accountId: string; shareholderId: string | null; investmentId: string | null; units: string | null; debit: string | null; credit: string | null }[];
+};
+type Named = { id: string; name: string };
+/** The balances of old books. All lines of one fund belong together, and so do those without a fund. A date on the first line counts for all that have none. */
+export function parseOpening(file: SheetFile, today: string, known: {
+  accounts: { id: string; code: string; name: string; control: boolean }[]; funds: (Named & { ownershipMode: "fixed" | "dynamic" })[]; shareholders: Named[]; investments: (Named & { poolId: string })[];
+}): Upload<OpeningBalances> {
+  const { rows, unused } = arrange(file, OPENING_COLUMNS);
+  const anyDate = rows.find((r) => r.cells?.date)?.cells?.date ?? "";
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const [debit, credit] = [parseTaka(row.cells?.debit || "0"), parseTaka(row.cells?.credit || "0")];
+    if (!row.error && debit === "0" && credit === "0") continue; // Old books list accounts without a balance too.
+    const fund = plain(row.cells?.fund ?? "");
+    groups.set(fund, [...(groups.get(fund) ?? []), row]);
+  }
+  const read = [...groups.values()].map((group): UploadRow<OpeningBalances> => {
+    const [shown = [], ...more] = group.map(({ cells }) => Object.keys(OPENING_COLUMNS).map((key) => cells?.[key as keyof typeof OPENING_COLUMNS] ?? ""));
+    const first = group[0]?.line ?? 0;
+    const wrong = (why: string, line = first) => ({ line, shown, more, value: null, error: why });
+    const fundName = group[0]?.cells?.fund ?? "";
+    const [fund, sameName] = fundName ? known.funds.filter((f) => plain(f.name) === plain(fundName)) : [];
+    if (fundName && (!fund || sameName)) return wrong(`Fund: ${known.funds.length > 0 ? `Use one of these, or leave it empty for the organization itself: ${known.funds.map((f) => f.name).join(", ")}.` : "Leave it empty, or open the fund first."}`);
+    const lines: OpeningBalances["lines"] = [];
+    let date = "";
+    let [debits, credits] = [0n, 0n];
+    for (const { line, cells, error } of group) {
+      if (error || !cells) return wrong(error ?? "", line);
+      if (cells.date && date && cells.date !== date) return wrong("Date: All balances of one fund need the same date.", line);
+      date ||= cells.date;
+      const [account, another] = known.accounts.filter((a) => [a.code, a.name, `${a.code} ${a.name}`].some((name) => plain(name) === plain(cells.account)));
+      if (!account || another) return wrong(cells.account ? `Account: Nothing is called "${cells.account}". Use a code or a name from the Accounts tab, or add the account there first.` : "Account: Fill it in.", line);
+      const [isCapital, isCost] = [account.code === CAPITAL_CODE, account.code === COST_CODE];
+      const title = `${account.code} ${account.name}`;
+      if (account.control && !isCapital && !isCost) return wrong(`Account: ${title} can't be brought in. ${NOT_FROM_OLD_BOOKS[account.code] ?? "Its records start here."}`, line);
+      if ((isCapital || isCost) && !fund) return wrong(`Fund: ${title} belongs to a fund. Fill in which one.`, line);
+      const [debit, credit] = [parseTaka(cells.debit || "0"), parseTaka(cells.credit || "0")];
+      if (debit === null || credit === null) return wrong(`${debit === null ? "Debit" : "Credit"}: Write it as 5000 or 1,250.50.`, line);
+      if (debit !== "0" && credit !== "0") return wrong("Each line has a debit or a credit, not both.", line);
+      if (isCapital && credit === "0") return wrong(`Credit: ${title} is always a credit.`, line);
+      if (isCost && debit === "0") return wrong(`Debit: ${title} is always a debit.`, line);
+
+      const [holder, namesake] = isCapital ? known.shareholders.filter((s) => plain(s.name) === plain(cells.shareholder)) : [];
+      if (cells.shareholder && !isCapital) return wrong(`Shareholder: Only ${CAPITAL_CODE} Shareholder capital has one.`, line);
+      if (isCapital && !holder) return wrong(cells.shareholder ? `Shareholder: Nobody active is called "${cells.shareholder}".` : "Shareholder: Fill in whose capital this is.", line);
+      if (namesake) return wrong(`Shareholder: Two people are called ${namesake.name}, so a file can't tell them apart.`, line);
+      if (holder && lines.some((l) => l.shareholderId === holder.id)) return wrong(`Shareholder: ${holder.name} is here twice. Add the amounts together.`, line);
+
+      const [investment, sameInvestment] = isCost ? known.investments.filter((i) => i.poolId === fund?.id && plain(i.name) === plain(cells.investment)) : [];
+      if (cells.investment && !isCost) return wrong(`Investment: Only ${COST_CODE} Investments at cost has one.`, line);
+      if (isCost && (!investment || sameInvestment)) return wrong(`Investment: Write the name of one investment in ${fund?.name ?? "this fund"}. Add it there first if it is missing.`, line);
+
+      const units = cells.units ? parseUnits(cells.units) : null;
+      if (cells.units && !isCapital) return wrong(`Units: Only ${CAPITAL_CODE} Shareholder capital has units.`, line);
+      if (cells.units && (units === null || units === "0")) return wrong("Units: Write a number above zero, such as 1500 or 12.5.", line);
+      debits += BigInt(debit);
+      credits += BigInt(credit);
+      lines.push({ accountId: account.id, shareholderId: holder?.id ?? null, investmentId: investment?.id ?? null, units, debit: debit === "0" ? null : debit, credit: credit === "0" ? null : credit });
+    }
+    date ||= anyDate;
+    if (!isDay(date)) return wrong("Date: Write the date of these balances on the first line, as 2026-01-31.");
+    if (date > today) return wrong("Date: This day is in the future.");
+    const owners = lines.filter((l) => l.shareholderId);
+    if (fund && owners.length === 0) return wrong(`Shareholder: Add a line of ${CAPITAL_CODE} Shareholder capital for each person who owns a part of ${fund.name}.`);
+    const given = owners.filter((l) => l.units).length;
+    if (given < owners.length && fund?.ownershipMode === "fixed") return wrong(`Units: ${fund.name} has fixed shares, so every shareholder needs a number of units.`);
+    if (given > 0 && given < owners.length) return wrong("Units: Fill them in for every shareholder of this fund, or for nobody.");
+    if (lines.length < 2 || lines.length > MAX_OPENING_LINES) return wrong(`The balances of one fund, or of the organization itself, need 2 to ${MAX_OPENING_LINES} lines.`);
+    if (debits !== credits) return wrong(`${fund?.name ?? "The organization itself"}: Debits are ৳${formatTaka(String(debits))} and credits are ৳${formatTaka(String(credits))}. They must be equal.`);
+    return { line: first, shown, more, value: { poolId: fund?.id ?? null, date, amount: String(debits), lines }, error: null };
   });
   return { rows: read, unused };
 }

@@ -83,7 +83,7 @@ Built in this order, because each step depends on the one before.
 
 **Done when:** rules FIN-1 to FIN-6 and FIN-10 to FIN-15 and FIN-18 have passing tests, including simultaneous and repeated requests, and a trial balance is zero after a randomized sequence of operations.
 
-**Left for later:** importing opening balances.
+Importing opening balances came with v1.5.0.
 
 ## Phase 6: Financial intelligence
 
@@ -160,6 +160,14 @@ Built in this order, because each step depends on the one before.
 - [x] An equal entry is refused while the first waits or is posted, and shareholders in the register are skipped
 - [x] Shareholder registrations and entries can be approved together
 - [x] Released to https://jointventure.space (2026-12-24)
+
+### v1.5.0, opening balances from old books
+
+- [x] One request for each fund and one for the organization itself, posted as one balanced entry
+- [x] Holders get their units in the same batch, and investments keep their cost
+- [x] Once only, in an empty fund, and it can be reversed until something else happens there
+- [x] The cash flow statement and shareholder statements show it as money from before
+- [ ] An accountant has checked a real change-over
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 

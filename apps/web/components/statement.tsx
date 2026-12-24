@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDay, todayIn } from "@/lib/dates";
 
-const KINDS = { contribution: "Paid in", withdrawal: "Withdrawn", capital_return: "Capital returned", distribution: "Share of profit" };
+const KINDS = { opening: "Capital from the old books", contribution: "Paid in", withdrawal: "Withdrawn", capital_return: "Capital returned", distribution: "Share of profit" };
 
 /** Everything one shareholder has here. The API shows people only their own, unless their role allows more. `own` speaks to the reader. */
 export function Statement({ shareholderId, own = false }: { shareholderId: string; own?: boolean }) {
@@ -29,7 +29,7 @@ export function Statement({ shareholderId, own = false }: { shareholderId: strin
         const capital = add(s.funds.map((f) => f.capital));
         const gain = value - capital;
         const outstanding = add(s.funds.map((f) => f.outstanding));
-        const out = s.movements.filter((m) => m.kind !== "contribution");
+        const out = s.movements.filter((m) => m.kind !== "contribution" && m.kind !== "opening");
         const total = (paid: boolean, profit: boolean) => add(out.filter((m) => m.paid === paid && (m.kind === "distribution") === profit).map((m) => m.amount));
         const [owedProfit, owedOther] = [total(false, true), total(false, false)];
         const owed = owedProfit + owedOther;

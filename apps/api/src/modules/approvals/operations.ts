@@ -3,6 +3,7 @@ import { CAPITAL_OPERATIONS } from "../capital/operations";
 import { DISTRIBUTION_OPERATION } from "../distributions/service";
 import { INVESTMENT_OPERATIONS } from "../investments/service";
 import { closeApplication, type ApplicationPayload } from "../membership/applications";
+import { postOpening } from "../accounting/opening";
 import { postManualEntry, postReversal, reopenPeriod } from "../accounting/service";
 import { applyShareChange } from "../ownership/service";
 import { closeRegistration } from "../shareholders/service";
@@ -44,6 +45,7 @@ export const OPERATION_DEFINITIONS: Record<Operation, Definition> = {
   },
   journal_entry: { permission: "journal_entry.approve", onApprove: postManualEntry },
   journal_reversal: { permission: "journal_entry.approve", onApprove: postReversal },
+  opening_balance: { permission: "journal_entry.approve", onApprove: postOpening },
   period_reopen: { permission: "period.reopen", onApprove: reopenPeriod },
   share_change: { permission: "ownership.approve", onApprove: applyShareChange },
   ...CAPITAL_OPERATIONS,

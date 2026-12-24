@@ -36,10 +36,11 @@ export async function statements(db: D1Database, orgId: string, range: { from: s
     nets(db, orgId, from, to, poolId),
     db
       .prepare(
-        `SELECT e.source_type AS source, CAST(SUM(l.debit - l.credit) AS TEXT) AS amount
+        `SELECT CASE WHEN o.source_type = 'opening_balance' THEN o.source_type ELSE e.source_type END AS source, CAST(SUM(l.debit - l.credit) AS TEXT) AS amount
          FROM journal_lines l JOIN journal_entries e ON e.org_id = l.org_id AND e.id = l.entry_id AND e.status = 'posted'
+         LEFT JOIN journal_entries o ON o.org_id = e.org_id AND o.id = e.reversal_of
          WHERE l.org_id = ?1 AND e.entry_date BETWEEN ?2 AND ?3 AND (?4 IS NULL OR l.pool_id = ?4)
-           AND l.account_id IN (SELECT account_id FROM account_mappings WHERE org_id = ?1 AND event_key IN ('bank', 'cash')) GROUP BY e.source_type ORDER BY e.source_type`,
+           AND l.account_id IN (SELECT account_id FROM account_mappings WHERE org_id = ?1 AND event_key IN ('bank', 'cash')) GROUP BY 1 ORDER BY 1`,
       )
       .bind(orgId, from, to, poolId ?? null)
       .all<{ source: string; amount: string }>(),
@@ -57,8 +58,10 @@ export async function statements(db: D1Database, orgId: string, range: { from: s
   const equity = lines(["equity"], (n) => -(n.before + n.during));
   const profitToDate = -add(all.filter((n) => n.type === "income" || n.type === "expense").map((n) => n.before + n.during));
   const isCash = (n: Net) => n.event === "bank" || n.event === "cash";
-  const opening = add(all.filter(isCash).map((n) => n.before));
-  const closing = opening + add(all.filter(isCash).map((n) => n.during));
+  // Money brought in from old books was there before. It did not come in during these dates.
+  const broughtIn = add(flows.filter((f) => f.source === "opening_balance").map((f) => BigInt(f.amount)));
+  const opening = add(all.filter(isCash).map((n) => n.before)) + broughtIn;
+  const closing = opening - broughtIn + add(all.filter(isCash).map((n) => n.during));
   return {
     from, to,
     income: { income: text(income), expenses: text(expenses), grossProfit: (total(income) - direct).toString(), netProfit: (total(income) - total(expenses)).toString() },
@@ -69,7 +72,7 @@ export async function statements(db: D1Database, orgId: string, range: { from: s
     cash: {
       opening: opening.toString(), closing: closing.toString(),
       groups: (["operating", "investing", "financing"] as const).map((group) => {
-        const mine = flows.filter((f) => (GROUPS[f.source] ?? "operating") === group);
+        const mine = flows.filter((f) => f.source !== "opening_balance" && (GROUPS[f.source] ?? "operating") === group);
         return { group, lines: mine, total: add(mine.map((f) => BigInt(f.amount))).toString() };
       }),
     },
@@ -108,13 +111,17 @@ export async function shareholderStatement(db: D1Database, access: Access, perso
         `SELECT * FROM (
            SELECT c.received_on AS date, 'contribution' AS kind, p.name AS fund, c.pool_id AS poolId, c.amount, c.reference AS note, 1 AS paid, c.created_at FROM contributions c JOIN pools p ON p.org_id = c.org_id AND p.id = c.pool_id WHERE c.org_id = ?1 AND c.shareholder_id = ?2
            UNION ALL
+           SELECT e.entry_date, 'opening', p.name, l.pool_id, l.credit, '', 1, e.created_at FROM journal_entries e JOIN journal_lines l ON l.org_id = e.org_id AND l.entry_id = e.id AND l.shareholder_id = ?2
+           JOIN pools p ON p.org_id = l.org_id AND p.id = l.pool_id
+           WHERE e.org_id = ?1 AND e.source_type = 'opening_balance' AND e.status = 'posted' AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.org_id = e.org_id AND r.reversal_of = e.id)
+           UNION ALL
            SELECT COALESCE(o.paid_on, o.due_on), o.kind, p.name, o.pool_id, o.amount, CASE WHEN o.paid_on IS NULL THEN 'Not paid yet' ELSE COALESCE(o.reference, '') END, o.paid_on IS NOT NULL, o.created_at
            FROM payouts o LEFT JOIN pools p ON p.org_id = o.org_id AND p.id = o.pool_id WHERE o.org_id = ?1 AND o.shareholder_id = ?2)
          ORDER BY date DESC, created_at DESC`,
       )
       .bind(orgId, person.id),
   ]);
-  type Move = { date: string; kind: "contribution" | "withdrawal" | "capital_return" | "distribution"; fund: string | null; poolId: string | null; amount: number; note: string; paid: number };
+  type Move = { date: string; kind: "opening" | "contribution" | "withdrawal" | "capital_return" | "distribution"; fund: string | null; poolId: string | null; amount: number; note: string; paid: number };
   const moves = (movements?.results ?? []) as Move[];
   const owed = (await listCommitments(db, access)).filter((c) => c.shareholderId === person.id);
   const funds = await Promise.all(
@@ -124,7 +131,7 @@ export async function shareholderStatement(db: D1Database, access: Access, perso
       const sum = (...kinds: Move["kind"][]) => add(moves.filter((m) => m.poolId === poolId && m.paid === 1 && kinds.includes(m.kind)).map((m) => BigInt(m.amount))).toString();
       return {
         poolId, name, units: units.toString(), totalUnits: state.totalUnits.toString(), value: share(state, units).toString(), withdrawable: payable(state, person.id, units).toString(),
-        capital: state.capitalOf(person.id).toString(), contributed: sum("contribution"), withdrawn: sum("withdrawal", "capital_return"), profitPaid: sum("distribution"),
+        capital: state.capitalOf(person.id).toString(), contributed: sum("opening", "contribution"), withdrawn: sum("withdrawal", "capital_return"), profitPaid: sum("distribution"),
         outstanding: add(owed.filter((c) => c.poolId === poolId).map((c) => BigInt(c.outstanding))).toString(),
       };
     }),

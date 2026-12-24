@@ -20,6 +20,7 @@ export const periodSchema = z.object({ id: z.string(), startDate: z.string(), en
 export type Period = z.infer<typeof periodSchema>;
 export const reasonSchema = z.object({ reason: z.string().trim().min(3, "Give a reason.").max(500) });
 
+export const MAX_OPENING_LINES = 300;
 const entryLineSchema = z
   .object({ accountId: id, poolId: id.nullable().default(null), debit: amountSchema.nullable().default(null), credit: amountSchema.nullable().default(null) })
   .refine((l) => (l.debit === null) !== (l.credit === null), "Each line has a debit or a credit, not both.");
@@ -33,6 +34,21 @@ export const entryInputSchema = z.object({
     .min(2, "An entry needs at least two lines.")
     .max(100)
     .refine((lines) => [...new Set(lines.map((l) => l.poolId))].every((pool) => total(lines, "debit", pool) === total(lines, "credit", pool)), "Debits and credits must be equal."),
+});
+
+/** The balances of old books, for one fund or for the organization itself. Capital says whose it is, and an investment which one it is. */
+export const openingInputSchema = z.object({
+  poolId: id.nullable().default(null),
+  date: dateSchema,
+  lines: z
+    .array(z.object({
+      accountId: id, shareholderId: id.nullable().default(null), investmentId: id.nullable().default(null),
+      units: z.string().regex(/^[1-9]\d{0,15}$/, "Enter a number of units above zero.").nullable().default(null),
+      debit: amountSchema.nullable().default(null), credit: amountSchema.nullable().default(null),
+    }).refine((l) => (l.debit === null) !== (l.credit === null), "Each line has a debit or a credit, not both."))
+    .min(2, "An entry needs at least two lines.")
+    .max(MAX_OPENING_LINES)
+    .refine((lines) => total(lines.map((l) => ({ ...l, poolId: null })), "debit", null) === total(lines.map((l) => ({ ...l, poolId: null })), "credit", null), "Debits and credits must be equal."),
 });
 export const reversalInputSchema = reasonSchema.extend({ date: dateSchema });
 

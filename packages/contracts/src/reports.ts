@@ -24,7 +24,7 @@ export const shareholderStatementSchema = z.object({
     poolId: z.string(), name: z.string(), units: z.string(), totalUnits: z.string(), value: money, withdrawable: money, capital: money, contributed: money, outstanding: money, withdrawn: money, profitPaid: money,
   })),
   movements: z.array(z.object({
-    date: z.string(), kind: z.enum(["contribution", "withdrawal", "capital_return", "distribution"]), fund: z.string().nullable(), amount: money, note: z.string(),
+    date: z.string(), kind: z.enum(["opening", "contribution", "withdrawal", "capital_return", "distribution"]), fund: z.string().nullable(), amount: money, note: z.string(),
     /** The money has moved: a payout was recorded as paid. Always true for a contribution, which is listed only after it was verified. When false, `date` is when it is due. */
     paid: z.boolean(),
   })),
