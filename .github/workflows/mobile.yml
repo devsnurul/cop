@@ -48,7 +48,7 @@ jobs:
       - name: Build without a signature
         run: |
           sed -i '/signingConfig signingConfigs.debug/d' android/app/build.gradle
-          cd android && ./gradlew assembleRelease bundleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+          cd android && ./gradlew assembleRelease bundleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a > build.log 2>&1 || { grep -A12 -E "What went wrong|FAILED|^e: " build.log | head -40 | sed 's/^/::error::/'; exit 1; }
       - run: |
           mkdir -p "$RUNNER_TEMP/out"
           cp android/app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/out/joint-venture-unsigned.apk"
@@ -56,6 +56,36 @@ jobs:
           cd "$RUNNER_TEMP/out" && sha256sum * | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with: { name: android-unsigned, path: "${{ runner.temp }}/out" }
+
+  # Its own job, because it runs someone else's action, which must never touch the files that get signed.
+  android-start:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --workspaces=false
+      - run: npx expo prebuild --no-install -p android
+      - run: |
+          (cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 > build.log 2>&1) || { grep -A12 -E "What went wrong|FAILED" android/build.log | head -40 | sed 's/^/::error::/'; exit 1; }
+          mkdir -p "$RUNNER_TEMP/screens"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          working-directory: apps/mobile
+          script: sh scripts/start-check.sh "$RUNNER_TEMP/screens" android/app/build/outputs/apk/release/app-release.apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: screens-android, path: "${{ runner.temp }}/screens" }
 
   ios:
     needs: check
@@ -72,13 +102,26 @@ jobs:
         run: |
           cd ios
           scheme=$(ls -d *.xcworkspace | sed 's/\.xcworkspace//')
-          xcodebuild -workspace "$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
-          ls -d build/Build/Products/Release-iphonesimulator/*.app
+          xcodebuild -workspace "$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || { grep -E "error:|fatal" build.log | head -30 | sed 's/^/::error::/'; exit 1; }
+      - name: Start it on an iPhone simulator
+        run: |
+          mkdir -p "$RUNNER_TEMP/screens"
+          id=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" ios/build/Build/Products/Release-iphonesimulator/*.app
+          xcrun simctl launch "$id" space.jointventure.app
+          sleep 25
+          xcrun simctl io "$id" screenshot "$RUNNER_TEMP/screens/ios-welcome.png"
+          xcrun simctl spawn "$id" launchctl list | grep -q space.jointventure.app || { echo "::error::The app stopped"; exit 1; }
+          echo "::notice::iPhone simulator: the app is still running after 25 seconds"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: screens-ios, path: "${{ runner.temp }}/screens" }
 
   # Only for a tag: a public place the owner can fetch the unsigned files from.
   release:
     if: startsWith(github.ref, 'refs/tags/mobile-v')
-    needs: [android, ios]
+    needs: [android, android-start, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -87,7 +130,7 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/download-artifact@v8
-        with: { name: android-unsigned, path: out }
+        with: { path: out, merge-multiple: true }
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Unsigned app build $GITHUB_REF_NAME" --notes "For checking and signing. These files have no signature, so phones refuse them. To install the app, open https://jointventure.space/install."
