@@ -150,6 +150,7 @@ Built in this order, because each step depends on the one before.
 - [x] A reference that already waits for approval is refused, so a file sent twice adds nothing twice
 - [x] Several payments approved together, and one unread notice an hour instead of one for each line
 - [x] Installable app with an offline page
+- [x] Released to https://jointventure.space (2026-12-24)
 - [ ] Upload tried with files saved by Microsoft Excel and Google Sheets
 - [ ] Installed on a real Android phone and a real iPhone
 
