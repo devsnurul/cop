@@ -189,6 +189,7 @@ Importing opening balances came with v1.5.0.
 - [x] App for Android and iPhone in `apps/mobile`, with sign-in in the phone's browser
 - [x] Android file on the website, and an install page for every device
 - [x] Guides for investment groups, clubs and somitis, two of them in Bangla, from keyword research (`docs/marketing`)
+- [x] Released to https://jointventure.space (2026-12-25)
 - [ ] Privacy page and account deletion, which both stores need
 - [ ] Google Play and App Store (developer accounts), push notifications (Firebase)
 
