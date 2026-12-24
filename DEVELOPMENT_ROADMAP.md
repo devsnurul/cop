@@ -136,8 +136,8 @@ Built in this order, because each step depends on the one before.
 - [x] Organization types and features
 - [x] Member register, fees, club money, events, teams, matches and committee, in the API and on the website
 - [x] Internal security review, with its findings fixed
-- [ ] Migration, club flow and investment flow run on staging
-- [ ] Released to https://jointventure.space
+- [x] Migration, club flow and investment flow run on staging (2026-12-24)
+- [x] Released to https://jointventure.space (2026-12-24)
 - [ ] A real club has used it for a month
 - [ ] An accountant has checked the cash basis for fees
 
