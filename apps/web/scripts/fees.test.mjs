@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { periodsFor, spread } from "../lib/fees.ts";
+import { otherMoney, periodsFor, spread } from "../lib/fees.ts";
 
 const fees = [{ id: "oct", outstanding: "20000", waiting: "0" }, { id: "nov", outstanding: "50000", waiting: "0" }, { id: "dec", outstanding: "50000", waiting: "0" }];
 
@@ -20,6 +20,15 @@ test("money goes only on what is owed and not already waiting, also when more wa
   assert.deepEqual([...spread(60000n, waits("20000", "30000", "0"))], [["nov", 20000n], ["dec", 40000n]]);
   assert.deepEqual([...spread(60000n, waits("40000", "50000", "0"))], [["dec", 50000n]]);
   assert.equal(spread(100n, waits("20000", "50000", "100000")).size, 0);
+});
+
+test("an approver hears about other money on the same fee, and not about the request itself", () => {
+  const line = [{ dueId: "oct", amount: "50000" }];
+  const fee = (paid, waiting) => [{ id: "oct", paid, waiting }];
+  assert.deepEqual(otherMoney(line, fee("0", "50000")), []);
+  assert.deepEqual(otherMoney(line, fee("0", "100000")), [{ dueId: "oct", paid: "0", waiting: "50000" }]);
+  assert.deepEqual(otherMoney(line, fee("50000", "50000")), [{ dueId: "oct", paid: "50000", waiting: "0" }]);
+  assert.deepEqual(otherMoney(line, []), []);
 });
 
 test("a fee is for a whole month, quarter or year, also around New Year", () => {

@@ -7,11 +7,14 @@ import { z } from "zod";
 import { Empty, formatDate, Loaded } from "@/components/app-ui";
 import { Decide } from "@/components/decide";
 import { choices, Filters, matches, Pick, Search } from "@/components/filters";
+import { useDues } from "@/components/fees";
 import { taka } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { Tabs } from "@/components/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatDay } from "@/lib/dates";
+import { otherMoney } from "@/lib/fees";
 import { cn } from "@/lib/utils";
 import { Delegations } from "./delegations";
 import { describe, NAMES, STATUS } from "./describe";
@@ -72,6 +75,7 @@ function Requests({ roles }: { roles: Role[] }) {
 }
 
 function Request({ request, roles }: { request: ApprovalRequest; roles: Role[] }) {
+  const { can } = useOrganization();
   return (
     <li className="space-y-4 py-6 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
@@ -86,6 +90,7 @@ function Request({ request, roles }: { request: ApprovalRequest; roles: Role[] }
         </div>
       </div>
       <p className="max-w-prose break-words">{describe(request, roles)}</p>
+      {request.status === "pending" && (request.operation === "due_payment" || request.operation === "due_waiver") && can("club_money.read") && <OtherMoney payload={request.payload} />}
       <Progress request={request} roles={roles} />
       {request.decisions.length > 0 && (
         <ul className="text-muted-foreground text-sm">
@@ -100,6 +105,26 @@ function Request({ request, roles }: { request: ApprovalRequest; roles: Role[] }
       )}
       {request.status === "pending" && <Decide request={request} about={NAMES[request.operation]} />}
     </li>
+  );
+}
+
+/** The person who recorded a payment was warned. The one who approves it should see the same. */
+function OtherMoney({ payload }: { payload: ApprovalRequest["payload"] }) {
+  const fees = useDues("all", payload.personId as string).data ?? [];
+  const lines = (payload.lines ?? [{ dueId: payload.dueId, amount: payload.outstanding }]) as { dueId: string; amount: string }[];
+  const found = otherMoney(lines, fees);
+  if (found.length === 0) return null;
+  return (
+    <div role="status" className="text-destructive max-w-prose space-y-1 text-sm">
+      <p className="font-medium">Check that this was not entered twice.</p>
+      <ul>
+        {found.map((o) => {
+          const fee = fees.find((f) => f.id === o.dueId);
+          const parts = [o.paid !== "0" && `${taka(o.paid)} is already paid`, o.waiting !== "0" && `${taka(o.waiting)} more waits in another request`].filter(Boolean);
+          return <li key={o.dueId}>{fee?.planName} from {formatDay(fee?.periodStart ?? "")}: {parts.join(", and ")}.</li>;
+        })}
+      </ul>
+    </div>
   );
 }
 
