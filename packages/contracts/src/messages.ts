@@ -30,6 +30,8 @@ export const messageServiceInputSchema = z
     // shortcut: low, because all organizations share a free queue of about 3,000 messages a day. Raise it on Workers Paid.
     dailyLimit: z.number().int().min(1, "Allow at least 1 message.").max(500, "Allow at most 500 messages."),
     enabled: z.boolean(),
+    /** Also announcements and event changes to people in the member register who have no account. */
+    register: z.boolean().default(false),
   })
   .superRefine((s, ctx) => {
     const wrong = (path: "sender" | "account", message: string) => ctx.addIssue({ code: "custom", path: [path], message });
@@ -42,7 +44,7 @@ export const messageServiceInputSchema = z
 export const messageServiceSchema = z.object({
   channel: z.enum(MESSAGE_CHANNELS), provider: providerSchema, sender: z.string(), account: z.string(),
   /** The last characters of the key, to recognize it. */
-  keyHint: z.string(), kinds: z.array(z.enum(NOTIFICATION_KINDS)), dailyLimit: z.number(), enabled: z.boolean(),
+  keyHint: z.string(), kinds: z.array(z.enum(NOTIFICATION_KINDS)), dailyLimit: z.number(), enabled: z.boolean(), register: z.boolean(),
   /** In the last 24 hours. */
   used: z.number(),
 });

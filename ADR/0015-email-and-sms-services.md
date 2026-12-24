@@ -16,11 +16,14 @@ Joint Venture is free, and the owner does not want to pay for other people's mes
 - A daily limit protects against an unexpected bill. Messages over it stay in the app only. It can be 500 at most, because all organizations share one free queue, and these messages wait behind everyone's other notices.
 - Messages hold no amounts. An SMS is short, so that English text fits in one.
 - People choose for themselves: they can turn emails off by kind, and get SMS only if they add a number.
+- **People in the register without an account** (added 2026-12-25) can get announcements and event changes. They can't sign in, so the message holds the whole text, cut to one SMS in English or two in Bangla.
+  - It is off until the organization turns it on, because these people never chose it here, and many are children.
+  - They can't turn it off themselves either, so the club keeps "no messages" in their record. It is checked again when each message is sent.
+  - A family that shares one number or address gets one message.
 
 ## Consequences
 
 - Security emails about an account stay with the platform, because they don't belong to one organization.
 - A phone number is not confirmed with a code. A wrong number would get the notices, which is why they hold no amounts.
-- Messages go only to members with an account. People who are only in a club's register get none.
 - "Sent" means that the company accepted the message, not that it arrived.
 - SSL Wireless and other companies that accept only a fixed sender address can't be used, because Workers have none.

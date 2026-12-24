@@ -120,6 +120,13 @@
       "when": 1798132818178,
       "tag": "0016_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798135407041,
+      "tag": "0017_register_messages",
+      "breakpoints": true
     }
   ]
 }

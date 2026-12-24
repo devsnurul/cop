@@ -4,6 +4,7 @@ import { canEmail, emailInsert } from "../../platform/email";
 import { outboxInsert } from "../../platform/outbox";
 import type { Access } from "../authorization/access";
 import { activeServices, messagesInsert } from "../messages/deliver";
+import { messageRegister } from "../messages/register";
 
 export const DECIDED_TOPIC = "approval.decided";
 export const ANNOUNCEMENT_TOPIC = "announcement.sent";
@@ -79,17 +80,18 @@ export async function notifyDecided(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FRO
   await notify(env, { messageId: `${messageId}:about`, orgId, ...about, path: root + about.path }, [...people]);
 }
 
-export async function notifyAnnouncement(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, { orgId, title }: { orgId: string; title: string }, messageId: string): Promise<void> {
+export async function notifyAnnouncement(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, { orgId, title, id }: { orgId: string; title: string; id?: string }, messageId: string): Promise<void> {
   const { results } = await env.DB.prepare("SELECT user_id FROM memberships WHERE org_id = ? AND status = 'active'").bind(orgId).all<{ user_id: string }>();
   // D1 limits how much one batch holds.
   for (let i = 0; i < results.length; i += 100) await notify(env, { messageId, orgId, kind: "announcement", title, path: `/organizations/${orgId}` }, results.slice(i, i + 100).map((r) => r.user_id));
+  await messageRegister(env.DB, { messageId, orgId, title, text: "", announcementId: id });
 }
 
 export async function announce(db: D1Database, ctx: AuditContext, access: Access, input: { title: string; body: string }) {
   const id = crypto.randomUUID();
   await db.batch([
     db.prepare("INSERT INTO announcements (org_id, id, title, body, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(access.orgId, id, input.title, input.body, access.userId, Date.now()),
-    outboxInsert(db, ANNOUNCEMENT_TOPIC, { orgId: access.orgId, title: input.title }),
+    outboxInsert(db, ANNOUNCEMENT_TOPIC, { orgId: access.orgId, title: input.title, id }),
     auditInsert(db, ctx, { action: "announcement.sent", actorId: access.userId, orgId: access.orgId, resourceType: "announcement", resourceId: id }),
   ]);
   return { id };

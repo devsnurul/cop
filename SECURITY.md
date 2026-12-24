@@ -205,6 +205,7 @@ An organization can also connect its own **email and SMS** service ([ADR-0015](A
 - The key is encrypted for that organization and channel, so it can't be moved to another. It can be replaced or deleted, but nobody can read it again, and it is never logged.
 - Only people who may change the organization can connect one, after a recent check.
 - The companies' addresses are fixed in the code. Nobody can make the server call another address.
+- People in a member register without an account get messages only if the organization turns that on, and never when their record says no. Many are children, so the page reminds the club to ask a parent first.
 - Phone numbers are never logged or shown to others. A number is not confirmed with a code, so an SMS holds no amounts.
 
 ## 7. When something goes wrong

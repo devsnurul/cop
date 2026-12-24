@@ -129,7 +129,7 @@ function Announcements() {
   const announcements = useOrgQuery("/announcements", announcementListSchema);
   const send = can("organization.update") && (
     <PanelButton label="New announcement" variant="default">
-      <p className="text-sm">Every active member gets a notification. It can&apos;t be changed or taken back.</p>
+      <p className="text-sm">Every active member gets a notification.{organization.features.includes("people") && " People in the member register without an account get it by email or SMS, if you turned that on."} It can&apos;t be changed or taken back.</p>
       <SaveForm schema={announcementSchema} submitLabel="Send" done="Sent to every member." fields={[{ name: "title", label: "Title" }, { name: "body", label: "Announcement", multiline: true }]} onSubmit={(values) => callApi("POST", `/organizations/${organization.id}/announcements`, createdSchema, values)} />
     </PanelButton>
   );

@@ -15,7 +15,7 @@ const { name, joinedOn, memberNo, category, phone, email, contact } = personInpu
 /** What the form holds. An empty box is an empty text here, and the API wants null for some of them. */
 const form = z.object({
   name, joinedOn, memberNo: memberNo.unwrap(), category: category.unwrap(), phone: phone.unwrap(), email: email.unwrap(), contact: contact.unwrap(),
-  bornOn: z.union([z.literal(""), dateSchema]), membershipId: z.string(), status: z.enum(PERSON_STATUSES),
+  bornOn: z.union([z.literal(""), dateSchema]), membershipId: z.string(), messages: z.enum(["yes", "no"]), status: z.enum(PERSON_STATUSES),
 });
 
 /** Adds someone, or changes `person`. */
@@ -58,10 +58,11 @@ function PersonForm({ person }: { person: Person | undefined }) {
           { name: "email", label: "Email", type: "email", value: own?.email ?? "" },
           { name: "bornOn", label: "Born on", type: "date", value: own?.bornOn ?? "" },
           { name: "contact", label: "Contact person", value: own?.contact ?? "", hint: "A parent of a child, or someone to call in an emergency." },
+          { name: "messages", label: "Email and SMS from the club", value: own?.noMessages ? "no" : "yes", hint: "Only sent when the club has turned this on in Settings, and to people without an account.", options: [{ value: "yes", label: "Allowed" }, { value: "no", label: "They don't want messages" }] },
           { name: "membershipId", label: "Account on this site", value: linked, hint: "Optional. With a linked account, they see their own fees, events and teams. You can't link your own account. Someone else must do that.", options: [{ value: "", label: "None" }, ...accounts] },
         ]}
-        onSubmit={({ status, ...values }) => {
-          const body = { ...values, bornOn: values.bornOn || null, membershipId: values.membershipId || null };
+        onSubmit={({ status, messages, ...values }) => {
+          const body = { ...values, noMessages: messages === "no", bornOn: values.bornOn || null, membershipId: values.membershipId || null };
           return person ? callApi("PUT", `${path}/${person.id}`, doneSchema, { ...body, status }) : callApi("POST", path, createdSchema, body);
         }}
       />

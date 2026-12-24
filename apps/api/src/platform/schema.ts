@@ -971,6 +971,7 @@ export const people = sqliteTable(
     email: text("email").notNull().default(""),
     bornOn: text("born_on"),
     contact: text("contact").notNull().default(""),
+    noMessages: integer("no_messages", { mode: "boolean" }).notNull().default(false),
     membershipId: text("membership_id"),
     createdAt: integer("created_at").notNull(),
   },
@@ -1263,6 +1264,7 @@ export const messageServices = sqliteTable(
     kindsJson: text("kinds_json").notNull(),
     dailyLimit: integer("daily_limit").notNull(),
     enabled: integer("enabled", { mode: "boolean" }).notNull(),
+    register: integer("register", { mode: "boolean" }).notNull().default(false),
     updatedAt: integer("updated_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.channel] })],
@@ -1275,13 +1277,19 @@ export const messageDeliveries = sqliteTable(
     id: text("id").primaryKey(),
     orgId: orgId(),
     channel: text("channel", { enum: ["email", "sms"] }).notNull(),
-    userId: text("user_id").notNull().references(() => users.id),
+    /** An account, or a person in the register without one. */
+    userId: text("user_id").references(() => users.id),
+    personId: text("person_id"),
     title: text("title").notNull(),
     status: text("status", { enum: ["sending", "sent", "retry", "failed", "skipped"] }).notNull(),
     error: text("error").notNull().default(""),
     createdAt: integer("created_at").notNull(),
   },
-  (t) => [index("message_deliveries_org").on(t.orgId, t.createdAt)],
+  (t) => [
+    index("message_deliveries_org").on(t.orgId, t.createdAt),
+    foreignKey({ columns: [t.orgId, t.personId], foreignColumns: [people.orgId, people.id] }),
+    check("message_deliveries_one", sql`(user_id IS NULL) <> (person_id IS NULL)`),
+  ],
 );
 
 /** The number a person gave for SMS. Only they can see it. */

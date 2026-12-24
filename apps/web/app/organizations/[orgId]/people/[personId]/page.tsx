@@ -32,7 +32,7 @@ function Details({ person: p }: { person: z.output<typeof personDetailsSchema> }
     ...(p.private
       ? ([
           ["Phone", p.private.phone || "Not given"], ["Email", p.private.email || "Not given"], ["Born", p.private.bornOn ? formatDay(p.private.bornOn) : "Not given"],
-          ["Contact person", p.private.contact || "Not given"], ["Account on this site", p.private.membershipId ? "Linked. They see their own fees, events and teams." : "None. They don't need one."],
+          ["Contact person", p.private.contact || "Not given"], ...(p.private.noMessages ? [["Email and SMS", "They don't want messages"]] : []), ["Account on this site", p.private.membershipId ? "Linked. They see their own fees, events and teams." : "None. They don't need one."],
         ] as [string, string][])
       : []),
   ];

@@ -1,9 +1,10 @@
 import { parsePhone, type MessageProvider } from "@cop/contracts";
 import { env } from "cloudflare:workers";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deliver, type Message } from "../src/modules/messages/deliver";
 import { send } from "../src/modules/messages/providers";
-import { notify } from "../src/modules/notifications/service";
+import { notifyEvent } from "../src/modules/events/notify";
+import { ANNOUNCEMENT_TOPIC, notify, notifyAnnouncement } from "../src/modules/notifications/service";
 import { all, mails, testEnv, withMfa } from "./client";
 import { openOrganization, type Person } from "./organization";
 
@@ -26,10 +27,8 @@ const tell = async (people: Person[], kind: "money" | "announcement" | "approval
   return (await queued()).map((q) => q.message);
 };
 
-beforeAll(async () => {
-  owner = await withMfa();
-});
 beforeEach(async () => {
+  owner = await withMfa(); // A new one each time, because one person can create only a few organizations.
   org = await openOrganization(owner, "River Club");
   member = await org.join();
   calls = [];
@@ -88,7 +87,7 @@ it("keeps the key secret and tied to its organization", async () => {
   expect((await put("email", email)).status).toBe(200);
   const read = await owner.client.get(`${org.root}/message-services`);
   expect(read.text).not.toContain(SECRET);
-  expect((await overview()).services).toEqual([{ channel: "email", provider: "brevo", sender: "club@example.com", account: "", keyHint: "9876", kinds: ["money", "announcement"], dailyLimit: 100, enabled: true, used: 0 }]);
+  expect((await overview()).services).toEqual([{ channel: "email", provider: "brevo", sender: "club@example.com", account: "", keyHint: "9876", kinds: ["money", "announcement"], dailyLimit: 100, enabled: true, register: false, used: 0 }]);
   const [row] = await all("SELECT secret_ciphertext FROM message_services WHERE org_id = ?", org.org);
   expect(String(row?.secret_ciphertext)).not.toContain(SECRET);
   expect(JSON.stringify(await all("SELECT metadata_json FROM audit_events WHERE org_id = ?", org.org))).not.toContain(SECRET);
@@ -205,4 +204,86 @@ it("sends a test before it is turned on, and forgets the key when it is removed"
   expect((await owner.client.call("DELETE", `${org.root}/message-services/email`)).status).toBe(200);
   expect(await all("SELECT 1 FROM message_services WHERE org_id = ?", org.org)).toEqual([]);
   expect((await member.client.call("PUT", "/notifications/phone", { phone: "123" })).code).toBe("INVALID_INPUT");
+});
+
+const addPerson = async (name: string, more: object = {}) => String((await owner.client.post(`${org.root}/people`, { name, joinedOn: "2026-01-01", ...more })).data.id);
+const announce = async (title: string, body: string) => {
+  await owner.client.post(`${org.root}/announcements`, { title, body });
+  const [row] = await all("SELECT id, payload_json FROM outbox WHERE topic = ? AND payload_json LIKE ? ORDER BY rowid DESC", ANNOUNCEMENT_TOPIC, `%${org.org}%`);
+  await notifyAnnouncement(testEnv, JSON.parse(String(row?.payload_json)) as { orgId: string; title: string; id: string }, String(row?.id));
+  return (await queued()).map((q) => q.message).filter((m) => m.personId !== undefined);
+};
+const deliverAll = async (messages: Message[]) => {
+  for (const m of messages) await deliver(testEnv, m);
+};
+const smsTexts = () => calls.filter((c) => c.url.includes("sms.net.bd")).map((c) => new URLSearchParams(c.body));
+
+it("tells people in the register without an account only when the club turned that on", async () => {
+  await addPerson("Nila", { phone: "01811-111111", email: "Family@example.com" });
+  await put("sms", { ...sms, kinds: [] });
+  await put("email", { ...email, kinds: [] });
+  expect(await announce("Ground closed", "Rain. Come on Friday instead.")).toEqual([]);
+  await put("sms", { ...sms, kinds: [], register: true });
+  await put("email", { ...email, kinds: [], register: true });
+
+  await addPerson("Omar", { phone: "+880 1811 111111", email: "family@example.com" }); // A brother with the same number.
+  await addPerson("Quiet", { phone: "01822222222", email: "quiet@example.com", noMessages: true });
+  await addPerson("No contact");
+  await addPerson("Has account", { phone: "01833333333", email: "own@example.com", membershipId: member.membershipId });
+  const left = await addPerson("Left", { phone: "01844444444" });
+  await env.DB.prepare("UPDATE people SET status = 'left' WHERE id = ?").bind(left).run();
+
+  const messages = await announce("Ground closed", "Rain. Come on Friday instead.");
+  expect(messages.map((m) => m.channel).sort()).toEqual(["email", "sms"]);
+  expect(JSON.stringify(messages)).not.toMatch(/1811|@/);
+  await deliverAll([...messages, ...messages]);
+  expect(calls).toHaveLength(2);
+  expect([smsTexts()[0]?.get("to"), smsTexts()[0]?.get("msg")]).toEqual(["8801811111111", "River Club: Ground closed. Rain. Come on Friday instead."]);
+  const mail = JSON.parse(calls.find((c) => c.url.includes("brevo"))?.body ?? "{}") as { textContent: string };
+  expect(mail.textContent).toContain("Rain. Come on Friday instead.\n\nYou get this because River Club has your address");
+  const { deliveries } = await overview();
+  expect(deliveries.map((d) => [d.personName, d.status])).toEqual([["Nila", "sent"], ["Nila", "sent"]]);
+});
+
+it("does not send to someone who said no, or once the club turned it off, while it waited", async () => {
+  await put("sms", { ...sms, register: true });
+  const id = await addPerson("Nila", { phone: "01811111111" });
+  const [first] = await announce("One", "Text one");
+  const change = { name: "Nila", memberNo: "1", joinedOn: "2026-01-01", phone: "01811111111", status: "active" };
+  expect((await owner.client.call("PUT", `${org.root}/people/${id}`, { ...change, noMessages: true })).status).toBe(200);
+  // An older page that doesn't know the setting leaves it as it is.
+  expect((await owner.client.call("PUT", `${org.root}/people/${id}`, change)).status).toBe(200);
+  await deliver(testEnv, first as Message);
+  await owner.client.call("PUT", `${org.root}/people/${id}`, { ...change, noMessages: false });
+  await put("sms", sms);
+  await deliver(testEnv, { ...first, id: "again" } as Message);
+  expect(calls).toEqual([]);
+});
+
+it("keeps one SMS short, and never queues more than the daily limit", async () => {
+  await put("sms", { ...sms, dailyLimit: 2, register: true });
+  for (const [i, name] of ["Aa", "Bb", "Cc"].entries()) await addPerson(name, { phone: `0181111111${i}` });
+  const first = await announce("Long", "word ".repeat(200));
+  expect(first).toHaveLength(2);
+  // Nothing was sent yet, but both places are taken.
+  expect(await announce("Second", "Text")).toHaveLength(2);
+  await deliverAll(first);
+  expect(smsTexts().map((t) => t.get("msg")?.length)).toEqual([160, 160]);
+  await put("sms", { ...sms, dailyLimit: 3, register: true });
+  await env.DB.prepare("UPDATE outbox SET status = 'done' WHERE topic = 'message.send'").run();
+  const bangla = (await announce("মাঠ বন্ধ", "আজ বৃষ্টি ".repeat(50))).slice(-1);
+  await deliverAll(bangla);
+  expect(smsTexts().at(-1)?.get("msg")?.length).toBeLessThanOrEqual(134);
+});
+
+it("tells a team without accounts the new time and place", async () => {
+  await put("sms", { ...sms, register: true });
+  const [player] = [await addPerson("Player", { phone: "01811111111" }), await addPerson("Other", { phone: "01822222222" })];
+  const team = String((await owner.client.post(`${org.root}/teams`, { name: "U12", sport: "Football", season: "" })).data.id);
+  await env.DB.prepare("INSERT INTO team_players (org_id, team_id, person_id) VALUES (?, ?, ?)").bind(org.org, team, player).run();
+  const add = env.DB.prepare("INSERT INTO events (org_id, id, title, kind, starts_at, ends_at, location, team_id, created_by, created_at) VALUES (?, 'e1', 'Practice', 'practice', ?, ?, 'North field', ?, ?, 0)");
+  await add.bind(org.org, Date.UTC(2027, 0, 8, 11), Date.UTC(2027, 0, 8, 12), team, await idOf(owner)).run();
+  await notifyEvent(testEnv, { orgId: org.org, eventId: "e1", cancelled: false }, crypto.randomUUID());
+  await deliverAll((await queued()).map((q) => q.message));
+  expect(smsTexts().map((t) => [t.get("to"), t.get("msg")])).toEqual([["8801811111111", "River Club: New time: Practice. Fri 8 Jan, 17:00, North field"]]);
 });

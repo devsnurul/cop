@@ -30,15 +30,18 @@ export const personInputSchema = z.object({
   bornOn: dateSchema.nullable().default(null),
   /** For a child, or someone to call in an emergency. */
   contact: z.string().trim().max(200).default(""),
+  /** They asked for no email or SMS. Someone without an account can't choose that alone, so the club keeps it here. */
+  noMessages: z.boolean().default(false),
   /** The account of the same person, if they have one. They then see their own fees, events and teams. */
   membershipId: id.nullable().default(null),
 });
-export const personUpdateSchema = personInputSchema.extend({ status: z.enum(PERSON_STATUSES), memberNo: z.string().trim().min(1, "Enter a member number.").max(20) });
-export const personImportSchema = z.object({ people: z.array(personInputSchema.omit({ membershipId: true })).min(1).max(300) });
+/** Without `noMessages`, what is saved stays, so an older page never turns messages back on. */
+export const personUpdateSchema = personInputSchema.extend({ noMessages: z.boolean().optional(), status: z.enum(PERSON_STATUSES), memberNo: z.string().trim().min(1, "Enter a member number.").max(20) });
+export const personImportSchema = z.object({ people: z.array(personInputSchema.omit({ membershipId: true, noMessages: true })).min(1).max(300) });
 /** `private` is null for people who may only see the list. */
 export const personSchema = z.object({
   id: z.string(), name: z.string(), memberNo: z.string(), category: z.string(), status: z.enum(PERSON_STATUSES), joinedOn: z.string(), leftOn: z.string().nullable(),
-  private: z.object({ phone: z.string(), email: z.string(), bornOn: z.string().nullable(), contact: z.string(), membershipId: z.string().nullable() }).nullable(),
+  private: z.object({ phone: z.string(), email: z.string(), bornOn: z.string().nullable(), contact: z.string(), noMessages: z.boolean(), membershipId: z.string().nullable() }).nullable(),
 });
 export type Person = z.infer<typeof personSchema>;
 

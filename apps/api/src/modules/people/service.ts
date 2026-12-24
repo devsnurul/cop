@@ -10,7 +10,7 @@ import { decide } from "../authorization/decide";
 type Input = z.output<typeof personInputSchema>;
 type PersonRow = {
   id: string; name: string; member_no: string; category: string; status: Person["status"]; joined_on: string; left_on: string | null; phone: string; email: string;
-  born_on: string | null; contact: string; membership_id: string | null; user_id: string | null;
+  born_on: string | null; contact: string; no_messages: number; membership_id: string | null; user_id: string | null;
 };
 const SELECT = "SELECT p.*, m.user_id FROM people p LEFT JOIN memberships m ON m.org_id = p.org_id AND m.id = p.membership_id";
 export const targetOf = (row: { id: string; user_id: string | null }) => ({ resourceId: row.id, ownerId: row.user_id });
@@ -28,7 +28,7 @@ function toPerson(access: Access) {
   return (row: PersonRow): Person => ({
     id: row.id, name: row.name, memberNo: row.member_no, category: row.category, status: row.status, joinedOn: row.joined_on, leftOn: row.left_on,
     private: row.user_id === access.userId || manages(row)
-      ? { phone: row.phone, email: row.email, bornOn: row.born_on, contact: row.contact, membershipId: row.membership_id }
+      ? { phone: row.phone, email: row.email, bornOn: row.born_on, contact: row.contact, noMessages: row.no_messages === 1, membershipId: row.membership_id }
       : null,
   });
 }
@@ -73,15 +73,15 @@ export async function personDetails(db: D1Database, access: Access, row: PersonR
 }
 
 /** A person without a number gets the next free one, worked out by the insert itself, so two at once never get the same. */
-const insertPeople = (db: D1Database, orgId: string, people: (Omit<Input, "membershipId"> & { id: string; membershipId?: string | null })[]) =>
+const insertPeople = (db: D1Database, orgId: string, people: (Omit<Input, "membershipId" | "noMessages"> & Partial<Input> & { id: string })[]) =>
   db
     .prepare(
-      `INSERT INTO people (org_id, id, member_no, name, category, joined_on, phone, email, born_on, contact, membership_id, created_at)
+      `INSERT INTO people (org_id, id, member_no, name, category, joined_on, phone, email, born_on, contact, no_messages, membership_id, created_at)
        WITH input AS (SELECT key, value, value ->> 'memberNo' AS no FROM json_each(?2)),
          highest AS (SELECT COALESCE(MAX(CAST(no AS INTEGER)), 0) AS n FROM (SELECT member_no AS no FROM people WHERE org_id = ?1 UNION ALL SELECT no FROM input)
            WHERE no <> '' AND no NOT GLOB '*[^0-9]*' AND length(no) <= 8)
        SELECT ?1, value ->> 'id', CASE WHEN no <> '' THEN no ELSE (SELECT n FROM highest) + ROW_NUMBER() OVER (PARTITION BY no = '' ORDER BY key) END,
-              value ->> 'name', value ->> 'category', value ->> 'joinedOn', value ->> 'phone', value ->> 'email', value ->> 'bornOn', value ->> 'contact', value ->> 'membershipId', ?3
+              value ->> 'name', value ->> 'category', value ->> 'joinedOn', value ->> 'phone', value ->> 'email', value ->> 'bornOn', value ->> 'contact', COALESCE(value ->> 'noMessages', 0), value ->> 'membershipId', ?3
        FROM input`,
     )
     .bind(orgId, JSON.stringify(people), Date.now());
@@ -116,7 +116,7 @@ export async function addPerson(db: D1Database, ctx: AuditContext, access: Acces
   return { id };
 }
 
-export async function importPeople(db: D1Database, ctx: AuditContext, access: Access, people: Omit<Input, "membershipId">[]) {
+export async function importPeople(db: D1Database, ctx: AuditContext, access: Access, people: Omit<Input, "membershipId" | "noMessages">[]) {
   const numbers = people.map((p) => p.memberNo.toLowerCase());
   const { results } = await db
     .prepare("SELECT key FROM json_each(?) WHERE value <> '' AND EXISTS (SELECT 1 FROM people WHERE org_id = ? AND lower(member_no) = lower(value))")
@@ -146,9 +146,9 @@ export async function updatePerson(db: D1Database, ctx: AuditContext, access: Ac
   await mustBeMember(db, orgId, input.membershipId, before.id);
   const old = {
     name: before.name, memberNo: before.member_no, category: before.category, joinedOn: before.joined_on, phone: before.phone, email: before.email,
-    bornOn: before.born_on, contact: before.contact, membershipId: before.membership_id, status: before.status,
+    bornOn: before.born_on, contact: before.contact, noMessages: before.no_messages === 1, membershipId: before.membership_id, status: before.status,
   };
-  const changed = (Object.keys(old) as (keyof typeof old)[]).filter((key) => old[key] !== input[key]);
+  const changed = (Object.keys(old) as (keyof typeof old)[]).filter((key) => input[key] !== undefined && old[key] !== input[key]);
   const saved = await runGuarded(db, [
     // A waiting request remembers whose fee it is about. A new link would let that person approve their own.
     guard(
@@ -160,10 +160,10 @@ export async function updatePerson(db: D1Database, ctx: AuditContext, access: Ac
     db
       .prepare(
         `UPDATE people SET name = ?1, member_no = ?2, category = ?3, joined_on = ?4, phone = ?5, email = ?6, born_on = ?7, contact = ?8, membership_id = ?9, status = ?10,
-           left_on = CASE WHEN ?10 = 'left' THEN COALESCE(left_on, ?11) END
+           left_on = CASE WHEN ?10 = 'left' THEN COALESCE(left_on, ?11) END, no_messages = COALESCE(?14, no_messages)
          WHERE org_id = ?12 AND id = ?13`,
       )
-      .bind(input.name, input.memberNo, input.category, input.joinedOn, input.phone, input.email, input.bornOn, input.contact, input.membershipId, input.status, today(access.timezone), orgId, before.id),
+      .bind(input.name, input.memberNo, input.category, input.joinedOn, input.phone, input.email, input.bornOn, input.contact, input.membershipId, input.status, today(access.timezone), orgId, before.id, input.noMessages === undefined ? null : Number(input.noMessages)),
     // Names of fields only, because their values are private.
     auditInsert(db, ctx, { action: "person.updated", actorId: access.userId, orgId, resourceType: "person", resourceId: before.id, metadata: { changed, status: input.status } }),
   ]);

@@ -110,7 +110,7 @@ const Site = ({ provider }: { provider: MessageProvider }) => (
   <a href={INFO[provider].site} target="_blank" rel="noreferrer" className="underline underline-offset-4">Open {INFO[provider].name}<span className="sr-only"> in a new tab</span></a>
 );
 /** An empty key keeps the one that is saved. */
-const change = ({ provider, sender, account, kinds, dailyLimit, enabled }: MessageService, part: object) => ({ provider, sender, account, kinds, dailyLimit, enabled, secret: "", ...part });
+const change = ({ provider, sender, account, kinds, dailyLimit, enabled, register }: MessageService, part: object) => ({ provider, sender, account, kinds, dailyLimit, enabled, register, secret: "", ...part });
 
 function Account({ channel, provider, service }: { channel: MessageChannel; provider: MessageProvider; service?: MessageService }) {
   const { organization } = useOrganization();
@@ -130,7 +130,7 @@ function Account({ channel, provider, service }: { channel: MessageChannel; prov
           { name: "dailyLimit", label: `Most ${channel === "email" ? "emails" : "SMS"} in 24 hours`, hint: "Protects you from an unexpected bill. The rest stays in the app only.", numeric: true, value: String(service?.dailyLimit ?? CHANNEL[channel].limit) },
         ]}
         onSubmit={(values) =>
-          callApi("PUT", `/organizations/${organization.id}/message-services/${channel}`, doneSchema, { provider, kinds: service?.kinds ?? CHANNEL[channel].kinds, enabled: service?.enabled ?? false, ...values, dailyLimit: Number(values.dailyLimit) })
+          callApi("PUT", `/organizations/${organization.id}/message-services/${channel}`, doneSchema, { provider, kinds: service?.kinds ?? CHANNEL[channel].kinds, enabled: service?.enabled ?? false, register: service?.register ?? false, ...values, dailyLimit: Number(values.dailyLimit) })
         }
       />
     </>
@@ -140,17 +140,26 @@ function Account({ channel, provider, service }: { channel: MessageChannel; prov
 function Kinds({ service }: { service: MessageService }) {
   const { organization } = useOrganization();
   const run = useSave();
-  const save = useMutation({ mutationFn: (kinds: NotificationKind[]) => run(() => callApi("PUT", `/organizations/${organization.id}/message-services/${service.channel}`, doneSchema, change(service, { kinds }))) });
+  const save = useMutation({ mutationFn: (part: Partial<Pick<MessageService, "kinds" | "register">>) => run(() => callApi("PUT", `/organizations/${organization.id}/message-services/${service.channel}`, doneSchema, change(service, part))) });
   return (
     <>
       <fieldset disabled={save.isPending} className="space-y-2">
         <legend className="mb-2 text-sm font-medium">Send {service.channel === "email" ? "an email" : "an SMS"} when</legend>
         {NOTIFICATION_KINDS.map((kind) => (
           <label key={kind} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={service.kinds.includes(kind)} onChange={(e) => save.mutate(e.target.checked ? [...service.kinds, kind] : service.kinds.filter((k) => k !== kind))} />
+            <input type="checkbox" checked={service.kinds.includes(kind)} onChange={(e) => save.mutate({ kinds: e.target.checked ? [...service.kinds, kind] : service.kinds.filter((k) => k !== kind) })} />
             {KINDS[kind]}
           </label>
         ))}
+        {(organization.features.includes("people") || service.register) && (
+          <div className="pt-3">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={service.register} onChange={(e) => save.mutate({ register: e.target.checked })} />
+              Also send announcements and event changes to people in the member register who have no account
+            </label>
+            <p className="text-muted-foreground mt-1 text-sm">Uses the {service.channel === "email" ? "email" : "phone number"} in the register, once for each family that shares one. Make sure they agreed, and for a child, that a parent did. When someone wants no messages, change that on their page in the register.</p>
+          </div>
+        )}
       </fieldset>
       <Failure error={save.error} />
     </>

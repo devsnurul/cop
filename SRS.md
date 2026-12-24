@@ -57,6 +57,7 @@ Joint Venture lets independent organizations manage members, shareholders, poole
 | ANA-2 | Forecasting and risk concentration | 6 |
 | NTF-1 | In-app and email notifications with preferences | 7 |
 | NTF-2 | An organization connects its own email and SMS service, chooses which notices it sends, sets a daily limit, and sees the last messages. It pays that company itself. | 9 |
+| NTF-3 | An organization can also send announcements and event changes to people in its member register who have no account. Off until turned on, and each person can be left out. | 9 |
 | RPT-2 | Exports with permission checks: CSV that opens in Excel, and PDF through the browser's "Save as PDF". There are no .xlsx downloads. | 7 |
 | PLT-1 | Platform administration, health, usage, feature flags | 7 |
 | CLB-1 | An organization chooses what it is, and which features its pages show | 8 |

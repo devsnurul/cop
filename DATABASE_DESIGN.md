@@ -157,8 +157,8 @@ See [ADR-0012](ADR/0012-clubs-on-the-same-platform.md). Migration `0015_clubs.sq
 | `notifications` | user_id, org_id, kind, title, path, created_at, read_at |
 | `account_notices` | user_id, title, body, read_at. Security notices, kept here only when the site cannot send email. |
 | `notification_opt_outs` | user_id, kind (kinds this person does not want by email) |
-| `message_services` (org) | channel (email or sms), provider, sender, account, secret_ciphertext, key_hint, kinds_json, daily_limit, enabled |
-| `message_deliveries` (org) | One row for each message to one person: channel, user_id, title, status, error. Written before sending, so nothing is sent twice. No address or number. Deleted after 90 days. |
+| `message_services` (org) | channel (email or sms), provider, sender, account, secret_ciphertext, key_hint, kinds_json, daily_limit, enabled, register (also to people without an account) |
+| `message_deliveries` (org) | One row for each message to one person: channel, user_id or person_id, title, status, error. Written before sending, so nothing is sent twice. No address or number. Deleted after 90 days. |
 | `user_phones` | user_id, phone. The number a person gave for SMS. |
 | `announcements` (org) | title, body, created_by |
 | `platform_announcements` | org_id (null for everyone), title, body, starts_at, ends_at, created_by |
