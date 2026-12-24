@@ -52,7 +52,12 @@ export const NOTIFICATION_KINDS = ["approval_needed", "request_decided", "capita
 const kind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof kind>;
 export const notificationSchema = z.object({ id: z.string(), kind, organizationName: z.string(), title: z.string(), path: z.string(), read: z.boolean(), at: z.iso.datetime() });
-export const notificationListSchema = z.object({ unread: z.number(), items: z.array(notificationSchema) });
+export const notificationListSchema = z.object({
+  unread: z.number(),
+  /** About the person's own account. Used only by a site that cannot send email. */
+  account: z.array(z.object({ id: z.string(), title: z.string(), body: z.string(), read: z.boolean(), at: z.iso.datetime() })),
+  items: z.array(notificationSchema),
+});
 /** Whether each kind is also sent by email. Security emails can't be turned off. */
 export const notificationPreferencesSchema = z.record(kind, z.boolean());
 export const announcementSchema = z.object({ title: z.string().trim().min(3, "Enter at least 3 characters.").max(150), body: z.string().trim().min(3, "Write the announcement.").max(3000) });

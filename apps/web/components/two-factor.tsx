@@ -111,7 +111,7 @@ export function TwoFactor({ enabled, codesLeft }: { enabled: boolean; codesLeft:
         </>
       ) : (
         <>
-          <p>2FA is off. With it on, a stolen password is not enough to get in.</p>
+          <p>2FA is off. With it on, a stolen password or Google account is not enough to get in.</p>
           <Button disabled={enroll.isPending} onClick={() => enroll.mutate()}>
             Set up 2FA
           </Button>

@@ -20,7 +20,6 @@ Each deployed environment has its own Workers, D1 database, R2 buckets, queues a
 | `.github/workflows/ci.yml` | Every pull request, and before every deployment | Types, lint, tests, rule tests, both builds, migration check |
 | `.github/workflows/deploy.yml` | Merge to `main` | Checks, then deploys to **staging** |
 | `.github/workflows/deploy.yml` | "Run workflow" on `main` | Checks, then deploys to **production**. Refused unless the same commit already reached staging. |
-
 | `.github/workflows/backup.yml` | Every night, or by hand | Copies the production database to a locked bucket |
 
 Each deployment records the database restore point, applies migrations, deploys the API, deploys the web app, then calls the health check. It stops at the first failure.
@@ -42,7 +41,7 @@ npx wrangler queues create cop-outbox-dead-staging
 
 **2. Add the database ID** printed by the first command to `apps/api/wrangler.jsonc`, in place of `REPLACE_WITH_STAGING_ID`. It is not a secret.
 
-Then run the API next to the database. A request makes several queries, so distance adds up: on staging this cut most requests from about 1 second to 0.3 to 0.6. Find where Cloudflare put the database, and set `placement.region` for that environment to the nearest cloud region. Staging is in Osaka (`KIX`), so it uses `aws:ap-northeast-3`.
+Then run the API next to the database. A request makes several queries, so distance adds up: on staging this cut most requests from about 1 second to 0.3 to 0.6. Find where Cloudflare put the database, and set `placement.region` for that environment to the nearest cloud region. Staging is in Osaka (`KIX`), so it uses `aws:ap-northeast-3`. Production is in Tokyo (`NRT`), so it uses `aws:ap-northeast-1`.
 
 ```
 npx wrangler d1 execute DB --remote --env staging --json --command "SELECT 1"   # see served_by_colo
@@ -60,9 +59,9 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
 
 - `AUTH_SECRET`: a random value. Changing it signs everyone out.
 - `TOTP_ENCRYPTION_KEYS`: `{"1":"<random value>"}`. To change the key, **add** `"2"` and keep `"1"`. Removing a key locks out everyone whose 2FA uses it, so keep a copy in a password manager.
-- `GOOGLE_CLIENT_SECRET`: only for Google sign-in. Create an OAuth client of type "Web application" in the Google Cloud console, with the single redirect address `<APP_URL>/api/v1/auth/callback/google`.
+- `GOOGLE_CLIENT_SECRET`: for Google sign-in, the only way in when there is no email. Create an OAuth client of type "Web application" in the Google Cloud console, with the redirect address `<APP_URL>/api/v1/auth/callback/google`.
 
-**5. Set up email.** Add your domain to Cloudflare and turn on Email Sending for it. Until then no one can confirm an email, so no one can sign in.
+**5. Set up email.** Add your domain to Cloudflare and turn on Email Sending for it. This needs the Workers Paid plan. To run without email, leave `EMAIL_FROM` empty: people then sign in with Google only, and notices stay in the app.
 
 **6. Fill in GitHub**, under Settings:
 
@@ -71,8 +70,8 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
 | Secrets and variables, Actions, Variables | `CLOUDFLARE_ACCOUNT_ID` | Your account ID. This switches deployment on, so add it last. |
 | Environments, `staging`, Secret | `CLOUDFLARE_API_TOKEN` | The staging token |
 | Environments, `staging`, Variable | `APP_URL` | `https://cop-web-staging.<your-subdomain>.workers.dev` |
-| Environments, `staging`, Variable | `EMAIL_FROM` | The sender, such as `no-reply@your-domain` |
-| Environments, `staging`, Variable | `GOOGLE_CLIENT_ID` | Only for Google sign-in |
+| Environments, `staging`, Variable | `EMAIL_FROM` | The sender, such as `no-reply@your-domain`. Leave it out to run without email. |
+| Environments, `staging`, Variable | `GOOGLE_CLIENT_ID` | The client ID from Google. Needed when there is no email. |
 | Environments, `production` | The same names | Production values |
 
 **7. Protect production.** In the `production` environment, add a required reviewer and allow only the `main` branch. In branch rules, require a pull request and passing checks on `main`.
@@ -127,7 +126,17 @@ Generated Drizzle migrations do not include triggers. Triggers are written by ha
 
 Prices from Cloudflare's documentation, checked 2026-12-23.
 
-**The free plan is not enough for production.** It allows 10 ms of CPU per request and 50 database queries per invocation. One password hash with the chosen settings took about 200 ms on the development computer. Free is fine for early experiments.
+**The free plan is for a trial only.** v1.0.0 can run on it with Google sign-in and no email ([ADR-0008](ADR/0008-static-site-and-free-trial.md)). Its limits, checked 2026-12-24:
+
+| Limit | Free plan | What it means here |
+|---|---|---|
+| CPU time per request | 10 ms | API requests used 3 to 104 ms on staging. None was stopped, but Cloudflare may stop some. |
+| Email | Only to addresses verified in the account | No passwords |
+| Database | 500 MB, with daily limits on rows read and written. Past those, the site stops until 00:00 UTC. | Fine for a small group |
+| Point-in-time recovery | 7 days, not 30 | Turn on the nightly backup |
+| Queues | 10,000 operations a day | About 3,000 notices |
+
+R2 is free up to the amounts below, then it charges the card on the account. Move to Workers Paid before real money.
 
 | Service | Included with Workers Paid ($5 per month) | Beyond that |
 |---|---|---|

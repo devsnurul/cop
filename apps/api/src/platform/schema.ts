@@ -922,6 +922,21 @@ export const announcements = sqliteTable(
   (t) => [primaryKey({ columns: [t.orgId, t.id] }), index("announcements_latest").on(t.orgId, t.createdAt)],
 );
 
+/** Notices about a person's own account, kept here only when the site cannot send email. */
+export const accountNotices = sqliteTable(
+  "account_notices",
+  {
+    /** The outbox message it came from, so a repeated message adds nothing. */
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    readAt: integer("read_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("account_notices_user").on(t.userId, t.createdAt)],
+);
+
 export const notifications = sqliteTable(
   "notifications",
   {

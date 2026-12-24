@@ -128,6 +128,7 @@ Receivables, payables, expenses and income are journal entries on mapped account
 | `document_reviews`* (org) | document_id, version, result, reason, actor_id. One per version, never by the uploader. |
 | `document_scans`* (org) | Planned, once a scanner is chosen: document_id, version, scanner, result |
 | `notifications` | user_id, org_id, kind, title, path, created_at, read_at |
+| `account_notices` | user_id, title, body, read_at. Security notices, kept here only when the site cannot send email. |
 | `notification_opt_outs` | user_id, kind (kinds this person does not want by email) |
 | `announcements` (org) | title, body, created_by |
 | `audit_events`* | org_id (nullable), actor_type, actor_id, action, resource_type, resource_id, result, request_id, ip, metadata_json |

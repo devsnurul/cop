@@ -21,7 +21,7 @@ export async function requestRecovery(db: D1Database, ctx: AuditContext, session
     emailInsert(db, {
       to: session.email,
       subject: "2FA reset requested",
-      text: "Someone who knows your password asked support to reset your 2FA. Support will contact you to check your identity. If this was not you, change your password now.",
+      text: "Someone who can sign in to your account asked support to reset your 2FA. Support will contact you to check your identity. If this was not you, secure the account you sign in with and sign out your other devices.",
     }),
   ]);
 }

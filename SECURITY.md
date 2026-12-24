@@ -15,6 +15,10 @@ Status: implemented, except online payments (their webhooks, credentials and `PA
 | Email change | Needs a password or 2FA check from the last 5 minutes and a link sent to the new address. The change happens 72 hours after the request. Until then the old address stays in use, including for password reset, and it can cancel. Cancelling signs out every device. |
 | Links in emails | The token comes after `#`, so it never reaches a server log |
 
+### A site without email
+
+With no `EMAIL_FROM`, passwords and email changes are off and Google is the only way in. Every notice that would be emailed is shown under Notifications instead. Someone who can't sign in doesn't see them, so a 2FA reset relies more on the other owners, who see the notice and can stop it. Anyone who takes over a person's Google account still needs their 2FA code, so 2FA matters more here.
+
 ### OAuth and OIDC
 
 - Authorization Code flow with PKCE, `state` and `nonce`, and an exact list of redirect addresses.
@@ -96,7 +100,7 @@ They can see organization names, status and usage, but not financial records or 
 |---|---|
 | Cross-tenant access | Tenant context in every repository method, composite foreign keys, isolation tests |
 | CSRF | `SameSite` cookies, plus `Origin` check on every state-changing request |
-| XSS | React escaping, nonce-based content security policy, no raw HTML |
+| XSS | React escaping, a content security policy that allows only this site's files and the hashed scripts of each built page, no raw HTML |
 | SQL injection | Bound parameters only |
 | SSRF | Outbound calls only to configured hosts. Users cannot supply a URL to fetch. |
 | Forged or repeated webhook | Signature check on the raw body with that organization's key, timestamp limit, event ID unique per connection, amount and currency match |

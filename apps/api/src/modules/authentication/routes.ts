@@ -2,6 +2,7 @@ import * as contracts from "@cop/contracts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import type { AppEnv } from "../../app";
+import { canEmail } from "../../platform/email";
 import { AppError } from "../../platform/errors";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
@@ -48,7 +49,7 @@ function requireGoogle(c: Context<AppEnv>) {
 const accounts = new OpenAPIHono<AppEnv>({ defaultHook })
   .openapi(
     createRoute({ method: "get", path: "/auth/providers", summary: "Available sign-in providers", responses: responds(contracts.providersSchema) }),
-    (c) => reply(c, { google: Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET) }),
+    (c) => reply(c, { google: Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET), email: canEmail(c.env) }),
   )
   .openapi(post("/auth/register", "Create an account", contracts.registerSchema, doneSchema, limitByIp), async (c) => {
     await getAuth(c).api.signUpEmail({ body: c.req.valid("json"), headers: c.req.raw.headers });
@@ -193,4 +194,12 @@ const profile = new OpenAPIHono<AppEnv>({ defaultHook })
     },
   );
 
-export const authentication = new OpenAPIHono<AppEnv>().route("/", accounts).route("/", twoFactor).route("/", email).route("/", profile);
+const NEEDS_EMAIL = ["/auth/register", "/auth/verify-email", "/auth/login", "/auth/password/*", "/auth/email-change/*"] as const;
+export const authentication = new OpenAPIHono<AppEnv>();
+for (const path of NEEDS_EMAIL) {
+  authentication.use(path, async (c, next) => {
+    if (!canEmail(c.env)) throw new AppError(404, "NOT_FOUND", "This site uses Google sign-in only.");
+    await next();
+  });
+}
+authentication.route("/", accounts).route("/", twoFactor).route("/", email).route("/", profile);

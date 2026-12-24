@@ -4,7 +4,7 @@ import { doneSchema, registerSchema } from "@cop/contracts";
 import Link from "next/link";
 import { useState } from "react";
 import { AuthPage } from "@/components/auth-page";
-import { GoogleButton } from "@/components/google-button";
+import { SignInMethods } from "@/components/google-button";
 import { SimpleForm } from "@/components/simple-form";
 import { callApi } from "@/lib/api";
 
@@ -19,6 +19,7 @@ export default function Page() {
   }
   return (
     <AuthPage title="Create an account">
+      <SignInMethods>
       <SimpleForm
         schema={registerSchema}
         submitLabel="Create account"
@@ -32,7 +33,7 @@ export default function Page() {
           setSentTo(values.email);
         }}
       />
-      <GoogleButton />
+      </SignInMethods>
       <p className="text-sm">
         Already have an account?{" "}
         <Link className="underline underline-offset-4" href="/login">

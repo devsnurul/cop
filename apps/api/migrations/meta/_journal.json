@@ -78,6 +78,13 @@
       "when": 1798050772127,
       "tag": "0010_fund_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798088077916,
+      "tag": "0011_account_notices",
+      "breakpoints": true
     }
   ]
 }

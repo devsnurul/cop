@@ -16,7 +16,8 @@ export const recoveryCodeSchema = z.object({ code: z.string().trim().min(1, "Ent
 export const doneSchema = z.object({ done: z.literal(true) });
 export const loginResultSchema = z.object({ mfaRequired: z.boolean() });
 export const redirectSchema = z.object({ url: z.url() });
-export const providersSchema = z.object({ google: z.boolean() });
+/** `email` is off when the site cannot send email. Then there are no passwords, because nobody could confirm or reset one. */
+export const providersSchema = z.object({ google: z.boolean(), email: z.boolean() });
 export const enrollmentSchema = z.object({ secret: z.string(), qrSvg: z.string() });
 export const recoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 

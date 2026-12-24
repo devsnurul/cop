@@ -1,12 +1,12 @@
 "use client";
 
 import { createdSchema, doneSchema, memberAccessSchema, memberSchema, PERMISSIONS, roleSchema } from "@cop/contracts";
-import { useParams } from "next/navigation";
 import { z } from "zod";
 import { ActionButton, Disclosure, formatDate, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { callApi } from "@/lib/api";
 import { permissionName } from "@/lib/permission-names";
+import { useIds } from "@/lib/path";
 
 const days = z.string().regex(/^(\d{1,3})?$/, "Enter a number of days, or leave it empty.");
 const newRole = z.object({ roleId: z.string().min(1, "Choose a role."), days });
@@ -15,7 +15,7 @@ const expiry = (value: string) => (Number(value) > 0 ? new Date(Date.now() + Num
 const until = (time: number | null) => (time ? `, until ${formatDate(new Date(time).toISOString())}` : "");
 
 export default function Page() {
-  const { membershipId } = useParams<{ membershipId: string }>();
+  const { itemId: membershipId } = useIds();
   const { organization, can } = useOrganization();
   const access = useOrgQuery(`/permissions/members/${membershipId}`, memberAccessSchema);
   const roles = useOrgQuery("/permissions/roles", z.array(roleSchema));

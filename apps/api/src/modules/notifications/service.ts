@@ -1,6 +1,6 @@
 import { NOTIFICATION_KINDS, type NotificationKind, type Operation } from "@cop/contracts";
 import { auditInsert, type AuditContext } from "../../platform/audit";
-import { emailInsert } from "../../platform/email";
+import { canEmail, emailInsert } from "../../platform/email";
 import { outboxInsert } from "../../platform/outbox";
 import type { Access } from "../authorization/access";
 
@@ -10,7 +10,7 @@ export const decidedInsert = (db: D1Database, payload: { orgId: string; requestI
 
 type Notice = { messageId: string; orgId: string; kind: NotificationKind; title: string; path: string };
 /** In the app for everyone, and by email unless they turned that off. The same message never notifies a person twice. */
-export async function notify(env: Pick<Env, "DB" | "APP_URL">, notice: Notice, userIds: string[]): Promise<void> {
+export async function notify(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, notice: Notice, userIds: string[]): Promise<void> {
   const { DB: db } = env;
   const { results } = await db
     .prepare(
@@ -26,7 +26,7 @@ export async function notify(env: Pick<Env, "DB" | "APP_URL">, notice: Notice, u
     db
       .prepare("INSERT INTO notifications (id, user_id, org_id, kind, title, path, created_at) SELECT ?1 || ':' || value, value, ?2, ?3, ?4, ?5, ?6 FROM json_each(?7)")
       .bind(notice.messageId, notice.orgId, notice.kind, notice.title, notice.path, now, JSON.stringify(results.map((r) => r.id))),
-    ...results.filter((r) => r.quiet === 0).map((r) => emailInsert(db, { to: r.email, subject: `${notice.title} (${r.name})`, text: `Sign in to see it: ${env.APP_URL}${notice.path}` })),
+    ...results.filter((r) => r.quiet === 0 && canEmail(env)).map((r) => emailInsert(db, { to: r.email, subject: `${notice.title} (${r.name})`, text: `Sign in to see it: ${env.APP_URL}${notice.path}` })),
   ]);
 }
 
@@ -44,7 +44,7 @@ const ABOUT: Partial<Record<Operation, { kind: NotificationKind; title: string; 
 };
 
 /** Queue job. Tells the creator how it ended, and the shareholders it was about when it was approved. */
-export async function notifyDecided(env: Pick<Env, "DB" | "APP_URL">, { orgId, requestId }: { orgId: string; requestId: string }, messageId: string): Promise<void> {
+export async function notifyDecided(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, { orgId, requestId }: { orgId: string; requestId: string }, messageId: string): Promise<void> {
   const row = await env.DB
     .prepare("SELECT operation, status, created_by, subject_ids_json, payload_json FROM approval_requests WHERE org_id = ? AND id = ?")
     .bind(orgId, requestId)
@@ -66,7 +66,7 @@ export async function notifyDecided(env: Pick<Env, "DB" | "APP_URL">, { orgId, r
   await notify(env, { messageId: `${messageId}:about`, orgId, ...about, path: root + about.path }, [...people]);
 }
 
-export async function notifyAnnouncement(env: Pick<Env, "DB" | "APP_URL">, { orgId, title }: { orgId: string; title: string }, messageId: string): Promise<void> {
+export async function notifyAnnouncement(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, { orgId, title }: { orgId: string; title: string }, messageId: string): Promise<void> {
   const { results } = await env.DB.prepare("SELECT user_id FROM memberships WHERE org_id = ? AND status = 'active'").bind(orgId).all<{ user_id: string }>();
   // D1 limits how much one batch holds.
   for (let i = 0; i < results.length; i += 100) await notify(env, { messageId, orgId, kind: "announcement", title, path: `/organizations/${orgId}` }, results.slice(i, i + 100).map((r) => r.user_id));
@@ -90,7 +90,7 @@ export async function listAnnouncements(db: D1Database, orgId: string) {
 }
 
 export async function listNotifications(db: D1Database, userId: string) {
-  const [items, unread] = await db.batch([
+  const [items, unread, account] = await db.batch([
     db
       .prepare(
         // Someone who left an organization no longer sees its notices.
@@ -99,14 +99,18 @@ export async function listNotifications(db: D1Database, userId: string) {
       )
       .bind(userId),
     db.prepare("SELECT COUNT(*) AS n FROM notifications n JOIN memberships m ON m.org_id = n.org_id AND m.user_id = n.user_id AND m.status = 'active' WHERE n.user_id = ? AND n.read_at IS NULL").bind(userId),
+    db.prepare("SELECT id, title, body, read_at, created_at FROM account_notices WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").bind(userId),
   ]);
+  const about = (account?.results ?? []) as { id: string; title: string; body: string; read_at: number | null; created_at: number }[];
   type Item = { id: string; kind: NotificationKind; organizationName: string; title: string; path: string; read_at: number | null; created_at: number };
   return {
-    unread: (unread?.results[0] as { n: number } | undefined)?.n ?? 0,
+    unread: ((unread?.results[0] as { n: number } | undefined)?.n ?? 0) + about.filter((n) => n.read_at === null).length,
+    account: about.map(({ read_at, created_at, ...n }) => ({ ...n, read: read_at !== null, at: new Date(created_at).toISOString() })),
     items: ((items?.results ?? []) as Item[]).map(({ read_at, created_at, ...n }) => ({ ...n, read: read_at !== null, at: new Date(created_at).toISOString() })),
   };
 }
-export const markAllRead = (db: D1Database, userId: string) => db.prepare("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").bind(Date.now(), userId).run();
+export const markAllRead = (db: D1Database, userId: string) =>
+  db.batch(["notifications", "account_notices"].map((table) => db.prepare(`UPDATE ${table} SET read_at = ? WHERE user_id = ? AND read_at IS NULL`).bind(Date.now(), userId)));
 
 export async function getPreferences(db: D1Database, userId: string): Promise<Record<NotificationKind, boolean>> {
   const { results } = await db.prepare("SELECT kind FROM notification_opt_outs WHERE user_id = ?").bind(userId).all<{ kind: string }>();

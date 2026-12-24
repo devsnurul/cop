@@ -45,6 +45,8 @@
       }
     },
     "production": {
+      // Next to the database, which Cloudflare put in Tokyo.
+      "placement": { "region": "aws:ap-northeast-1" },
       "vars": { "APP_URL": "", "EMAIL_FROM": "", "GOOGLE_CLIENT_ID": "" },
       "secrets": { "required": ["AUTH_SECRET", "TOTP_ENCRYPTION_KEYS"] },
       "send_email": [{ "name": "EMAIL" }],
@@ -53,7 +55,7 @@
       "preview_urls": false,
       "triggers": { "crons": ["* * * * *", "0 20 * * *"] },
       "d1_databases": [
-        { "binding": "DB", "database_name": "cop-production", "database_id": "REPLACE_WITH_PRODUCTION_ID", "migrations_dir": "migrations" }
+        { "binding": "DB", "database_name": "cop-production", "database_id": "9ec135a6-ea1c-4ac9-bb81-ea18c1148ac5", "migrations_dir": "migrations" }
       ],
       "r2_buckets": [{ "binding": "DOCUMENTS", "bucket_name": "cop-documents-production" }],
       "queues": {

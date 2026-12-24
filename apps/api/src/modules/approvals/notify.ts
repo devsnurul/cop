@@ -10,7 +10,7 @@ type Payload = { orgId: string; requestId: string; overdue: boolean };
 export const notifyInsert = (db: D1Database, payload: Payload) => outboxInsert(db, APPROVAL_TOPIC, payload);
 
 /** Queue job. Tells everyone who can decide the current step, without details of the request. */
-export async function notifyApprovers(env: Pick<Env, "DB" | "APP_URL">, { orgId, requestId, overdue }: Payload, messageId: string): Promise<void> {
+export async function notifyApprovers(env: Pick<Env, "DB" | "APP_URL" | "EMAIL_FROM">, { orgId, requestId, overdue }: Payload, messageId: string): Promise<void> {
   const { DB: db } = env;
   const request = await db
     .prepare(

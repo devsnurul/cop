@@ -1,35 +1,22 @@
-// @ts-ignore: this file exists only after "opennextjs-cloudflare build"
-import next from "./.open-next/worker.js";
+type Fetcher = { fetch(request: Request): Promise<Response> };
 
-type WebEnv = { API: { fetch(request: Request): Promise<Response> } };
-type Handler = { fetch(request: Request, env: WebEnv, ctx: unknown): Promise<Response> };
-
-const contentSecurityPolicy = (nonce: string) =>
-  [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
-    `style-src 'self' 'nonce-${nonce}'`,
-    "img-src 'self' data:",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-  ].join("; ");
-
-const worker: Handler = {
-  // The API shares this hostname, so session cookies are first-party and no CORS is needed.
-  async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname.startsWith("/api/")) return env.API.fetch(request);
-
-    // Next.js reads the nonce from this request header and puts it on its own scripts.
-    const policy = contentSecurityPolicy(btoa(crypto.randomUUID()));
-    const headers = new Headers(request.headers);
-    headers.set("Content-Security-Policy", policy);
-    const response = await (next as Handler).fetch(new Request(request, { headers }), env, ctx);
-    const result = new Response(response.body, response);
-    result.headers.set("Content-Security-Policy", policy);
-    return result;
+/** Runs only for the paths in "run_worker_first" in wrangler.jsonc. Every other file is served without it. */
+const worker = {
+  fetch(request: Request, env: { API: Fetcher; ASSETS: Fetcher }): Promise<Response> {
+    const url = new URL(request.url);
+    // The API shares this hostname, so session cookies are first-party and no CORS is needed.
+    if (url.pathname.startsWith("/api/")) return env.API.fetch(request);
+    // Without "%24" the file server answers with a redirect first.
+    url.pathname = pageFile(url.pathname).replaceAll("$", "%24");
+    return env.ASSETS.fetch(new Request(url, request));
   },
 };
-
 export default worker;
+
+// Names that start with "__next" are files that Next.js loads when someone follows a link.
+const DETAILS = /^\/(funds|members|shareholders)\/(?!__next)[^/.]+/;
+/** The one built page that serves every organization, and every fund, member and shareholder in it. */
+export function pageFile(path: string): string {
+  const [, id = "", rest = ""] = /^\/organizations\/(?!__next)([^/.]+)(.*)$/.exec(path) ?? [];
+  return id ? `/organizations/_${rest.replace(DETAILS, "/$1/_")}` : path;
+}

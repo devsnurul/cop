@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { drizzle } from "drizzle-orm/d1";
 import { auditInsert, type AuditContext } from "../../platform/audit";
-import { emailInsert, sendEmail } from "../../platform/email";
+import { canEmail, emailInsert, sendEmail } from "../../platform/email";
 import { errorFields, log } from "../../platform/log";
 import * as schema from "../../platform/schema";
 import { hashPassword, verifyPassword } from "./password";
@@ -75,7 +75,7 @@ export function createAuth(env: Env, deps: Deps) {
     session: { expiresIn: 7 * DAY, updateAge: DAY, freshAge: 0 },
     verification: { storeIdentifier: "hashed" },
     emailAndPassword: {
-      enabled: true,
+      enabled: canEmail(env),
       autoSignIn: false,
       requireEmailVerification: true,
       minPasswordLength: 12,

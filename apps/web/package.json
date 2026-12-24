@@ -6,9 +6,7 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "typecheck": "next typegen && tsc",
-    "build": "next build",
-    "build:worker": "opennextjs-cloudflare build",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview"
+    "build": "next build && node scripts/finish-build.mjs"
   },
   "dependencies": {
     "@cop/contracts": "*",
@@ -26,7 +24,6 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "^1.21.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

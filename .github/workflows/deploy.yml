@@ -51,14 +51,17 @@ jobs:
       - name: Settings must be filled in
         env:
           EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: |
-          test -n "$APP_URL" && test -n "$EMAIL_FROM" || { echo "::error::Set the APP_URL and EMAIL_FROM variables for $TARGET."; exit 1; }
+          test -n "$APP_URL" || { echo "::error::Set the APP_URL variable for $TARGET."; exit 1; }
+          # Without EMAIL_FROM there are no passwords, so Google is the only way in.
+          test -n "$EMAIL_FROM$GOOGLE_CLIENT_ID" || { echo "::error::Set GOOGLE_CLIENT_ID or EMAIL_FROM for $TARGET, or nobody can sign in."; exit 1; }
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm run build:worker -w @cop/web
+      - run: npm run build -w @cop/web
       # The token is given only to the steps that need it, never to the install or build.
       - name: Record the restore point
         working-directory: apps/api
@@ -81,7 +84,7 @@ jobs:
         working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx opennextjs-cloudflare deploy --env "$TARGET"
+        run: npx wrangler deploy --env "$TARGET"
       - name: Check that it works
         run: |
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$APP_URL/api/v1/health"

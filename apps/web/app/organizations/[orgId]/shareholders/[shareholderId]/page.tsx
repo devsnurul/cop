@@ -1,16 +1,16 @@
 "use client";
 
 import { agreementInputSchema, createdSchema, doneSchema, shareholderDetailsSchema, type ShareholderDetails } from "@cop/contracts";
-import { useParams } from "next/navigation";
 import { z } from "zod";
 import { ActionButton, Disclosure, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { DocumentList, UploadDocument, useDocuments } from "@/components/documents";
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { Statement } from "@/components/statement";
 import { callApi } from "@/lib/api";
+import { useIds } from "@/lib/path";
 
 export default function Page() {
-  const { shareholderId } = useParams<{ shareholderId: string }>();
+  const { itemId: shareholderId } = useIds();
   const shareholder = useOrgQuery(`/shareholders/${shareholderId}`, shareholderDetailsSchema);
   return <Loaded query={shareholder}>{(data) => <Details shareholder={data} />}</Loaded>;
 }

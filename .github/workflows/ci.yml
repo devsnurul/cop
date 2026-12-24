@@ -17,7 +17,7 @@ jobs:
         include:
           - { name: Types and lint, run: npm run typecheck && npm run lint }
           - { name: Tests, run: npm test && npm run test:rules }
-          - { name: Build, run: npm run build -w @cop/api && npm run build:worker -w @cop/web }
+          - { name: Build, run: npm run build -w @cop/api && npm run build -w @cop/web }
           - name: Migrations match the schema
             run: |
               npm run db:check -w @cop/api

@@ -56,13 +56,13 @@ The paths suggested in the project brief are kept, but organization-owned ones a
 
 | Path | Operations |
 |---|---|
-| `/auth/*` | providers, register, verify email, login, logout, password forgot, reset, change and confirm, Google start, link, unlink and callback |
+| `/auth/*` | providers, register, verify email, login, logout, password forgot, reset, change and confirm, Google start, link, unlink and callback. `providers` says whether Google and email are available. Without email, the password and email change addresses answer 404. |
 | `/auth/mfa/*` | enroll, confirm, verify, recovery codes, disable, lost (ask for a reset), lost/stop |
 | `/auth/email-change/*` | request, confirm, cancel |
 | `/users/me` | profile (not email), sessions, linked identities |
 | `/organizations` | list mine, create |
 | `/membership-applications` | my applications: apply by short name, answer, withdraw |
-| `/notifications` | list, mark all as read, `preferences` (which ones are also emailed) |
+| `/notifications` | list (organizations, and `account` for security notices when the site has no email), mark all as read, `preferences` (which ones are also emailed) |
 | `/health` | service status |
 
 ### Under `/organizations/{orgId}`

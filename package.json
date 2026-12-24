@@ -15,7 +15,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
-    "test:rules": "node design-checks/ledger.test.mjs && node --test apps/api/scripts/order-backup.test.mjs",
+    "test:rules": "node design-checks/ledger.test.mjs && node --test apps/api/scripts/order-backup.test.mjs apps/web/scripts/site.test.mjs",
     "build": "npm run build --workspaces --if-present"
   },
   "devDependencies": {

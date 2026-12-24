@@ -45,7 +45,7 @@ This is the project's progress tracker. A box is ticked only when the work exist
 - [x] Session list and revocation
 - [x] Permission engine, roles, grants
 - [x] Audit events
-- [x] Nonce-based content security policy, before any page takes a password
+- [x] Strict content security policy, before any page takes a password
 
 - [x] Screens for all of these except roles, grants and support's 2FA resets, which come with the organization and platform screens
 - [ ] Google sign-in tried with a real Google account (tested against a simulated Google so far)
@@ -105,7 +105,11 @@ Built in this order, because each step depends on the one before.
 - [x] Speed with 50,000 entries in one fund: most requests under 0.6 s and the dashboard 1.2 s, on the development computer
 - [x] Backup, restore order and daily integrity check, tested locally
 - [x] Staging on Cloudflare: deployed, and the money flow, notifications, private files and ledger rules checked with sample data (2026-12-24)
-- [ ] On Cloudflare: restore, email delivery, alerts, deployment through GitHub
+- [x] Backup and restore on Cloudflare, with sample data (2026-12-24)
+- [x] Free trial: a site of plain files, Google-only sign-in, security notices in the app
+- [ ] Sign-in with a real Google account
+- [ ] Production deployment and v1.0.0
+- [ ] After the trial: email delivery, alerts, deployment through GitHub
 - [ ] Items in [SECURITY.md](SECURITY.md#8-before-real-money-is-used)
 
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
@@ -118,9 +122,8 @@ Built in this order, because each step depends on the one before.
 | Answers to Q1 and Q7 to Q10 | Phase 5 |
 | Node.js 22.19 or later on the development computer | Phase 2 |
 | GitHub repository | Phase 2 |
-| Cloudflare account on Workers Paid, and a domain | First staging deployment |
-| Google OAuth client | Phase 3, for testing with real accounts |
-| Email provider account | Phase 3, for real delivery |
+| Cloudflare on Workers Paid, and a domain | Before real money. The trial runs without them. |
+| Google OAuth client | v1.0.0. It is the only way to sign in during the trial. |
 | Accountant | Before Phase 5 is accepted |
 | Payment merchant account, one per organization | Phase 5g |
 | Legal advice | Before launch |

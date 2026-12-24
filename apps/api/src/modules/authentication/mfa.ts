@@ -57,7 +57,7 @@ async function countAttempt(env: Env, ctx: AuditContext, session: CurrentSession
       emailInsert(env.DB, {
         to: session.email,
         subject: "2FA was locked on your account",
-        text: "Someone who is signed in to your account entered several wrong 2FA codes, so 2FA is locked for a while. If this was not you, change your password now.",
+        text: "Someone who is signed in to your account entered several wrong 2FA codes, so 2FA is locked for a while. If this was not you, secure the account you sign in with and sign out your other devices.",
       }),
     ]);
   }
@@ -149,7 +149,7 @@ async function consumeRecoveryCode(env: Env, ctx: AuditContext, session: Current
     emailInsert(env.DB, {
       to: session.email,
       subject: "A recovery code was used",
-      text: "Someone used one of your 2FA recovery codes. If this was not you, change your password now.",
+      text: "Someone used one of your 2FA recovery codes. If this was not you, secure the account you sign in with and sign out your other devices.",
     }),
   ]);
   return true;
@@ -168,7 +168,7 @@ export async function replaceRecoveryCodes(env: Env, ctx: AuditContext, session:
     emailInsert(env.DB, {
       to: session.email,
       subject: "New recovery codes were created",
-      text: "Your old 2FA recovery codes no longer work. If this was not you, change your password now.",
+      text: "Your old 2FA recovery codes no longer work. If this was not you, secure the account you sign in with and sign out your other devices.",
     }),
   ]);
   return codes;
@@ -183,7 +183,7 @@ export async function disableMfa(env: Env, ctx: AuditContext, session: CurrentSe
     emailInsert(env.DB, {
       to: session.email,
       subject: "2FA is off",
-      text: "Two-factor authentication was turned off for your account. If this was not you, change your password now.",
+      text: "Two-factor authentication was turned off for your account. If this was not you, secure the account you sign in with and sign out your other devices.",
     }),
   ]);
 }

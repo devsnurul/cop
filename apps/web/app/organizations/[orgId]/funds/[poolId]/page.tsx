@@ -1,7 +1,6 @@
 "use client";
 
 import { commitmentSchema, createdSchema, formatUnits, fundDetailsSchema, type Fund } from "@cop/contracts";
-import { useParams } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 import { ActionButton, Disclosure, Loaded, Section } from "@/components/app-ui";
@@ -12,11 +11,12 @@ import { useOrganization, useOrgQuery } from "@/components/organization";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { callApi } from "@/lib/api";
 import { formatDay, todayIn } from "@/lib/dates";
+import { useIds } from "@/lib/path";
 
 const reason = z.string().trim().min(3, "Give a reason.");
 
 export default function Page() {
-  const { poolId } = useParams<{ poolId: string }>();
+  const { itemId: poolId } = useIds();
   const fund = useOrgQuery(`/funds/${poolId}`, fundDetailsSchema);
   return (
     <Loaded query={fund}>

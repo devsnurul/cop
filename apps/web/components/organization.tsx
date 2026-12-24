@@ -3,13 +3,14 @@
 import { organizationDetailsSchema, ruleSchema, type OrganizationDetails, type Permission } from "@cop/contracts";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, use, type ReactNode } from "react";
 import { z, type ZodType } from "zod";
 import { Failure } from "@/components/app-ui";
 import { useMe } from "@/components/signed-in";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callApi, codeOf } from "@/lib/api";
+import { useIds } from "@/lib/path";
 
 type Current = {
   organization: OrganizationDetails;
@@ -56,7 +57,7 @@ const PAGES: { path: string; label: string; needs: Permission | null }[] = [
 ];
 
 export function OrganizationFrame({ children }: { children: ReactNode }) {
-  const { orgId } = useParams<{ orgId: string }>();
+  const { orgId } = useIds();
   const pathname = usePathname();
   const me = useMe();
   const base = `/organizations/${orgId}`;
@@ -93,6 +94,7 @@ export function OrganizationFrame({ children }: { children: ReactNode }) {
             <Link
               key={page.path}
               href={base + page.path}
+              prefetch={false} // Every page has all these links, and the free plan counts each request.
               aria-current={current ? "page" : undefined}
               className={`-mb-px border-b-2 pb-2 ${current ? "border-primary font-medium" : "text-muted-foreground hover:text-foreground border-transparent"}`}
             >

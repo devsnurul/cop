@@ -1,9 +1,10 @@
 "use client";
 
-import { changePasswordSchema, doneSchema, emailSchema, providersSchema, redirectSchema, sessionListSchema, type Me } from "@cop/contracts";
+import { changePasswordSchema, doneSchema, emailSchema, redirectSchema, sessionListSchema, type Me } from "@cop/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Failure, Section } from "@/components/app-ui";
+import { useProviders } from "@/components/google-button";
 import { SignedIn } from "@/components/signed-in";
 import { SimpleForm } from "@/components/simple-form";
 import { useStepUp } from "@/components/step-up";
@@ -17,6 +18,7 @@ export default function Page() {
 }
 
 function Settings({ me }: { me: Me }) {
+  const canEmail = useProviders().data?.email;
   return (
     <>
       <Section title="Two-factor authentication">
@@ -24,10 +26,10 @@ function Settings({ me }: { me: Me }) {
       </Section>
       <Section title="Sign-in methods">
         <Google linked={me.signInMethods.includes("google")} canRemove={me.signInMethods.length > 1} />
-        {me.signInMethods.includes("password") ? <ChangePassword /> : <p>To add a password, sign out and use &quot;Forgot password&quot;.</p>}
+        {canEmail && (me.signInMethods.includes("password") ? <ChangePassword /> : <p>To add a password, sign out and use &quot;Forgot password&quot;.</p>)}
       </Section>
       <Section title="Email">
-        <ChangeEmail me={me} />
+        {canEmail ? <ChangeEmail me={me} /> : <p>Your email is {me.email}. It comes from your Google account and can&apos;t be changed here.</p>}
       </Section>
       <Section title="Where you are signed in">
         <Sessions />
@@ -63,7 +65,7 @@ function ChangePassword() {
 function Google({ linked, canRemove }: { linked: boolean; canRemove: boolean }) {
   const stepUp = useStepUp();
   const queries = useQueryClient();
-  const providers = useQuery({ queryKey: ["providers"], queryFn: () => callApi("GET", "/auth/providers", providersSchema) });
+  const providers = useProviders();
   const link = useMutation({
     mutationFn: () => stepUp(() => callApi("POST", "/auth/google/link", redirectSchema)),
     onSuccess: ({ url }) => window.location.assign(url),

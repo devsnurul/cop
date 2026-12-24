@@ -8,7 +8,7 @@ Status: approved and built, except online payments (section on payment providers
 Browser, and later the mobile app
         │  https://app.example.com
         ▼
-  Web Worker                 Next.js (OpenNext), screens only
+  Web Worker                 plain files built with Next.js, screens only
         │  /api/* over a private service binding
         ▼
   API Worker                 Hono + TypeScript, all business rules
@@ -19,7 +19,7 @@ Browser, and later the mobile app
         └◄── Cron            deadlines, outbox, checks, backups
 ```
 
-There are two Workers on one hostname. The web Worker answers every request and passes `/api/*` to the API Worker over a service binding, a private link inside Cloudflare. The API has no public address of its own, and no domain is needed to start. The web app has no database access and no business rules. It calls the same API the mobile app will use. Sharing a hostname means session cookies are first-party and browsers need no cross-origin setup.
+There are two Workers on one hostname. The website is plain files, so most pages need no code to run. The web Worker passes `/api/*` to the API Worker over a service binding, a private link inside Cloudflare, and serves one built page for every organization. See [ADR-0008](ADR/0008-static-site-and-free-trial.md). The API has no public address of its own, and no domain is needed to start. The web app has no database access and no business rules. It calls the same API the mobile app will use. Sharing a hostname means session cookies are first-party and browsers need no cross-origin setup.
 
 ## 2. Repository layout
 
@@ -125,7 +125,7 @@ Checked on 2026-12-23. Exact versions will be locked in Phase 2.
 | Package | Version | Note |
 |---|---|---|
 | Node.js | 22.19 or later | Required by Wrangler and Hono |
-| Next.js | 16.5.3 | Within the range supported by the OpenNext adapter 1.21.2 |
+| Next.js | 16.5.3 | Used to build plain files. No page server runs. |
 | Hono | 5.0.5 | |
 | Drizzle ORM | 0.45.4 | |
 | Better Auth | 1.7.31 | See [ADR-0004](ADR/0004-authentication.md) |
@@ -140,6 +140,6 @@ Checked on 2026-12-23. Exact versions will be locked in Phase 2.
 | D1 handles writes for all organizations in one database | Short batches, reports outside peak paths, load test in Phase 7, PostgreSQL as the exit |
 | 10 GB database limit | Alert at 5 GB |
 | A restore affects every organization | Correct mistakes with reversals. Restore only for disasters. |
-| Free plan is too small | Plan for Workers Paid. See [DEPLOYMENT.md](DEPLOYMENT.md#5-costs). |
+| The free plan may stop requests that need too much CPU time | Use it for a trial only, and Workers Paid before real money. See [DEPLOYMENT.md](DEPLOYMENT.md#5-costs). |
 | Legal status of pooled money | Legal advice before launch (SRS Q5) |
 | Scope is very large | Strict phases. Each must meet its criteria before the next. |
