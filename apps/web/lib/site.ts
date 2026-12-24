@@ -5,7 +5,7 @@ export const SITE_URL = (process.env.SITE_URL || "https://jointventure.space").r
 export const IS_STAGING = SITE_URL.includes("staging");
 export const SITE_NAME = "Joint Venture";
 export const SOURCE_URL = "https://github.com/devsnurul/cop";
-export const DESCRIPTION = "Shared records for investment groups in Bangladesh: who paid in, where the money is invested, and what each person gets back.";
+export const DESCRIPTION = "Shared records for investment groups, sports clubs and associations in Bangladesh: who belongs, who paid, and where the money went.";
 
 export const OPEN_GRAPH = { type: "website", siteName: SITE_NAME, locale: "en_GB" } as const;
 

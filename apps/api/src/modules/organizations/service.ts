@@ -1,4 +1,5 @@
-import type { MyOrganization, OrganizationDetails } from "@cop/contracts";
+import { DEFAULT_FEATURES, type createOrganizationSchema, type MyOrganization, type OrganizationDetails, type OrganizationKind, type updateOrganizationSchema } from "@cop/contracts";
+import type { z } from "zod";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { AppError } from "../../platform/errors";
 import type { Access } from "../authorization/access";
@@ -8,13 +9,16 @@ import { builtInRoleInserts } from "../authorization/service";
 export async function createOrganization(
   db: D1Database,
   ctx: AuditContext,
-  input: { name: string; slug: string; ownerId: string; timezone?: string },
+  input: { name: string; slug: string; ownerId: string; timezone?: string; kind?: OrganizationKind },
 ): Promise<{ orgId: string; membershipId: string }> {
   const orgId = crypto.randomUUID();
   const membershipId = crypto.randomUUID();
   const now = Date.now();
+  const kind = input.kind ?? "investment";
   await db.batch([
-    db.prepare("INSERT INTO organizations (id, name, slug, timezone, created_at) VALUES (?, ?, ?, ?, ?)").bind(orgId, input.name, input.slug, input.timezone ?? "Asia/Dhaka", now),
+    db
+      .prepare("INSERT INTO organizations (id, name, slug, timezone, kind, features_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(orgId, input.name, input.slug, input.timezone ?? "Asia/Dhaka", kind, JSON.stringify(DEFAULT_FEATURES[kind]), now),
     ...builtInRoleInserts(db, orgId),
     db
       .prepare("INSERT INTO memberships (org_id, id, user_id, status, joined_at) VALUES (?, ?, ?, 'active', ?)")
@@ -30,7 +34,7 @@ export async function createOrganization(
 // shortcut: a fixed limit against mass creation. Raise it when someone really needs more.
 const MAX_OWNED = 10;
 
-export async function openOrganization(db: D1Database, ctx: AuditContext, input: { name: string; slug: string; timezone: string; ownerId: string }) {
+export async function openOrganization(db: D1Database, ctx: AuditContext, input: z.output<typeof createOrganizationSchema> & { ownerId: string }) {
   const [owned, taken] = await Promise.all([
     db
       .prepare(
@@ -49,7 +53,7 @@ export async function openOrganization(db: D1Database, ctx: AuditContext, input:
 export async function listMine(db: D1Database, userId: string): Promise<MyOrganization[]> {
   const { results } = await db
     .prepare(
-      `SELECT o.id, o.name, o.slug, o.status FROM memberships m JOIN organizations o ON o.id = m.org_id
+      `SELECT o.id, o.name, o.slug, o.status, o.kind FROM memberships m JOIN organizations o ON o.id = m.org_id
        WHERE m.user_id = ? AND m.status = 'active' ORDER BY o.name`,
     )
     .bind(userId)
@@ -59,21 +63,21 @@ export async function listMine(db: D1Database, userId: string): Promise<MyOrgani
 
 export async function getOrganization(db: D1Database, access: Access): Promise<OrganizationDetails> {
   const row = await db
-    .prepare("SELECT id, name, slug, timezone, require_mfa FROM organizations WHERE id = ?")
+    .prepare("SELECT id, name, slug, timezone, kind, features_json, require_mfa FROM organizations WHERE id = ?")
     .bind(access.orgId)
-    .first<{ id: string; name: string; slug: string; timezone: string; require_mfa: number }>();
+    .first<Pick<OrganizationDetails, "id" | "name" | "slug" | "timezone" | "kind"> & { features_json: string; require_mfa: number }>();
   if (!row) throw new AppError(404, "NOT_FOUND", "Not found.");
-  const { require_mfa, ...rest } = row;
-  return { ...rest, requireMfa: require_mfa === 1, myMembershipId: access.membershipId };
+  const { require_mfa, features_json, ...rest } = row;
+  return { ...rest, features: JSON.parse(features_json) as OrganizationDetails["features"], requireMfa: require_mfa === 1, myMembershipId: access.membershipId };
 }
 
-export async function updateOrganization(db: D1Database, ctx: AuditContext, access: Access, input: { name: string; timezone: string }) {
+export async function updateOrganization(db: D1Database, ctx: AuditContext, access: Access, input: z.output<typeof updateOrganizationSchema>) {
   const before = await getOrganization(db, access);
   await db.batch([
-    db.prepare("UPDATE organizations SET name = ?, timezone = ? WHERE id = ?").bind(input.name, input.timezone, access.orgId),
+    db.prepare("UPDATE organizations SET name = ?, timezone = ?, kind = ?, features_json = ? WHERE id = ?").bind(input.name, input.timezone, input.kind, JSON.stringify(input.features), access.orgId),
     auditInsert(db, ctx, {
       action: "organization.updated", actorId: access.userId, orgId: access.orgId, resourceType: "organization", resourceId: access.orgId,
-      metadata: { before: { name: before.name, timezone: before.timezone }, after: input },
+      metadata: { before: { name: before.name, timezone: before.timezone, kind: before.kind, features: before.features }, after: input },
     }),
   ]);
 }

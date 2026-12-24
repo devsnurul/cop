@@ -1,7 +1,17 @@
-import type { Permission } from "@cop/contracts";
-import { Activity, ArrowLeftRight, BookOpen, Building2, FolderClosed, ChartPie, CircleCheckBig, FileText, HandCoins, KeyRound, Layers, LayoutDashboard, Megaphone, PiggyBank, RotateCcwKey, ScrollText, Settings, ShieldCheck, Sprout, UserRound, UsersRound, Wallet, type LucideIcon } from "lucide-react";
+import type { Feature, Permission } from "@cop/contracts";
+import { Activity, ArrowLeftRight, BookOpen, Building2, CalendarDays, Coins, Contact, FolderClosed, ChartPie, CircleCheckBig, FileText, HandCoins, KeyRound, Layers, LayoutDashboard, Megaphone, PiggyBank, ReceiptText, RotateCcwKey, ScrollText, Settings, ShieldCheck, Shirt, Sprout, UserRound, UserStar, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 
-export type OrgPage = { path: string; label: string; about: string; needs: Permission | null; icon: LucideIcon; /** What one item is called on its own page. */ item?: string };
+export type OrgPage = { path: string; label: string; about: string; needs: Permission | null; icon: LucideIcon; /** What one item is called on its own page. */ item?: string;
+  /** Hidden when the organization has this turned off. */
+  feature?: Feature;
+  /** Only for people whose permission covers the whole organization, not just their own records. */
+  whole?: true;
+  /** Other words where there is also a member register. */
+  register?: Words;
+  /** Other words for someone who sees only their own records. */
+  own?: Words;
+};
+type Words = { label: string; about: string };
 
 /** The pages of an organization, in the order of the sidebar. */
 export const ORG_PAGES: { group: string | null; pages: OrgPage[] }[] = [
@@ -13,12 +23,22 @@ export const ORG_PAGES: { group: string | null; pages: OrgPage[] }[] = [
     ],
   },
   {
+    group: "Club",
+    pages: [
+      { path: "/events", label: "Events", about: "Practices, matches, meetings and other dates.", needs: "event.read", icon: CalendarDays, item: "Event", feature: "events" },
+      { path: "/teams", label: "Teams", about: "Who plays where, and how the season goes.", needs: "team.read", icon: Shirt, item: "Team", feature: "teams" },
+      { path: "/committee", label: "Committee", about: "Who holds which post, now and before.", needs: "committee.read", icon: UserStar, feature: "committee" },
+    ],
+  },
+  {
     group: "Money",
     pages: [
-      { path: "/funds", label: "Funds", about: "Money that several people pool together.", needs: "fund.read", icon: PiggyBank, item: "Fund" },
-      { path: "/investments", label: "Investments", about: "What the money is invested in, and what it is worth.", needs: "investment.read", icon: Sprout },
-      { path: "/payments", label: "Payments", about: "Money received from shareholders and paid out to them.", needs: "contribution.read", icon: Wallet },
-      { path: "/distributions", label: "Profit sharing", about: "Realized profit, divided between the holders.", needs: "distribution.read", icon: HandCoins },
+      { path: "/fees", label: "Fees", about: "What members owe, and what they paid.", needs: "club_money.read", icon: ReceiptText, feature: "people", own: { label: "My fees", about: "What you owe, and what you paid." } },
+      { path: "/club-money", label: "Club money", about: "Everything that came in and went out.", needs: "club_money.read", icon: Coins, feature: "people", whole: true },
+      { path: "/funds", label: "Funds", about: "Money that several people pool together.", needs: "fund.read", icon: PiggyBank, item: "Fund", feature: "investing" },
+      { path: "/investments", label: "Investments", about: "What the money is invested in, and what it is worth.", needs: "investment.read", icon: Sprout, feature: "investing" },
+      { path: "/payments", label: "Payments", about: "Money received from shareholders and paid out to them.", needs: "contribution.read", icon: Wallet, feature: "investing" },
+      { path: "/distributions", label: "Profit sharing", about: "Realized profit, divided between the holders.", needs: "distribution.read", icon: HandCoins, feature: "investing" },
     ],
   },
   {
@@ -32,9 +52,10 @@ export const ORG_PAGES: { group: string | null; pages: OrgPage[] }[] = [
   {
     group: "People",
     pages: [
-      { path: "/members", label: "Members", about: "People who can sign in here, and people who applied.", needs: "member.read", icon: UsersRound, item: "Member" },
-      { path: "/shareholders", label: "Shareholders", about: "People who can hold units or shares.", needs: "shareholder.read", icon: UserRound, item: "Shareholder" },
-      { path: "/ownership", label: "Ownership", about: "Shares in the organization itself.", needs: "ownership.read", icon: ChartPie },
+      { path: "/people", label: "Member register", about: "Everyone who belongs here, with or without an account.", needs: "person.read", icon: Contact, item: "Person", feature: "people", own: { label: "My record", about: "What is on record about you." } },
+      { path: "/members", label: "Members", about: "People who can sign in here, and people who applied.", needs: "member.read", icon: UsersRound, item: "Member", register: { label: "Sign-in access", about: "People with an account who can sign in here, and people who applied." } },
+      { path: "/shareholders", label: "Shareholders", about: "People who can hold units or shares.", needs: "shareholder.read", icon: UserRound, item: "Shareholder", feature: "investing" },
+      { path: "/ownership", label: "Ownership", about: "Shares in the organization itself.", needs: "ownership.read", icon: ChartPie, feature: "investing" },
       { path: "/roles", label: "Roles", about: "What each role allows.", needs: "role.read", icon: KeyRound },
     ],
   },
@@ -47,6 +68,16 @@ export const ORG_PAGES: { group: string | null; pages: OrgPage[] }[] = [
     ],
   },
 ];
+
+type Access = { features: readonly Feature[]; can: (permission: Permission) => boolean; canAll: (permission: Permission) => boolean };
+/** Only decides what to show. The API checks every request itself. */
+export const isAllowed = ({ needs, whole }: OrgPage, { can, canAll }: Access) => needs === null || (whole ? canAll(needs) : can(needs));
+/** Every page, with the words that fit this organization and this person. */
+export const orgPages = ({ features, canAll }: Access) =>
+  ORG_PAGES.map((g) => ({ ...g, pages: g.pages.map((p) => ({ ...p, ...(features.includes("people") ? p.register : {}), ...(p.needs && !canAll(p.needs) ? p.own : {}) })) }));
+/** The pages in the sidebar and the quick search. */
+export const shownPages = (access: Access) =>
+  orgPages(access).map((g) => ({ ...g, pages: g.pages.filter((p) => isAllowed(p, access) && (!p.feature || access.features.includes(p.feature))) })).filter((g) => g.pages.length > 0);
 
 /** The pages of the super admin panel, under /platform. */
 export const PLATFORM_PAGES: { group: string | null; pages: OrgPage[] }[] = [

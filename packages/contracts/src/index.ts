@@ -32,6 +32,8 @@ export const healthResponseSchema = z.object({
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export * from "./capital";
+export * from "./clubs";
+export * from "./dates";
 export * from "./reports";
 export * from "./csv";
 export * from "./platform";

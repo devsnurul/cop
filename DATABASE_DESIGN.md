@@ -43,7 +43,7 @@ Status: proposed (Phase 1). Once implemented, the Drizzle schema and its migrati
 
 | Table | Main columns |
 |---|---|
-| `organizations` | name, slug, legal_type, status, base_currency, timezone, fiscal_year_start, require_mfa (off by default), plan_key (`free` by default) |
+| `organizations` | name, slug, legal_type, status, base_currency, timezone, fiscal_year_start, require_mfa (off by default), plan_key (`free` by default), kind, features_json (which pages it shows, never a permission) |
 | `plans` | key, name, max_members, max_funds, max_storage_bytes, active, price (poisha, may be null). Never deleted. |
 | `invitations` (org) | token_hash (unique), role_id, max_uses, uses, expires_at, revoked_at, created_by |
 | `api_keys` (org) | user_id, name, key_hash (unique), prefix, scope (`read`/`draft`), expires_at, last_used_at, refused_at, revoked_at. The two use times change at most once a minute. |
@@ -118,6 +118,25 @@ Receivables, payables, expenses and income are journal entries on mapped account
 | `distributions` (org) | target_type (`pool`/`share_class`), target_id, record_date, pay_on, declared, status |
 | `distribution_lines` (org) | distribution_id, shareholder_id, quantity, gross, withholding. The net is worked out. |
 
+### Clubs and associations
+
+See [ADR-0012](ADR/0012-clubs-on-the-same-platform.md). Migration `0015_clubs.sql`.
+
+| Table | Main columns |
+|---|---|
+| `people` (org) | member_no (unique), name, category, status, joined_on, left_on, phone, email, born_on, contact, membership_id (unique, may be null). Never deleted, 1,000 at most. |
+| `fee_plans` (org) | name (unique), amount, period, active |
+| `dues` (org) | plan_id, person_id, period_start, due_on, amount, owed; one per plan, person and period |
+| `due_waivers`* (org) | due_id, amount, request_id, reason; one per fee |
+| `club_money`* (org) | kind (`fees`/`income`/`spending`), account_id, person_id (fees only), event_id, amount, date, method, reference, description |
+| `due_payments`* (org) | money_id, due_id, amount |
+| `club_money_reversals`* (org) | money_id, request_id, date, reason; one per record |
+| `teams`, `team_players` (org) | name, sport, season, active; person_id, position, shirt_no, captain |
+| `events`, `event_people` (org) | title, kind, starts_at, ends_at, team_id, match_json, scores, cancelled_at; person_id, reply, attended |
+| `committee_posts` (org) | title, person_id, starts_on, ends_on |
+
+`dues.owed` is the only calculated amount that is stored. Without it, every list of unpaid fees would read all old paid ones. Only triggers change it, any other value is refused, and the daily check compares it with the payments and waivers.
+
 ### Approvals
 
 | Table | Main columns |
@@ -166,6 +185,7 @@ The SQL is in [design-checks/ledger.sql](design-checks/ledger.sql), and [design-
 | Holdings | Append-only, never negative, never backdated into settled history |
 | Distributions | One pending per target. Content is locked after submission. Holdings are frozen while one is pending. |
 | Approvals | The creator can never decide, directly or through delegation. Each person counts once per request, across all steps. |
+| Club fees and money | Append-only. A payment covers fees of one person only, never more than is owed. A payment reference is used once, unless the first record was reversed. A reversal happens once, and what it paid is owed again. |
 | Plan limits | Adding or reactivating a member, adding a fund and saving a file version fail once the organization's plan is full. Two requests at the same moment cannot both take the last place. An unknown plan allows nothing. |
 
 Every entry balances **per pool** as well as in total, so each pool has its own correct balance sheet. Moving value between pools needs explicit due-to and due-from lines.
@@ -177,7 +197,7 @@ Two SQLite behaviors shaped these triggers:
 
 The other append-only tables use the same pattern: no `UPDATE`, no `DELETE`, and no insert over an existing key.
 
-**Limit of this protection:** someone with Cloudflare account access to D1 can drop a trigger. Restricting that access and exporting audit events outside the database are the controls for that case (see [SECURITY.md](SECURITY.md)).
+**Limit of this protection:** someone with Cloudflare account access to D1 can drop a trigger, or replace a club fee or person that has no payments yet through the hidden `rowid`. The app never uses `OR REPLACE`. Restricting that access and exporting audit events outside the database are the controls for that case (see [SECURITY.md](SECURITY.md)).
 
 ## 4. Transactions and concurrency
 

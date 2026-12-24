@@ -2,6 +2,7 @@ import { createApp } from "./app";
 import { APPROVAL_TOPIC, notifyApprovers, remindOverdue } from "./modules/approvals/notify";
 import { applyDueEmailChanges } from "./modules/authentication/email-change";
 import { applyDueRecoveries } from "./modules/authentication/recovery";
+import { EVENT_TOPIC, notifyEvent } from "./modules/events/notify";
 import { ANNOUNCEMENT_TOPIC, DECIDED_TOPIC, notifyAnnouncement, notifyDecided } from "./modules/notifications/service";
 import { cleanUp } from "./platform/cleanup";
 import { deliverNotice, EMAIL_TOPIC, type Email } from "./platform/email";
@@ -18,6 +19,7 @@ const handlers = (env: Env): OutboxHandlers => ({
   [APPROVAL_TOPIC]: (payload, id) => notifyApprovers(env, payload as Parameters<typeof notifyApprovers>[1], id),
   [DECIDED_TOPIC]: (payload, id) => notifyDecided(env, payload as Parameters<typeof notifyDecided>[1], id),
   [ANNOUNCEMENT_TOPIC]: (payload, id) => notifyAnnouncement(env, payload as Parameters<typeof notifyAnnouncement>[1], id),
+  [EVENT_TOPIC]: (payload, id) => notifyEvent(env, payload as Parameters<typeof notifyEvent>[1], id),
 });
 
 export default {

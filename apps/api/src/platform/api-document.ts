@@ -45,6 +45,9 @@ const TAGS: [prefix: RegExp, tag: string][] = [
   [/\/(accounting)/, "Accounting"],
   [/\/(reports|analytics|audit-logs)/, "Reports"],
   [/\/(notifications|announcements)/, "Notifications"],
+  [/\/(people|committee)/, "Member register and committee"],
+  [/\/(fee-plans|dues|club-money)/, "Club fees and money"],
+  [/\/(events|teams)/, "Events and teams"],
   [/^\/organizations(\/\{orgId\})?$/, "Organizations"],
   [/./, "Funds and investments"],
 ];
@@ -55,7 +58,7 @@ type Operation = { requestBody?: { content?: Record<string, { example?: unknown 
 
 /** Adds what the route definitions do not say: who may call each operation, its group, and examples. */
 export function describeApi(app: OpenAPIHono<AppEnv>, url: string) {
-  const document = app.getOpenAPI31Document({ openapi: "3.1.0", info: { title: "Joint Venture API", version: "1.1.0", description: DESCRIPTION }, servers: [{ url }] });
+  const document = app.getOpenAPI31Document({ openapi: "3.1.0", info: { title: "Joint Venture API", version: "1.2.0", description: DESCRIPTION }, servers: [{ url }] });
   for (const [path, methods] of Object.entries(document.paths ?? {})) {
     const short = path.replace(PREFIX, "");
     for (const [method, value] of Object.entries(methods)) {

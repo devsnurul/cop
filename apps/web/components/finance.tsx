@@ -33,6 +33,7 @@ export const methodName = (method: (typeof PAYMENT_METHODS)[number]) => METHOD_N
 export const SOURCES: Record<string, string> = {
   manual: "By hand", reversal: "Reversal", contribution: "Contributions", unit_issue: "Units issued", unit_transfer: "Units transferred", withdrawal: "Withdrawals", capital_return: "Capital returned",
   distribution: "Profit distributed", payout: "Paid to shareholders", expense: "Expenses", investment_funding: "Money invested", investment_income: "Investment income", investment_sale: "Investments sold", investment_valuation: "Valuations",
+  club_money: "Club money", club_money_reversal: "Club money reversed",
 };
 
 export const Choose = { value: "", label: "Choose…" };

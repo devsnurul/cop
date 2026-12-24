@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { split as apiSplit } from "../../api/src/modules/capital/split.ts";
+import { localIn, toUtc } from "../../../packages/contracts/src/dates.ts";
 import { split, withheld } from "../components/split.ts";
 import { TO_HTTPS } from "../lib/to-https.ts";
 import worker, { pageFile } from "../worker.ts";
@@ -11,6 +12,7 @@ test("one built page serves every organization and item", () => {
   const cases = {
     "/organizations/0a1b": "/organizations/_", "/organizations/0a1b/funds": "/organizations/_/funds", "/organizations/0a1b/funds/9f": "/organizations/_/funds/_",
     "/organizations/0a1b/members/9f.txt": "/organizations/_/members/_.txt", "/organizations/0a1b.txt": "/organizations/_.txt",
+    "/organizations/0a1b/people/9f": "/organizations/_/people/_", "/organizations/0a1b/events/9f": "/organizations/_/events/_", "/organizations/0a1b/teams/9f.txt": "/organizations/_/teams/_.txt",
     "/organizations/0a1b/funds/__next._tree.txt": "/organizations/_/funds/__next._tree.txt", "/organizations/__next._tree.txt": "/organizations/__next._tree.txt",
     "/login": "/login",
   };
@@ -30,6 +32,14 @@ test("a missing file is the page for that, without the headers of the address th
   const ASSETS = { fetch: ({ url }) => Promise.resolve(new URL(url).pathname === "/404" ? new Response("not found page", { headers: { "Cache-Control": "max-age=0" } }) : new Response(null, { status: 404, headers: { "Cache-Control": "immutable" } })) };
   const reply = await worker.fetch(new Request("https://a.example/_next/static/chunks/gone.js"), { ASSETS });
   assert.deepEqual([reply.status, reply.headers.get("cache-control"), await reply.text()], [404, "max-age=0", "not found page"]);
+});
+
+test("a time typed in the organization's timezone is sent as UTC, also when the clocks change", () => {
+  const cases = [["2026-12-24T18:30", "Asia/Dhaka", "2026-12-24T12:30:00.000Z"], ["2026-12-24T03:00", "Asia/Dhaka", "2026-12-23T21:00:00.000Z"], ["2026-03-29T03:30", "Europe/Berlin", "2026-03-29T01:30:00.000Z"], ["2026-03-29T01:30", "Europe/Berlin", "2026-03-29T00:30:00.000Z"], ["2026-03-08T12:00", "America/New_York", "2026-03-08T16:00:00.000Z"]];
+  for (const [local, zone, utc] of cases) {
+    assert.equal(toUtc(local, zone), utc);
+    assert.equal(localIn(utc, zone), local);
+  }
 });
 
 test("files have the names the browser asks for", () => {

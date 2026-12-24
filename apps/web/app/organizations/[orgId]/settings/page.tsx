@@ -1,17 +1,20 @@
 "use client";
 
-import { announcementListSchema, announcementSchema, createdSchema, doneSchema, updateOrganizationSchema } from "@cop/contracts";
+import { announcementListSchema, announcementSchema, createdSchema, doneSchema, FEATURES, ORGANIZATION_KINDS, updateOrganizationSchema } from "@cop/contracts";
 import { z } from "zod";
 import { ApiAccess } from "@/components/api-access";
 import { ActionButton, formatDate, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { CopyButton } from "@/components/copy-button";
 import { Ask } from "@/components/finance";
 import { useOrganization, useOrgQuery } from "@/components/organization";
+import { FEATURE_INFO, KINDS } from "@/components/organization-kind";
 import { PanelButton } from "@/components/panel";
 import { Tabs } from "@/components/tabs";
 import { Badge } from "@/components/ui/badge";
 import { callApi } from "@/lib/api";
 
+const detailsForm = updateOrganizationSchema.pick({ name: true, timezone: true });
+const kindForm = z.object({ kind: z.enum(ORGANIZATION_KINDS) });
 const daysForm = z.object({ days: z.string().regex(/^[1-9]\d{0,2}$/, "Enter 1 to 366 days.") });
 const zones = (current: string) => [...new Set([current, ...Intl.supportedValuesOf("timeZone")])].sort().map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
 
@@ -36,22 +39,56 @@ function General() {
       <Section title="Name and timezone">
         {can("organization.update") ? (
           <SaveForm
-            schema={updateOrganizationSchema}
+            schema={detailsForm}
             submitLabel="Save"
             done="Saved."
             fields={[
               { name: "name", label: "Name", value: organization.name },
               { name: "timezone", label: "Timezone", value: organization.timezone, options: zones(organization.timezone), hint: "It decides which day a payment belongs to." },
             ]}
-            onSubmit={(values) => callApi("PUT", `/organizations/${organization.id}`, doneSchema, values)}
+            onSubmit={(values) => callApi("PUT", `/organizations/${organization.id}`, doneSchema, { kind: organization.kind, features: organization.features, ...values })}
           />
         ) : (
           <p className="text-sm">{organization.name}, {organization.timezone.replaceAll("_", " ")}. You need permission to change this.</p>
         )}
       </Section>
+      <KindAndFeatures />
       <Section title="Short name" about="People use it to apply. It can't be changed.">
         <p className="text-lg font-semibold">{organization.slug}</p>
         <CopyButton text={organization.slug} label="Copy" />
+      </Section>
+    </>
+  );
+}
+
+function KindAndFeatures() {
+  const { organization, can } = useOrganization();
+  const { id, name, timezone, kind, features } = organization;
+  const change = can("organization.update");
+  const save = (part: Partial<Pick<typeof organization, "kind" | "features">>) => callApi("PUT", `/organizations/${id}`, doneSchema, { name, timezone, kind, features, ...part });
+  return (
+    <>
+      <Section title="Type">
+        {change ? (
+          <SaveForm schema={kindForm} submitLabel="Save type" done="Saved. Your pages stay as they are." fields={[{ name: "kind", label: "What is it?", value: kind, options: KINDS }]} onSubmit={save} />
+        ) : <p className="text-sm">{KINDS.find((k) => k.value === kind)?.label}</p>}
+      </Section>
+      <Section title="Features" about="Turning one off only hides its pages. Its records are kept, and they are back when you turn it on again.">
+        <ul className="divide-y">
+          {FEATURES.map((f) => {
+            const on = features.includes(f);
+            const { label, about } = FEATURE_INFO[f];
+            return (
+              <li key={f} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="flex flex-wrap items-center gap-2 font-medium">{label} <Badge variant={on ? "success" : "outline"}>{on ? "On" : "Off"}</Badge></p>
+                  <p className="text-muted-foreground text-sm">{about}</p>
+                </div>
+                {change && <ActionButton key={String(on)} label={on ? "Turn off" : "Turn on"} about={label} {...(on ? { confirm: "Hide these pages for everyone here?" } : {})} run={() => save({ features: on ? features.filter((x) => x !== f) : [...features, f] })} />}
+              </li>
+            );
+          })}
+        </ul>
       </Section>
     </>
   );

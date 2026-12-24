@@ -21,7 +21,7 @@ export const BUILT_IN_ROLES = {
       ...ordinaryReads,
       ...only(
         "organization.update", "member.update", "application.update", "application.approve", "shareholder.create",
-        "shareholder.update", "shareholder.approve", "role.manage", "document.create", "approval_policy.create", "audit_log.read",
+        "shareholder.update", "shareholder.approve", "role.manage", "person.manage", "event.manage", "team.manage", "committee.manage", "document.create", "approval_policy.create", "audit_log.read",
       ),
     ],
   },
@@ -30,7 +30,7 @@ export const BUILT_IN_ROLES = {
     rules: [
       ...ordinaryReads,
       ...only(
-        "contribution.approve", "withdrawal.approve", "expense.approve", "distribution.create", "distribution.approve",
+        "contribution.approve", "withdrawal.approve", "expense.approve", "club_money.approve", "distribution.create", "distribution.approve",
         "journal_entry.approve", "payment.verify", "payment.reconcile", "period.close", "report.export",
       ),
     ],
@@ -40,7 +40,7 @@ export const BUILT_IN_ROLES = {
     rules: [
       ...ordinaryReads,
       ...only(
-        "contribution.create", "withdrawal.create", "expense.create", "payment.create", "payment.verify", "payment.reconcile",
+        "contribution.create", "withdrawal.create", "expense.create", "club_money.create", "payment.create", "payment.verify", "payment.reconcile",
         "journal_entry.create", "document.create", "report.export",
       ),
     ],
@@ -64,6 +64,12 @@ export const BUILT_IN_ROLES = {
       "payment.read", "payment.create", "distribution.read", "document.read", "document.create", "identity_document.read",
     ),
   },
+  // For clubs. A treasurer records money, and someone else approves it.
+  treasurer: { name: "Treasurer", rules: only("person.read", "event.read", "club_money.read", "club_money.create", "journal_entry.read", "payment.reconcile", "document.read", "document.create", "report.read", "report.export") },
+  secretary: { name: "Secretary", rules: only("member.read", "application.read", "application.update", "application.approve", "person.read", "person.manage", "event.read", "event.manage", "team.read", "committee.read", "committee.manage", "document.read", "document.create") },
+  coach: { name: "Coach", rules: only("person.read", "event.read", "event.manage", "team.read", "team.manage") },
+  // Sees the club calendar, teams and committee, and only their own record and fees.
+  club_member: { name: "Club member", rules: [...only("event.read", "team.read", "committee.read"), ...own("person.read", "club_money.read")] },
   read_only: { name: "Read-only", rules: only("report.read") },
 } satisfies Record<string, { name: string; rules: BuiltInRule[] }>;
 

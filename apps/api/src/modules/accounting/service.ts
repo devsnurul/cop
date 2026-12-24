@@ -109,7 +109,7 @@ export const reopenPeriod = (db: D1Database, { orgId, id, payload }: ApprovedReq
 // Entries made by hand. Business records post their own.
 
 /** Early answers for the person asking. The triggers check again when the entry is posted. */
-async function mustBeOpen(db: D1Database, orgId: string, date: string) {
+export async function mustBeOpen(db: D1Database, orgId: string, date: string) {
   const period = (await listPeriods(db, orgId)).find((p) => p.startDate <= date && date <= p.endDate);
   if (!period) throw new AppError(409, "NO_PERIOD", "No accounting period covers this date.");
   if (period.status === "closed") throw new AppError(409, "PERIOD_CLOSED", "This date is in a closed period.");
@@ -122,7 +122,7 @@ export async function askEntry(db: D1Database, ctx: AuditContext, access: Access
     const account = accounts.get(line.accountId);
     if (!account) throw new AppError(422, "UNKNOWN_ACCOUNT", "One of these accounts does not exist.");
     if (account.control) {
-      throw new AppError(422, "CONTROL_ACCOUNT", `"${account.name}" follows contributions, investments and similar records. It can't be changed by hand.`);
+      throw new AppError(422, "CONTROL_ACCOUNT", `"${account.name}" follows contributions, fees, investments and similar records. It can't be changed by hand.`);
     }
     return { ...line, account: `${account.code} ${account.name}` };
   });

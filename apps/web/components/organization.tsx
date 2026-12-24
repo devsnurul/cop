@@ -9,7 +9,7 @@ import type { ZodType } from "zod";
 import { Failure, Loading, PageHeading } from "@/components/app-ui";
 import { Button } from "@/components/ui/button";
 import { callApi, codeOf, retry } from "@/lib/api";
-import { findPage } from "@/lib/navigation";
+import { findPage, isAllowed, orgPages } from "@/lib/navigation";
 import { useIds } from "@/lib/path";
 import { useAccess, useMe } from "@/lib/session";
 
@@ -18,6 +18,8 @@ type Current = {
   userId: string;
   /** Only decides what to show. The API checks every action itself. */
   can: (permission: Permission) => boolean;
+  /** False for someone who may only see their own records. */
+  canAll: (permission: Permission) => boolean;
   setItemTitle: (title: { itemId: string; name: string }) => void;
 };
 const OrganizationContext = createContext<Current | null>(null);
@@ -28,7 +30,7 @@ export function useOrganization(): Current {
   return current;
 }
 
-/** Shows the name of a fund, member or shareholder as the title of its page, once it is loaded. */
+/** Shows the name of one item, such as a fund or a team, as the title of its page, once it is loaded. */
 export function useItemTitle(name: string | undefined) {
   const { setItemTitle } = useOrganization();
   const { itemId } = useIds();
@@ -73,15 +75,16 @@ export function OrganizationFrame({ children }: { children: ReactNode }) {
   const { orgId, itemId } = useIds();
   const pathname = usePathname();
   const me = useMe();
-  const { load, can } = useAccess(orgId);
+  const { load, can, canAll } = useAccess(orgId);
   const [item, setItemTitle] = useState({ itemId: "", name: "" });
   if (load.isPending || !me.data) return <Loading page />;
   if (load.isError) return <NoAccess error={load.error} />;
-  const page = findPage(pathname.slice(`/organizations/${orgId}`.length));
+  const access = { features: load.data.organization.features, can, canAll };
+  const page = findPage(pathname.slice(`/organizations/${orgId}`.length), orgPages(access));
   return (
-    <OrganizationContext value={{ organization: load.data.organization, userId: me.data.id, can, setItemTitle }}>
+    <OrganizationContext value={{ organization: load.data.organization, userId: me.data.id, can, canAll, setItemTitle }}>
       {page && <PageHeading title={!itemId ? page.label : item.itemId === itemId ? item.name : (page.item ?? page.label)} about={itemId ? undefined : page.about} />}
-      {page?.needs && !can(page.needs) ? <p className="text-muted-foreground text-sm">Your role doesn&apos;t include this page. An owner or administrator of {load.data.organization.name} can change that.</p> : children}
+      {page && !isAllowed(page, access) ? <p className="text-muted-foreground text-sm">Your role doesn&apos;t include this page. An owner or administrator of {load.data.organization.name} can change that.</p> : children}
     </OrganizationContext>
   );
 }

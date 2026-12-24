@@ -7,6 +7,8 @@ const HELD = (event: string) => `
   SELECT m.org_id, COALESCE((SELECT SUM(l.credit - l.debit) FROM journal_lines l JOIN journal_entries e ON e.org_id = l.org_id AND e.id = l.entry_id AND e.status = 'posted'
     WHERE l.org_id = m.org_id AND l.account_id = m.account_id), 0) AS held FROM account_mappings m WHERE m.event_key = '${event}'`;
 
+const STANDS = "NOT EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = c.org_id AND r.money_id = c.id)";
+
 /** The database already refuses all of this. A result here means a rule was bypassed or removed. */
 const CHECKS: Record<string, string> = {
   "An entry does not balance": `
@@ -20,6 +22,27 @@ const CHECKS: Record<string, string> = {
     SELECT h.org_id FROM (${HELD("awaiting_units")}) h WHERE h.held <> (
       SELECT COALESCE(SUM(c.amount), 0) FROM contributions c JOIN pools p ON p.org_id = c.org_id AND p.id = c.pool_id AND p.ownership_mode = 'dynamic'
       WHERE c.org_id = h.org_id AND NOT EXISTS (SELECT 1 FROM pool_unit_transactions u WHERE u.org_id = c.org_id AND u.source_id = c.id))`,
+  "Membership fees differ from the ledger": `
+    SELECT h.org_id FROM (${HELD("membership_fees")}) h WHERE h.held <> (
+      SELECT COALESCE(SUM(c.amount), 0) FROM club_money c WHERE c.org_id = h.org_id AND c.kind = 'fees' AND ${STANDS})`,
+  "A fee payment differs from the fees it paid": `
+    SELECT DISTINCT c.org_id FROM club_money c WHERE c.kind = 'fees' AND ${STANDS}
+      AND c.amount <> (SELECT COALESCE(SUM(d.amount), 0) FROM due_payments d WHERE d.org_id = c.org_id AND d.money_id = c.id)`,
+  "Club money differs from its ledger entry": `
+    SELECT DISTINCT c.org_id FROM club_money c WHERE NOT EXISTS (
+      SELECT 1 FROM journal_entries e JOIN journal_lines l ON l.org_id = e.org_id AND l.entry_id = e.id AND l.account_id = c.account_id
+      WHERE e.org_id = c.org_id AND e.idempotency_key = 'club_money:' || c.id AND e.status = 'posted' AND e.entry_date = c.date
+        AND CASE c.kind WHEN 'spending' THEN l.debit ELSE l.credit END = c.amount)`,
+  "A ledger entry has lost its club money record": `
+    SELECT DISTINCT e.org_id FROM journal_entries e WHERE e.source_type = 'club_money' AND NOT EXISTS (SELECT 1 FROM club_money c WHERE c.org_id = e.org_id AND c.id = e.source_id)`,
+  "A reversal of club money differs from its ledger entry": `
+    SELECT DISTINCT r.org_id FROM club_money_reversals r WHERE NOT EXISTS (
+      SELECT 1 FROM journal_entries e JOIN journal_entries o ON o.org_id = e.org_id AND o.id = e.reversal_of AND o.idempotency_key = 'club_money:' || r.money_id
+      WHERE e.org_id = r.org_id AND e.idempotency_key = 'club_money_reversal:' || r.money_id AND e.status = 'posted' AND e.entry_date = r.date)`,
+  "What is owed on a fee differs from its payments and waivers": `
+    SELECT DISTINCT d.org_id FROM dues d WHERE d.owed <> d.amount - COALESCE((SELECT amount FROM due_waivers w WHERE w.org_id = d.org_id AND w.due_id = d.id), 0)
+      - COALESCE((SELECT SUM(c.amount) FROM due_payments c WHERE c.org_id = d.org_id AND c.due_id = d.id
+          AND NOT EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = c.org_id AND r.money_id = c.money_id)), 0)`,
 };
 export type Problem = { problem: string; orgIds: string[] };
 

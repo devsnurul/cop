@@ -18,8 +18,8 @@ const worker = {
 export default worker;
 
 // Names that start with "__next" are files that Next.js loads when someone follows a link.
-const DETAILS = /^\/(funds|members|shareholders)\/(?!__next)[^/.]+/;
-/** The one built page that serves every organization, and every fund, member and shareholder in it. */
+const DETAILS = /^\/(events|funds|members|people|shareholders|teams)\/(?!__next)[^/.]+/;
+/** The one built page that serves every organization, and every item with its own page in it. */
 export function pageFile(path: string): string {
   const [, id = "", rest = ""] = /^\/organizations\/(?!__next)([^/.]+)(.*)$/.exec(path) ?? [];
   return id ? `/organizations/_${rest.replace(DETAILS, "/$1/_")}` : path;

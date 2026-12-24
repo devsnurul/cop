@@ -4,6 +4,7 @@ import { z } from "zod";
 export const OPERATIONS = ["approval_policy", "organization_security", "membership_application", "shareholder_registration", "journal_entry", "journal_reversal", "period_reopen", "share_change",
   "unit_change", "capital_call", "commitment_cancel", "contribution", "unit_issue", "withdrawal", "capital_return", "payout",
   "investment_funding", "investment_income", "investment_sale", "investment_valuation", "expense", "distribution", "valuation_limit",
+  "due_payment", "due_waiver", "club_money", "club_money_reversal",
 ] as const;
 export const operationSchema = z.enum(OPERATIONS);
 export type Operation = z.infer<typeof operationSchema>;

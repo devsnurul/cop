@@ -68,6 +68,37 @@ export const FEATURE_ART = [
   </Scene>,
 ];
 
+const Kind = ({ children }: { children: ReactNode }) => (
+  <svg viewBox="0 0 160 88" fill="currentColor" aria-hidden className="text-primary mx-auto h-24 max-w-full">{children}</svg>
+);
+/** One drawing for each kind of organization, from the same slanted pieces. */
+export const KIND_ART = [
+  // Money of several sizes comes together and goes out in the same parts.
+  <Kind key="investment">
+    <path className="opacity-70" d="M0 6C34 6 30 20 58 20V44C30 44 34 32 0 32ZM160 6C126 6 130 20 102 20V44C130 44 126 32 160 32Z" />
+    <path className="opacity-35" d="M0 48C34 48 30 47 58 47V58C30 58 34 60 0 60ZM0 72C34 72 30 61 58 61V68C30 68 34 82 0 82ZM160 48C126 48 130 47 102 47V58C130 58 126 60 160 60ZM160 72C126 72 130 61 102 61V68C130 68 126 82 160 82Z" />
+    <rect x="58" y="20" width="44" height="48" rx="2" />
+  </Kind>,
+  // A pitch whose halves hold each other, with a player on each side and the ball.
+  <Kind key="sports">
+    <path className="opacity-90" d="M12 6h64v24l12-6v40l-12-6v24H12a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6Z" />
+    <path className="opacity-35" d="M80 6h68a6 6 0 0 1 6 6v64a6 6 0 0 1-6 6H80V64l12 6V18l-12 6Z" />
+    <g className="fill-card"><circle cx="28" cy="44" r="5" /><circle cx="50" cy="24" r="5" /><circle cx="50" cy="64" r="5" /></g>
+    <g><circle cx="132" cy="44" r="5" /><circle cx="112" cy="24" r="5" /><circle cx="112" cy="64" r="5" /></g>
+  </Kind>,
+  // A month with a few days that matter.
+  <Kind key="club">
+    <path d="M28 4h104a6 6 0 0 1 6 6v10H22V10a6 6 0 0 1 6-6Z" />
+    {[0, 1, 2].flatMap((row) => [0, 1, 2, 3, 4].map((day) => <path key={`${row}${day}`} className={["03", "11", "24"].includes(`${row}${day}`) ? "opacity-90" : "opacity-25"} d={`M${22 + day * 24} ${26 + row * 20}h20v16h-20Z`} />))}
+  </Kind>,
+  // People around one long table.
+  <Kind key="association">
+    {[32, 64, 96, 128].map((x, i) => <circle key={x} cx={x} cy="16" r="10" className={i === 1 ? "opacity-90" : "opacity-50"} />)}
+    <path d="M14 34h64v12l12-6v28l-12-6v20H14a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6Z" />
+    <path className="opacity-60" d="M82 34h64a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6H82V68l12 6V34l-12 6Z" />
+  </Kind>,
+];
+
 const Glyph = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 48 40" fill="currentColor" aria-hidden className="text-primary h-10">{children}</svg>
 );

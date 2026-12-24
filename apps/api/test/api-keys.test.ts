@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { all, Client, keyLimit, signedIn, testEnv, withToken } from "./client";
-import { openFund, taka } from "./fund";
+import { day, openFund, taka } from "./fund";
 import type { Person } from "./organization";
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
@@ -75,6 +75,34 @@ describe("which routes a key may use", () => {
     const byKey = await read(use);
     expect(byKey.request?.payload).toEqual({});
     expect(byKey.text).not.toContain("My private story");
+  });
+
+  it("leaves out who owes or paid a club what", async () => {
+    const accountId = (await f.o.list(f.approver, "/accounting/accounts")).find((a) => a.code === "4300")?.id;
+    const send = async (path: string, body: object) => (await f.send(f.asker, path, body)).data;
+    const personId = String((await send("/people", { name: "Secret Child", joinedOn: "2026-01-05" })).id);
+    const planId = String((await send("/fee-plans", { name: "Fee", amount: "500", period: "once" })).id);
+    await send("/dues/charge", { planId, periodStart: "2026-01-01", dueOn: "2026-01-10", who: { kind: "everyone" } });
+    const [due] = await f.o.list(f.approver, "/dues");
+    const paid = { method: "cash", reference: "Secret-1" };
+    await send("/club-money", { kind: "income", accountId, amount: "100", date: day(), ...paid, description: "Secret gift" });
+    const [record] = await approvedMoney();
+    await send(`/club-money/${String(record?.id)}/reverse`, { date: day(), reason: "Secret reason" });
+    await send("/club-money", { kind: "income", accountId, amount: "100", date: day(), ...paid, reference: "Secret-2", description: "Secret gift" });
+    await send("/dues/payments", { personId, receivedOn: day(), ...paid, reference: "Secret-3", lines: [{ dueId: due?.id, amount: "100" }] });
+    await send(`/dues/${String(due?.id)}/waive`, { reason: "Secret reason" });
+    const { use } = await newKey(f.asker);
+    const byKey = await use.get(`${f.o.root}/approvals`);
+    const requests = (JSON.parse(byKey.text) as { data: { operation: string; payload: object }[] }).data.filter((r) => /^(due|club)_/.test(r.operation));
+    expect(requests.map((r) => [r.operation, r.payload])).toEqual(["club_money_reversal", "club_money", "due_payment", "due_waiver"].map((o) => [o, {}]));
+    expect(byKey.text).not.toContain("Secret");
+    expect((await f.approver.client.get(`${f.o.root}/approvals`)).text).toContain("Secret Child");
+
+    async function approvedMoney() {
+      const waiting = (await f.o.list(f.approver, "/approvals")).find((r) => r.operation === "club_money");
+      await f.o.decide(f.approver, waiting?.id);
+      return f.o.list(f.approver, "/club-money");
+    }
   });
 
   it("takes a name in any language, but no line breaks or hidden direction marks", async () => {

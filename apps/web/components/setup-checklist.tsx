@@ -1,6 +1,6 @@
 "use client";
 
-import { dashboardSchema, fundSchema, memberSchema, shareholderSchema } from "@cop/contracts";
+import { accountSchema, clubEventSchema, dashboardSchema, feePlanSchema, fundSchema, memberSchema, personSchema, shareholderSchema, type Permission } from "@cop/contracts";
 import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -9,6 +9,9 @@ import { useOrganization, useOrgQuery } from "@/components/organization";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+const INVESTING: Permission[] = ["member.read", "application.approve", "shareholder.create", "fund.create", "contribution.create", "report.read"];
+const CLUB: Permission[] = ["member.read", "application.approve", "journal_entry.read", "period.close", "person.manage", "club_money.create", "event.manage"];
 
 /** The first steps of a new organization, for the people who can do them all. Null when they are done, hidden or not for this person. */
 export function useSetup() {
@@ -21,14 +24,22 @@ export function useSetup() {
       return false;
     }
   });
-  const show = !hidden && (["member.read", "application.approve", "shareholder.create", "fund.create", "contribution.create", "report.read"] as const).every(can);
+  const investing = organization.features.includes("investing");
+  const show = !hidden && (investing ? INVESTING : CLUB).every(can);
+  const [invests, people, plansEvents] = [show && investing, show && !investing && organization.features.includes("people"), show && !investing && organization.features.includes("events")];
   const members = useOrgQuery("/memberships", z.array(memberSchema), show);
-  const shareholders = useOrgQuery("/shareholders", z.array(shareholderSchema), show);
-  const funds = useOrgQuery("/funds", z.array(fundSchema), show);
-  const dashboard = useOrgQuery("/analytics/dashboard", dashboardSchema, show);
+  const shareholders = useOrgQuery("/shareholders", z.array(shareholderSchema), invests);
+  const funds = useOrgQuery("/funds", z.array(fundSchema), invests);
+  const dashboard = useOrgQuery("/analytics/dashboard", dashboardSchema, invests);
+  const accounts = useOrgQuery("/accounting/accounts", z.array(accountSchema), show && !investing);
+  const register = useOrgQuery("/people", z.array(personSchema), people);
+  const plans = useOrgQuery("/fee-plans", z.array(feePlanSchema), people);
+  // From long ago, so a club without recent events is not asked to plan its first one again.
+  const events = useOrgQuery("/events?from=2000-01-01T00:00:00.000Z", z.array(clubEventSchema), plansEvents);
   if (!show) return null;
-  if (members.isPending || shareholders.isPending || funds.isPending || dashboard.isPending) return "loading";
-  if (!members.data || !shareholders.data || !funds.data || !dashboard.data) return null;
+  const asked = [members, ...(investing ? [shareholders, funds, dashboard] : [accounts, ...(people ? [register, plans] : []), ...(plansEvents ? [events] : [])])];
+  if (asked.some((q) => q.isPending)) return "loading";
+  if (!members.data || asked.some((q) => !q.data)) return null;
 
   const steps = [
     { done: true, title: "Create the organization", text: "", path: "" },
@@ -38,9 +49,18 @@ export function useSetup() {
       text: `They apply with the short name "${organization.slug}". Nobody can approve their own request, so you need someone else for every money decision.`,
       path: "/members",
     },
-    { done: shareholders.data.length > 0, title: "Register the shareholders", text: "Everyone who puts in money needs a shareholder record.", path: "/shareholders" },
-    { done: funds.data.length > 0, title: "Open a fund", text: "This is where the money comes together.", path: "/funds" },
-    { done: dashboard.data.totals.capital !== "0", title: "Record the first payment", text: "Open the fund and enter what someone paid in.", path: "/funds" },
+    ...(investing ? [
+      { done: shareholders.data?.length !== 0, title: "Register the shareholders", text: "Everyone who puts in money needs a shareholder record.", path: "/shareholders" },
+      { done: funds.data?.length !== 0, title: "Open a fund", text: "This is where the money comes together.", path: "/funds" },
+      { done: dashboard.data?.totals.capital !== "0", title: "Record the first payment", text: "Open the fund and enter what someone paid in.", path: "/funds" },
+    ] : [
+      { done: accounts.data?.length !== 0, title: "Set up accounting", text: "Choose the first and last day of your year. Every payment needs this.", path: "/accounting" },
+      ...(people ? [
+        { done: register.data?.length !== 0, title: "Add your members", text: "Type them in, or import a list from a file. They need no account.", path: "/people" },
+        { done: plans.data?.length !== 0, title: "Make a fee plan", text: "Such as a monthly fee. You can charge it to everyone at once.", path: "/fees?tab=plans" },
+      ] : []),
+      ...(plansEvents ? [{ done: events.data?.length !== 0, title: "Plan the first event", text: "A practice, a match or a meeting.", path: "/events" }] : []),
+    ]),
   ];
   const hide = () => {
     try {

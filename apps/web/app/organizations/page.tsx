@@ -1,6 +1,6 @@
 "use client";
 
-import { applicationSchema, applySchema, createdSchema, createOrganizationSchema, doneSchema, messageSchema, type Application } from "@cop/contracts";
+import { applicationSchema, applySchema, createdSchema, createOrganizationSchema, doneSchema, messageSchema, ORGANIZATION_KINDS, type Application } from "@cop/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -9,17 +9,18 @@ import { z } from "zod";
 import { ActionButton, Disclosure, formatDate, Loaded, SaveForm, Section } from "@/components/app-ui";
 import { ApplicationMessages, APPLICATION_STATUS } from "@/components/application-messages";
 import { Initial } from "@/components/brand";
+import { KINDS } from "@/components/organization-kind";
 import { SignedIn } from "@/components/signed-in";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { callApi } from "@/lib/api";
 import { useOrganizations } from "@/lib/session";
 
-const newOrganization = createOrganizationSchema.extend({ timezone: z.string() });
+const newOrganization = createOrganizationSchema.extend({ timezone: z.string(), kind: z.enum(ORGANIZATION_KINDS, "Choose what it is.") });
 
 export default function Page() {
   return (
-    <SignedIn title="Organizations" about="The groups you belong to.">
+    <SignedIn title="Organizations" about="The groups, clubs and associations you belong to.">
       {() => (
         <>
           <MyOrganizations />
@@ -71,6 +72,7 @@ function Create() {
           submitLabel="Create"
           done="Your organization is ready."
           fields={[
+            { name: "kind", label: "What is it?", value: "", options: KINDS },
             { name: "name", label: "Name" },
             { name: "slug", label: "Short name", hint: "People use it to apply. Lowercase letters, numbers and dashes. It can't be changed later." },
             { name: "timezone", label: "Timezone", value: "Asia/Dhaka", options: Intl.supportedValuesOf("timeZone").map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") })) },

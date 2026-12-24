@@ -119,6 +119,10 @@ Denied access to another organization's record returns `404`, not `403`, so it d
 | Auditor | Read everything, including audit logs | Change anything |
 | Shareholder | Own records | Other shareholders' records |
 | Read-only | Summary reports | Personal or identity data |
+| Treasurer | Charge fees, ask to record club money | Approve what they created |
+| Secretary | Member register, events, committee | Move money |
+| Coach | Events, teams, attendance | Private details, money |
+| Club member | Own record and fees, events | Other people's records, club money |
 
 Nobody can grant a permission they do not hold, change their own access, or change the access of someone who can do more than they can. So an administrator can assign shareholders and read-only users, but only an owner can assign finance roles. An organization always keeps at least one owner.
 
@@ -127,6 +131,8 @@ A value the check does not know counts against access: it never satisfies an all
 Field-level visibility (step 7) covers the identity number of a shareholder. Only people with `identity_document.read` for that record see it, and each view by someone else is logged. It is left out of approval requests.
 
 Changing an approval or security policy is itself a request. It needs approval under the policy **currently** in force, so one person cannot weaken a control.
+
+Birth dates, phone numbers, contacts and notes in a club's member register work the same way: only people with `person.manage` and the linked person get them. Nobody can link or unlink their own account to a person, because that link decides whose fees they may not approve ([ADR-0012](ADR/0012-clubs-on-the-same-platform.md)).
 
 ### Invitation links
 

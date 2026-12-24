@@ -10,12 +10,12 @@ const BATCH_SIZE = 100;
 // A message still "sent" after this long is sent again, in case the queue lost it.
 const RESEND_AFTER_MS = 60 * 60 * 1000;
 
-/** Returns a statement to include in the same batch as the change it announces. */
-export function outboxInsert(db: D1Database, topic: string, payload: unknown): D1PreparedStatement {
+/** Returns a statement to include in the same batch as the change it announces. `delayMs` is the least time before it is sent. */
+export function outboxInsert(db: D1Database, topic: string, payload: unknown, delayMs = 0): D1PreparedStatement {
   const now = Date.now();
   return db
     .prepare("INSERT INTO outbox (id, topic, payload_json, available_at, created_at) VALUES (?, ?, ?, ?, ?)")
-    .bind(crypto.randomUUID(), topic, JSON.stringify(payload), now, now);
+    .bind(crypto.randomUUID(), topic, JSON.stringify(payload), now + delayMs, now);
 }
 
 /** Sends due messages to the queue. Messages stay due if sending fails. */

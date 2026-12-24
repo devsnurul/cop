@@ -7,7 +7,7 @@ import { ActionButton, formatDate, Loaded, SaveForm, Section } from "@/component
 import { useOrganization, useOrgQuery } from "@/components/organization";
 import { PanelButton } from "@/components/panel";
 import { callApi } from "@/lib/api";
-import { NAMES } from "./describe";
+import { isUsed, NAMES } from "./describe";
 
 const newDelegation = z.object({ toMembershipId: z.string().min(1, "Choose someone."), operation: z.string(), days: z.string().regex(/^([1-9]|[1-8]\d|90)$/, "Enter 1 to 90 days.") });
 
@@ -28,7 +28,7 @@ export function Delegations() {
             done="Saved."
             fields={[
               { name: "toMembershipId", label: "Person", options: [{ value: "", label: "Choose…" }, ...others.map((m) => ({ value: m.id, label: `${m.name} (${m.email})` }))] },
-              { name: "operation", label: "For", options: [{ value: "", label: "Every kind of request" }, ...OPERATIONS.map((o) => ({ value: o, label: NAMES[o] }))] },
+              { name: "operation", label: "For", options: [{ value: "", label: "Every kind of request" }, ...OPERATIONS.filter((o) => isUsed(o, organization.features)).map((o) => ({ value: o, label: NAMES[o] }))] },
               { name: "days", label: "For how many days", numeric: true, value: "7" },
             ]}
             onSubmit={({ toMembershipId, operation, days }) => {

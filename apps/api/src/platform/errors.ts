@@ -1,4 +1,4 @@
-import type { ApiError } from "@cop/contracts";
+import { MAX_PEOPLE, type ApiError } from "@cop/contracts";
 
 /** An error whose code and message are safe to show to the client. */
 export class AppError extends Error {
@@ -21,6 +21,9 @@ export function errorBody(
   return { error: { code, message, fields }, meta: { requestId } };
 }
 
+export const REFERENCE_USED = "This payment reference was already recorded. If one transfer paid for several people, add the person's name after the reference.";
+export const registerFull = () => new AppError(409, "PLAN_LIMIT_REACHED", `The member register is full. It holds up to ${MAX_PEOPLE.toLocaleString("en-IN")} people.`);
+
 const RULES: Record<string, string> = {
   "plan: members": "This organization's plan has no room for another active member. Ask the platform for a larger plan.",
   "plan: funds": "This organization's plan has no room for another fund. Ask the platform for a larger plan.",
@@ -30,6 +33,15 @@ const RULES: Record<string, string> = {
   "record: already paid": "This was already paid.",
   "record: a commitment can only be cancelled": "This commitment was already cancelled.",
   "record: the two lines do not match": "The amounts or accounts are different.",
+  "people: member number used": "Another person has this member number.",
+  "people: account linked": "Another person in the register is linked to this account.",
+  "record: people are kept": "People stay in the register. Mark the person as left instead.",
+  "record: fees are kept": "This fee was already paid or waived, and its record can't be changed.",
+  "record: club money is kept": "This was already reversed, or its record can't be changed.",
+  "club: reference used": REFERENCE_USED,
+  "club: other person": "One of these fees belongs to another person.",
+  "club: fee overpaid": "This is more than what is still owed on one of these fees. Another payment or a waiver may have been approved first.",
+  "club: more than received": "The fees add up to more than the payment.",
   "UNIQUE constraint failed: index 'contributions_reference'": "This payment reference was already recorded.",
   "UNIQUE constraint failed: reconciliations.": "One of these lines is already matched.",
   "NOT NULL constraint failed: journal_lines.account_id": "Set up accounting first.",
@@ -48,6 +60,10 @@ const RULES: Record<string, string> = {
   "UNIQUE constraint failed: journal_entries.org_id, journal_entries.reversal_of": "This entry was already reversed.",
   "UNIQUE constraint failed: accounts.org_id, accounts.code": "Another account uses this code.",
   "UNIQUE constraint failed: share_classes.org_id, share_classes.name": "Another share class uses this name.",
+  "UNIQUE constraint failed: index 'people_member_no'": "Another person has this member number.",
+  "UNIQUE constraint failed: people.org_id, people.membership_id": "Another person in the register is linked to this account.",
+  "UNIQUE constraint failed: fee_plans.org_id, fee_plans.name": "Another fee uses this name.",
+  "UNIQUE constraint failed: teams.org_id, teams.name, teams.season": "Another team uses this name in this season.",
 };
 
 /** Turns a rule the database enforced into an answer the user can act on. Anything unknown stays an internal error. */

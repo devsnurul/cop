@@ -1,4 +1,4 @@
-import { formatTaka, formatUnits, type ApprovalRequest, type Operation, type Role, type Tiers } from "@cop/contracts";
+import { formatTaka, formatUnits, type ApprovalRequest, type Feature, type Operation, type Role, type Tiers } from "@cop/contracts";
 import { methodName, taka } from "@/components/finance";
 import { formatDay } from "@/lib/dates";
 
@@ -26,6 +26,22 @@ export const NAMES: Record<Operation, string> = {
   expense: "Record an expense",
   distribution: "Share profit",
   valuation_limit: "Change how old a valuation may be",
+  due_payment: "Confirm a payment of fees",
+  due_waiver: "Waive a fee",
+  club_money: "Record club income or spending",
+  club_money_reversal: "Reverse a club money record",
+};
+/** Requests that belong to one part of the site. The others can happen in every organization. */
+const PART: Partial<Record<Operation, Feature>> = {
+  due_payment: "people", due_waiver: "people", club_money: "people", club_money_reversal: "people",
+  shareholder_registration: "investing", share_change: "investing", unit_change: "investing", capital_call: "investing", commitment_cancel: "investing", contribution: "investing", unit_issue: "investing",
+  withdrawal: "investing", capital_return: "investing", payout: "investing", investment_funding: "investing", investment_income: "investing", investment_sale: "investing", investment_valuation: "investing",
+  expense: "investing", distribution: "investing", valuation_limit: "investing",
+};
+/** For lists of rules and choices. It hides words and decides nothing. */
+export const isUsed = (operation: Operation, features: readonly Feature[]) => {
+  const part = PART[operation];
+  return !part || features.includes(part);
 };
 export const STATUS: Record<ApprovalRequest["status"], string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected", cancelled: "Withdrawn" };
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
@@ -104,6 +120,16 @@ export function describe({ operation, payload }: ApprovalRequest, roles: Role[])
       return `${amount} paid by ${asText(payload.fund)}${payload.investment ? ` for ${asText(payload.investment)}` : ""} on ${formatDay(asText(payload.date))}. ${asText(payload.description)}`;
     case "distribution":
       return `Share ${taka(asText(payload.declared))} of profit from ${asText(payload.targetName)} between ${String(payload.people)} people, ${payload.manual ? "with amounts entered by hand" : "by what they hold"}, paid ${formatDay(asText(payload.payOn))}. Each person's amount is under Profit sharing. Reason: ${asText(payload.reason)}`;
+    case "due_payment": {
+      const lines = payload.lines as { fee: string; periodStart: string; amount: string }[];
+      return `${asText(payload.person)} paid on ${formatDay(asText(payload.receivedOn))}. ${methodName(payload.method as "cash")}, reference ${asText(payload.reference)}. It goes on: ${lines.map((l) => `${l.fee} from ${formatDay(l.periodStart)}, ${taka(l.amount)}`).join("; ")}. Check that the money arrived.`;
+    }
+    case "due_waiver":
+      return `${asText(payload.person)} no longer owes ${taka(asText(payload.outstanding))} for ${asText(payload.fee)} from ${formatDay(asText(payload.periodStart))}. Reason: ${asText(payload.reason)}`;
+    case "club_money":
+      return `${amount} ${payload.kind === "income" ? "came in" : "was spent"} on ${formatDay(asText(payload.date))}. ${asText(payload.description)}. Account: ${asText(payload.account)}.${payload.event ? ` For ${asText(payload.event)}.` : ""} ${methodName(payload.method as "cash")}, reference ${asText(payload.reference)}.`;
+    case "club_money_reversal":
+      return `Cancel ${amount} of ${payload.person ? `fees from ${asText(payload.person)}` : `${payload.kind === "income" ? "income" : "spending"}, ${asText(payload.description)}`}, recorded for ${formatDay(asText(payload.originalDate))} with reference ${asText(payload.reference)}. The reversal is dated ${formatDay(asText(payload.date))}.${payload.person ? " The fees become unpaid again." : ""} Reason: ${asText(payload.reason)}`;
     case "valuation_limit":
       return `Allow valuations up to ${String(payload.days)} days old`;
     case "approval_policy":

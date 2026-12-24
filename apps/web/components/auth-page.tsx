@@ -27,7 +27,7 @@ export function AuthPage({ title, description, children }: { title: string; desc
           <div className="bg-primary relative -mx-px h-40 w-24 shrink-0 rounded-sm" />
           <Bands className="reveal reveal-late -scale-x-100" />
         </div>
-        <p className="text-muted-foreground max-w-sm text-sm">Records for investment groups. Your money stays in your own bank account.</p>
+        <p className="text-muted-foreground max-w-sm text-sm">Records for investment groups, clubs and associations. Your money stays in your own bank account.</p>
       </aside>
     </div>
   );

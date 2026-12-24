@@ -46,7 +46,7 @@ describe("organizations", () => {
     expect((await owner.client.post("/organizations", { name: "Copy", slug })).code).toBe("SLUG_TAKEN");
     expect((await owner.client.post("/organizations", { name: "Bad", slug: newSlug(), timezone: "Mars/Base" })).code).toBe("INVALID_INPUT");
     const reader = await join("read_only");
-    const change = { name: "New name", timezone: "Asia/Dhaka" };
+    const change = { name: "New name", timezone: "Asia/Dhaka", kind: "investment", features: ["investing"] };
     expect((await reader.client.call("PUT", `/organizations/${org}`, change)).code).toBe("NOT_ALLOWED");
     expect((await owner.client.call("PUT", `/organizations/${org}`, change)).status).toBe(200);
     expect((await owner.client.get(`/organizations/${org}`)).data.name).toBe("New name");

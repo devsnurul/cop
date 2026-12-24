@@ -14,6 +14,7 @@ const org = z.object({ orgId: id });
 const one = org.extend({ id });
 const reply = <T>(c: Context<AppEnv>, data: T) => c.json({ data, meta: { requestId: c.get("requestId") } }, 200);
 const done = { done: true as const };
+const PRIVATE = new Set<contracts.Operation>(["membership_application", "due_payment", "due_waiver", "club_money", "club_money_reversal"]);
 
 const write = <const P extends string, Q extends z.ZodObject, B extends z.ZodType, R extends z.ZodType>(path: P, summary: string, params: Q, body: B, data: R) =>
   createRoute({ method: "post", path, summary, middleware: requireMemberRecentCheck, request: { params, ...jsonBody(body) }, responses: responds(data) });
@@ -30,8 +31,8 @@ export const approvals = new OpenAPIHono<AppEnv>({ defaultHook })
       // A key has no permission to approve, but it may show what waits for its owner.
       const rules = c.get("credential") ? await loadRules(c.env.DB, access.orgId, access.membershipId) : access.rules;
       const requests = await service.listRequests(c.env.DB, { ...access, rules }, c.req.valid("query").status);
-      // What applicants wrote about themselves is for the people who decide, not for scripts and AI apps.
-      return reply(c, c.get("credential") ? requests.map((r) => (r.operation === "membership_application" ? { ...r, payload: {} } : r)) : requests);
+      // What applicants wrote, and who owes a club what, is for the people who decide, not for scripts and AI apps.
+      return reply(c, c.get("credential") ? requests.map((r) => (PRIVATE.has(r.operation) ? { ...r, payload: {} } : r)) : requests);
     },
   )
   .openapi(write(`${base}/{id}/decide`, "Approve or reject", one, contracts.decisionSchema, contracts.decisionResultSchema), async (c) =>

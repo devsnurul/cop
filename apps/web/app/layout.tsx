@@ -11,7 +11,7 @@ const taka = localFont({ src: "./fonts/anek-taka.woff2", weight: "400 700", vari
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME}: shared records for investment groups`, template: `%s | ${SITE_NAME}` },
+  title: { default: `${SITE_NAME}: records for investment groups, clubs and associations`, template: `%s | ${SITE_NAME}` },
   description: DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: OPEN_GRAPH,
