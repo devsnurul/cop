@@ -371,6 +371,7 @@ it("the daily check is clean, then finds money, a reversal and a fee that were t
   await charge();
   await approve(await pay(rahim, (await dueOf(rahim)).id, taka(500)));
   await approve(await f.send(f.asker, "/club-money", await other("5300", { kind: "spending" })));
+  await approve(await f.send(f.asker, "/club-money", await other("4300")));
   const wrong = (await f.o.list(f.approver, "/club-money")).find((m) => m.kind === "spending");
   await approve(await f.send(f.asker, `/club-money/${String(wrong?.id)}/reverse`, { date: day(), reason: "Mistake" }));
   expect(await findProblems(env.DB)).toEqual([]);
@@ -392,4 +393,7 @@ it("the daily check is clean, then finds money, a reversal and a fee that were t
     { problem: "A fee payment differs from the fees it paid", orgIds: [f.o.org] },
     { problem: "Club money differs from its ledger entry", orgIds: [f.o.org] },
   ]);
+  await env.DB.prepare("UPDATE club_money SET amount = amount - 1 WHERE org_id = ?").bind(f.o.org).run();
+  await env.DB.prepare("DELETE FROM club_money WHERE org_id = ? AND kind = 'income'").bind(f.o.org).run();
+  expect(await findProblems(env.DB)).toEqual([{ problem: "A ledger entry has lost its club money record", orgIds: [f.o.org] }]);
 });

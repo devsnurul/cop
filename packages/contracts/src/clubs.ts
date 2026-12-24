@@ -95,7 +95,7 @@ export const clubSummarySchema = z.object({
 
 // ---- Events, attendance and matches
 export const EVENT_KINDS = ["practice", "match", "meeting", "social", "other"] as const;
-const at = z.iso.datetime();
+const at = z.iso.datetime().refine((v) => v >= "2000" && v < "2101", "Choose a year from 2000 to 2100.");
 export const matchInputSchema = z.object({ opponent: name, place: z.enum(["home", "away", "neutral"]).default("home"), competition: z.string().trim().max(120).default("") });
 export const eventInputSchema = z
   .object({

@@ -197,7 +197,7 @@ Two SQLite behaviors shaped these triggers:
 
 The other append-only tables use the same pattern: no `UPDATE`, no `DELETE`, and no insert over an existing key.
 
-**Limit of this protection:** someone with Cloudflare account access to D1 can drop a trigger. Restricting that access and exporting audit events outside the database are the controls for that case (see [SECURITY.md](SECURITY.md)).
+**Limit of this protection:** someone with Cloudflare account access to D1 can drop a trigger, or replace a club fee or person that has no payments yet through the hidden `rowid`. The app never uses `OR REPLACE`. Restricting that access and exporting audit events outside the database are the controls for that case (see [SECURITY.md](SECURITY.md)).
 
 ## 4. Transactions and concurrency
 

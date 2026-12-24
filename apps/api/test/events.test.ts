@@ -83,6 +83,10 @@ describe("planning", () => {
     }
   });
 
+  it("refuses a year far away instead of failing", async () => {
+    for (const year of ["0000", "0099", "9999"]) expect((await coach.client.post(`${f.o.root}/events`, practice(0, { startsAt: `${year}-12-30T10:00:00.000Z`, endsAt: `${year}-12-30T11:00:00.000Z` }))).status).toBe(400);
+  });
+
   it("reads only the caller's own reply for the list, and counts in the details", async () => {
     const mine = await newTeam("Cheap");
     const id = await plan(practice(24, { teamId: mine }));

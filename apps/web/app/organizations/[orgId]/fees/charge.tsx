@@ -15,7 +15,6 @@ import { formatDay, todayIn } from "@/lib/dates";
 import { periodsFor } from "@/lib/fees";
 import { usePlans } from "./plans";
 
-const MOST = 500;
 /** Rows drawn at once, so a register with thousands of people stays quick. */
 const LISTED = 100;
 const FIELD = "grid gap-1.5 text-sm font-medium";
@@ -123,7 +122,6 @@ function ChargeForm({ plans, people }: { plans: FeePlan[]; people: Person[] }) {
       </div>
       {chosen.length === 0 ? <p className="text-sm">{people.length === 0 ? "Nobody active is in the member register yet." : "Choose who to charge."}</p>
         : dueOn === "" ? <p className="text-sm">Choose the last day to pay.</p>
-        : kind === "people" && chosen.length > MOST ? <p className="text-sm">Choose at most {MOST} people at a time.</p>
         : <ActionButton key={`${planId} ${periodStart} ${dueOn} ${kind} ${category} ${ids.length}`} label={`Charge ${count}`} primary confirm={`Charge ${count}, ${total} together?`} run={send} />}
     </>
   );

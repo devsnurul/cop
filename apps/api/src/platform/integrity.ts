@@ -33,6 +33,8 @@ const CHECKS: Record<string, string> = {
       SELECT 1 FROM journal_entries e JOIN journal_lines l ON l.org_id = e.org_id AND l.entry_id = e.id AND l.account_id = c.account_id
       WHERE e.org_id = c.org_id AND e.idempotency_key = 'club_money:' || c.id AND e.status = 'posted' AND e.entry_date = c.date
         AND CASE c.kind WHEN 'spending' THEN l.debit ELSE l.credit END = c.amount)`,
+  "A ledger entry has lost its club money record": `
+    SELECT DISTINCT e.org_id FROM journal_entries e WHERE e.source_type = 'club_money' AND NOT EXISTS (SELECT 1 FROM club_money c WHERE c.org_id = e.org_id AND c.id = e.source_id)`,
   "A reversal of club money differs from its ledger entry": `
     SELECT DISTINCT r.org_id FROM club_money_reversals r WHERE NOT EXISTS (
       SELECT 1 FROM journal_entries e JOIN journal_entries o ON o.org_id = e.org_id AND o.id = e.reversal_of AND o.idempotency_key = 'club_money:' || r.money_id
