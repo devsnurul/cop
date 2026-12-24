@@ -7,6 +7,8 @@ const HELD = (event: string) => `
   SELECT m.org_id, COALESCE((SELECT SUM(l.credit - l.debit) FROM journal_lines l JOIN journal_entries e ON e.org_id = l.org_id AND e.id = l.entry_id AND e.status = 'posted'
     WHERE l.org_id = m.org_id AND l.account_id = m.account_id), 0) AS held FROM account_mappings m WHERE m.event_key = '${event}'`;
 
+const STANDS = "NOT EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = c.org_id AND r.money_id = c.id)";
+
 /** The database already refuses all of this. A result here means a rule was bypassed or removed. */
 const CHECKS: Record<string, string> = {
   "An entry does not balance": `
@@ -20,6 +22,12 @@ const CHECKS: Record<string, string> = {
     SELECT h.org_id FROM (${HELD("awaiting_units")}) h WHERE h.held <> (
       SELECT COALESCE(SUM(c.amount), 0) FROM contributions c JOIN pools p ON p.org_id = c.org_id AND p.id = c.pool_id AND p.ownership_mode = 'dynamic'
       WHERE c.org_id = h.org_id AND NOT EXISTS (SELECT 1 FROM pool_unit_transactions u WHERE u.org_id = c.org_id AND u.source_id = c.id))`,
+  "Membership fees differ from the ledger": `
+    SELECT h.org_id FROM (${HELD("membership_fees")}) h WHERE h.held <> (
+      SELECT COALESCE(SUM(c.amount), 0) FROM club_money c WHERE c.org_id = h.org_id AND c.kind = 'fees' AND ${STANDS})`,
+  "A fee payment differs from the fees it paid": `
+    SELECT DISTINCT c.org_id FROM club_money c WHERE c.kind = 'fees' AND ${STANDS}
+      AND c.amount <> (SELECT COALESCE(SUM(d.amount), 0) FROM due_payments d WHERE d.org_id = c.org_id AND d.money_id = c.id)`,
 };
 export type Problem = { problem: string; orgIds: string[] };
 

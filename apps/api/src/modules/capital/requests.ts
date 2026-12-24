@@ -12,10 +12,10 @@ import { findAwaiting, findCommitment, findPayout, mustFitCommitment } from "./o
 import { readPool, redemption } from "./pool";
 
 type In<K extends keyof typeof contracts> = (typeof contracts)[K] extends z.ZodType ? z.output<(typeof contracts)[K]> : never;
-const notFuture = (access: Access, date: string) => {
+export const notFuture = (access: Access, date: string) => {
   if (date > today(access.timezone)) throw new AppError(422, "FUTURE_DATE", "The date can't be in the future.");
 };
-const send = async (db: D1Database, ctx: AuditContext, access: Access, operation: Operation, payload: object, amount?: bigint, subjectIds: (string | null)[] = []) => {
+export const send = async (db: D1Database, ctx: AuditContext, access: Access, operation: Operation, payload: object, amount?: bigint, subjectIds: (string | null)[] = []) => {
   const { id, statements } = await prepareRequest(db, ctx, {
     orgId: access.orgId, operation, payload, createdBy: access.userId, subjectIds: subjectIds.filter((s) => s !== null), ...(amount === undefined ? {} : { amount }),
   });

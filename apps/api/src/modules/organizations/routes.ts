@@ -29,7 +29,7 @@ export const organizations = new OpenAPIHono<AppEnv>({ defaultHook })
     async (c) => reply(c, await service.getOrganization(c.env.DB, c.get("access"))),
   )
   .openapi(
-    createRoute({ method: "put", path: "/organizations/{orgId}", summary: "Change name and timezone", middleware: requireMember, request: { params, ...jsonBody(contracts.updateOrganizationSchema) }, responses: responds(contracts.doneSchema) }),
+    createRoute({ method: "put", path: "/organizations/{orgId}", summary: "Change name, timezone, type and tools", middleware: requireMember, request: { params, ...jsonBody(contracts.updateOrganizationSchema) }, responses: responds(contracts.doneSchema) }),
     async (c) => {
       const access = await authorize(c, "organization.update", {});
       await service.updateOrganization(c.env.DB, auditContext(c), access, c.req.valid("json"));

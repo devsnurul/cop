@@ -6,6 +6,7 @@ import { closeApplication, type ApplicationPayload } from "../membership/applica
 import { postManualEntry, postReversal, reopenPeriod } from "../accounting/service";
 import { applyShareChange } from "../ownership/service";
 import { closeRegistration } from "../shareholders/service";
+import { CLUB_OPERATIONS } from "../club-money/operations";
 
 export type ApprovedRequest = { orgId: string; id: string; payload: unknown; createdBy: string; /** Today where the organization is. */ today: string };
 export type Definition = {
@@ -47,6 +48,7 @@ export const OPERATION_DEFINITIONS: Record<Operation, Definition> = {
   share_change: { permission: "ownership.approve", onApprove: applyShareChange },
   ...CAPITAL_OPERATIONS,
   ...INVESTMENT_OPERATIONS,
+  ...CLUB_OPERATIONS,
   distribution: DISTRIBUTION_OPERATION,
   valuation_limit: {
     permission: "approval_policy.approve",

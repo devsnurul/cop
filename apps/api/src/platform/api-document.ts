@@ -45,6 +45,9 @@ const TAGS: [prefix: RegExp, tag: string][] = [
   [/\/(accounting)/, "Accounting"],
   [/\/(reports|analytics|audit-logs)/, "Reports"],
   [/\/(notifications|announcements)/, "Notifications"],
+  [/\/(people|committee)/, "Member register and committee"],
+  [/\/(fee-plans|dues|club-money)/, "Club fees and money"],
+  [/\/(events|teams)/, "Events and teams"],
   [/^\/organizations(\/\{orgId\})?$/, "Organizations"],
   [/./, "Funds and investments"],
 ];
