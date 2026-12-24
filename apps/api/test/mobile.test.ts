@@ -70,6 +70,20 @@ describe("mobile sign-in", () => {
     expect((await exchange({ code: signedOut.code, codeVerifier: signedOut.codeVerifier, redirectUri: APP })).code).toBe("INVALID_CODE");
   });
 
+  it("leaves no app session behind when the browser's session ends during the exchange", async () => {
+    const { client, email } = await signedIn();
+    const { code, codeVerifier } = await start(client);
+    // A recovery that ends just before the app's session is saved.
+    await env.DB.prepare("CREATE TRIGGER test_recovery AFTER INSERT ON sessions BEGIN DELETE FROM sessions WHERE user_id = NEW.user_id AND id <> NEW.id; END").run();
+    try {
+      const reply = await exchange({ code, codeVerifier, redirectUri: APP });
+      expect([reply.code, reply.data.token]).toEqual(["INVALID_CODE", undefined]);
+    } finally {
+      await env.DB.prepare("DROP TRIGGER test_recovery").run();
+    }
+    expect(await all("SELECT s.id FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = ?", email)).toEqual([]);
+  });
+
   it("is off until an address is set, and then accepts only that exact address", async () => {
     const { client } = await signedIn();
     for (const address of [`${APP}/more`, "jointventure://other", "https://evil.example/done", "https://app.example/done?x=1"]) {

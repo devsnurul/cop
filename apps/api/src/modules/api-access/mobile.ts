@@ -3,8 +3,10 @@ import type { z } from "zod";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { randomToken, sha256, toBase64url } from "../../platform/crypto";
 import { AppError } from "../../platform/errors";
+import { guard, runGuarded } from "../../platform/guard";
 import type { Auth } from "../authentication/auth";
 import type { CurrentSession } from "../authentication/session";
+import { SIGNED_IN } from "./service";
 
 const CODE_MS = 2 * 60 * 1000;
 
@@ -51,11 +53,17 @@ export async function exchangeCode(env: Env, ctx: AuditContext, auth: Auth, user
   if (!from) throw invalid();
   const { internalAdapter } = await auth.$context;
   const session = await internalAdapter.createSession(from.user_id, false, { ipAddress: ctx.ip ?? "", userAgent: `Mobile app: ${userAgent}`.slice(0, 300) });
-  await db.batch([
+  const saved = await runGuarded(db, [
+    guard(db, SIGNED_IN, code.session_id, from.user_id),
     db
       .prepare("UPDATE sessions SET mfa_verified_at = ?, verified_at = ? WHERE id = ?")
       .bind(from.mfa_verified_at, from.verified_at ?? (from.mfa_enabled ? null : from.created_at), session.id),
     auditInsert(db, ctx, { action: "auth.mobile_signed_in", actorId: from.user_id, resourceType: "session", resourceId: session.id }),
   ]);
+  if (!saved) {
+    // The library saved the session by itself, perhaps just after a recovery ended the others.
+    await db.prepare("DELETE FROM sessions WHERE id = ?").bind(session.id).run();
+    throw invalid();
+  }
   return { token: session.token, expiresAt: session.expiresAt.toISOString() };
 }

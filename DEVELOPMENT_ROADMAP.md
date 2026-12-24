@@ -115,6 +115,20 @@ Built in this order, because each step depends on the one before.
 - [ ] After the trial: email delivery, alerts, deployment through GitHub
 - [ ] Items in [SECURITY.md](SECURITY.md#8-before-real-money-is-used)
 
+### v1.1.0, Joint Venture
+
+- [x] New name, logo, design, landing page and search data
+- [x] Every page redesigned and checked in a browser with sample data
+- [x] 2FA optional, with a fresh Google sign-in for sensitive actions
+- [x] Super admin panel, plans with limits (nobody is charged), announcements
+- [x] Invitation links
+- [x] API keys, MCP server and OAuth for AI apps, sign-in for a mobile app (off until an app exists)
+- [x] Two rounds of internal security review. This does not replace an independent test.
+- [ ] Google confirmation tried with a real account
+- [ ] Claude and ChatGPT connected to the live site
+- [ ] Mobile sign-in page on the website, when there is an app
+- [ ] A privacy policy approved by the owner, so Google can open sign-in to everyone
+
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 
 ## Needed from the owner
