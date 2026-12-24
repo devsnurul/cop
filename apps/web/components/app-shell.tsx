@@ -15,7 +15,7 @@ import { currentTheme, setTheme, ThemeButton, THEMES, type Theme } from "@/compo
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callApi, openPage } from "@/lib/api";
-import { findPage, ORG_PAGES, PLATFORM_PAGES } from "@/lib/navigation";
+import { findPage, ORG_PAGES, orgPages, PLATFORM_PAGES, shownPages } from "@/lib/navigation";
 import { useIds } from "@/lib/path";
 import { useAccess, useNotifications, useOrganizations } from "@/lib/session";
 import { SITE_NAME } from "@/lib/site";
@@ -34,13 +34,14 @@ const LINE = "bg-border -mx-1.5 my-1.5 h-px";
 export function AppShell({ me, title, children }: { me: Me | undefined; title: string | undefined; children: ReactNode }) {
   const pathname = usePathname();
   const { orgId, itemId } = useIds();
-  const { load, can } = useAccess(orgId);
+  const { load, can, canAll } = useAccess(orgId);
   const [searching, setSearching] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const inPlatform = me?.platformAdmin === true && /^\/platform(\/|$)/.test(pathname);
   const base = inPlatform ? "/platform" : `/organizations/${orgId}`;
-  const page = inPlatform ? findPage(pathname.slice(base.length), PLATFORM_PAGES) : orgId ? findPage(pathname.slice(base.length)) : undefined;
   const organization = load.data?.organization;
+  const access = { features: organization?.features ?? [], can, canAll };
+  const page = inPlatform ? findPage(pathname.slice(base.length), PLATFORM_PAGES) : orgId ? findPage(pathname.slice(base.length), organization ? orgPages(access) : ORG_PAGES) : undefined;
   const place = inPlatform ? "Platform" : organization?.name;
   const crumbs = [place, page?.label ?? title, itemId ? page?.item : undefined].filter((c) => c !== undefined);
 
@@ -68,7 +69,7 @@ export function AppShell({ me, title, children }: { me: Me | undefined; title: s
   }, []);
 
   const accountPages = me?.platformAdmin ? [...ACCOUNT_PAGES, { href: "/platform", label: "Platform", icon: ShieldCheck }] : ACCOUNT_PAGES;
-  const groups = inPlatform ? PLATFORM_PAGES : organization ? ORG_PAGES.map((g) => ({ ...g, pages: g.pages.filter((p) => !p.needs || can(p.needs)) })).filter((g) => g.pages.length > 0) : [];
+  const groups = inPlatform ? PLATFORM_PAGES : organization ? shownPages(access) : [];
   const sidebar = (
     <>
       <div className="p-3">{me ? <OrganizationSwitcher current={organization} orgId={orgId} /> : <Link href="/organizations" className="block p-2"><Logo /></Link>}</div>
@@ -82,7 +83,7 @@ export function AppShell({ me, title, children }: { me: Me | undefined; title: s
             <div key={group ?? "top"}>
               {group && <p className="text-muted-foreground px-2.5 pb-1.5 text-xs">{group}</p>}
               <ul className="space-y-0.5">
-                {pages.map((p) => <li key={p.path}><NavLink href={base + p.path} label={p.label} icon={p.icon} current={p === page} /></li>)}
+                {pages.map((p) => <li key={p.path}><NavLink href={base + p.path} label={p.label} icon={p.icon} current={p.path === page?.path} /></li>)}
               </ul>
             </div>
           ))

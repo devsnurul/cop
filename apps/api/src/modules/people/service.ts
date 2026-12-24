@@ -1,16 +1,11 @@
-import type { Permission, Person, personDetailsSchema, personInputSchema, personUpdateSchema } from "@cop/contracts";
+import { MAX_PEOPLE, type Permission, type Person, type personDetailsSchema, type personInputSchema, type personUpdateSchema } from "@cop/contracts";
 import type { z } from "zod";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { today } from "../../platform/dates";
-import { AppError } from "../../platform/errors";
+import { AppError, registerFull } from "../../platform/errors";
 import { guard, runGuarded } from "../../platform/guard";
 import type { Access } from "../authorization/access";
 import { decide } from "../authorization/decide";
-
-/** For a fee with the alias `d`: what was paid and not reversed, and whether the rest was waived. */
-export const PAID = `COALESCE((SELECT SUM(x.amount) FROM due_payments x WHERE x.org_id = d.org_id AND x.due_id = d.id
-  AND NOT EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = x.org_id AND r.money_id = x.money_id)), 0)`;
-export const WAIVED = "EXISTS (SELECT 1 FROM due_waivers w WHERE w.org_id = d.org_id AND w.due_id = d.id)";
 
 type Input = z.output<typeof personInputSchema>;
 type PersonRow = {
@@ -25,8 +20,8 @@ export function checker(access: Access, permission: Permission) {
   const actor = { ...access, rules: access.rules.filter((r) => r.permission === permission) };
   return (row: { id: string; user_id: string | null }) => decide(actor, permission, targetOf(row)).allowed;
 }
-/** The user whose rows a query is limited to, or null for someone who may see everybody. Each row is still checked. */
-export const limitedTo = (access: Access, permission: Permission) => (decide(access, permission, { resourceId: null, ownerId: null }).allowed ? null : access.userId);
+/** Whether a query may read everybody. Otherwise it reads only the caller's own person. Each row is still checked. */
+export const seesAll = (access: Access, permission: Permission) => decide(access, permission, { resourceId: null, ownerId: null }).allowed;
 
 function toPerson(access: Access) {
   const manages = checker(access, "person.manage");
@@ -45,8 +40,11 @@ export async function findPerson(db: D1Database, orgId: string, id: string): Pro
 }
 
 export async function listPeople(db: D1Database, access: Access): Promise<Person[]> {
-  // shortcut: no paging up to the 5,000 people the database allows, add it when that limit goes up.
-  const { results } = await db.prepare(`${SELECT} WHERE p.org_id = ?1 AND (?2 IS NULL OR m.user_id = ?2) ORDER BY p.name, p.id`).bind(access.orgId, limitedTo(access, "person.read")).all<PersonRow>();
+  // shortcut: no paging up to MAX_PEOPLE, add it when that limit goes up.
+  const query = seesAll(access, "person.read")
+    ? db.prepare(`${SELECT} WHERE p.org_id = ? ORDER BY p.name, p.id`).bind(access.orgId)
+    : db.prepare(`${SELECT} WHERE p.org_id = ? AND p.membership_id = ?`).bind(access.orgId, access.membershipId);
+  const { results } = await query.all<PersonRow>();
   return results.filter(checker(access, "person.read")).map(toPerson(access));
 }
 
@@ -59,7 +57,7 @@ export async function personDetails(db: D1Database, access: Access, row: PersonR
       .prepare(
         `SELECT (SELECT COUNT(*) FROM event_people x JOIN events e ON e.org_id = x.org_id AND e.id = x.event_id WHERE x.org_id = ?1 AND x.person_id = ?2 AND x.attended = 1 AND e.cancelled_at IS NULL) AS attended,
                 (SELECT COUNT(*) FROM event_people x JOIN events e ON e.org_id = x.org_id AND e.id = x.event_id WHERE x.org_id = ?1 AND x.person_id = ?2 AND x.attended = 0 AND e.cancelled_at IS NULL) AS missed,
-                (SELECT CAST(COALESCE(SUM(d.amount - ${PAID}), 0) AS TEXT) FROM dues d WHERE d.org_id = ?1 AND d.person_id = ?2 AND NOT ${WAIVED}) AS outstanding`,
+                (SELECT CAST(COALESCE(SUM(owed), 0) AS TEXT) FROM dues WHERE org_id = ?1 AND person_id = ?2) AS outstanding`,
       )
       .bind(access.orgId, row.id),
   ]);
@@ -81,12 +79,19 @@ const insertPeople = (db: D1Database, orgId: string, people: (Omit<Input, "membe
       `INSERT INTO people (org_id, id, member_no, name, category, joined_on, phone, email, born_on, contact, membership_id, created_at)
        WITH input AS (SELECT key, value, value ->> 'memberNo' AS no FROM json_each(?2)),
          highest AS (SELECT COALESCE(MAX(CAST(no AS INTEGER)), 0) AS n FROM (SELECT member_no AS no FROM people WHERE org_id = ?1 UNION ALL SELECT no FROM input)
-           WHERE no <> '' AND no NOT GLOB '*[^0-9]*' AND length(no) <= 9)
+           WHERE no <> '' AND no NOT GLOB '*[^0-9]*' AND length(no) <= 8)
        SELECT ?1, value ->> 'id', CASE WHEN no <> '' THEN no ELSE (SELECT n FROM highest) + ROW_NUMBER() OVER (PARTITION BY no = '' ORDER BY key) END,
               value ->> 'name', value ->> 'category', value ->> 'joinedOn', value ->> 'phone', value ->> 'email', value ->> 'bornOn', value ->> 'contact', value ->> 'membershipId', ?3
        FROM input`,
     )
     .bind(orgId, JSON.stringify(people), Date.now());
+
+/** Goes after the insert in the same batch, and counts once however many people were added. */
+const fits = (db: D1Database, orgId: string) => guard(db, "(SELECT COUNT(*) FROM people WHERE org_id = ?) <= ?", orgId, MAX_PEOPLE);
+/** Whoever could unlink their own account could then approve their own fees. */
+const notOwn = (access: Access, ...membershipIds: (string | null)[]) => {
+  if (membershipIds.includes(access.membershipId)) throw new AppError(403, "OWN_PERSON", "This is your own record in the register. Someone else must add or change it.");
+};
 
 /** An account must be an active member here. A link that already exists may stay. */
 async function mustBeMember(db: D1Database, orgId: string, membershipId: string | null, personId: string | null) {
@@ -99,12 +104,15 @@ async function mustBeMember(db: D1Database, orgId: string, membershipId: string 
 }
 
 export async function addPerson(db: D1Database, ctx: AuditContext, access: Access, input: Input) {
+  notOwn(access, input.membershipId);
   await mustBeMember(db, access.orgId, input.membershipId, null);
   const id = crypto.randomUUID();
-  await db.batch([
+  const saved = await runGuarded(db, [
     insertPeople(db, access.orgId, [{ ...input, id }]),
+    fits(db, access.orgId),
     auditInsert(db, ctx, { action: "person.added", actorId: access.userId, orgId: access.orgId, resourceType: "person", resourceId: id }),
   ]);
+  if (!saved) throw registerFull();
   return { id };
 }
 
@@ -123,15 +131,18 @@ export async function importPeople(db: D1Database, ctx: AuditContext, access: Ac
     seen.add(no);
   });
   if (Object.keys(fields).length > 0) throw new AppError(422, "INVALID_INPUT", "Some member numbers can't be used. Nobody was added.", fields);
-  await db.batch([
+  const saved = await runGuarded(db, [
     insertPeople(db, access.orgId, people.map((p) => ({ ...p, id: crypto.randomUUID() }))),
+    fits(db, access.orgId),
     auditInsert(db, ctx, { action: "people.imported", actorId: access.userId, orgId: access.orgId, metadata: { count: people.length } }),
   ]);
+  if (!saved) throw registerFull();
   return { created: people.length };
 }
 
 export async function updatePerson(db: D1Database, ctx: AuditContext, access: Access, before: PersonRow, input: z.output<typeof personUpdateSchema>) {
   const { orgId } = access;
+  notOwn(access, before.membership_id, input.membershipId);
   await mustBeMember(db, orgId, input.membershipId, before.id);
   const old = {
     name: before.name, memberNo: before.member_no, category: before.category, joinedOn: before.joined_on, phone: before.phone, email: before.email,

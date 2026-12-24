@@ -1008,6 +1008,8 @@ export const dues = sqliteTable(
     periodStart: text("period_start").notNull(),
     dueOn: text("due_on").notNull(),
     amount: integer("amount").notNull(),
+    /** Amount - paid - waived. Kept by triggers, which refuse any other value. */
+    owed: integer("owed").notNull(),
     createdBy: text("created_by").notNull().references(() => users.id),
     createdAt: integer("created_at").notNull(),
   },
@@ -1016,15 +1018,21 @@ export const dues = sqliteTable(
     uniqueIndex("dues_once").on(t.orgId, t.planId, t.personId, t.periodStart),
     index("dues_person").on(t.orgId, t.personId, t.dueOn),
     index("dues_due").on(t.orgId, t.dueOn, t.id),
+    index("dues_open").on(t.orgId, t.dueOn, t.id).where(sql`owed > 0`),
     foreignKey({ columns: [t.orgId, t.planId], foreignColumns: [feePlans.orgId, feePlans.id] }),
     foreignKey({ columns: [t.orgId, t.personId], foreignColumns: [people.orgId, people.id] }),
     wholeNumber("dues_amount", "amount", "> 0"),
+    check("dues_owed", sql`owed BETWEEN 0 AND amount`),
   ],
 );
 export const dueWaivers = sqliteTable(
   "due_waivers",
-  { orgId: orgId(), dueId: text("due_id").notNull(), requestId: text("request_id").notNull(), reason: text("reason").notNull(), createdAt: integer("created_at").notNull() },
-  (t) => [primaryKey({ columns: [t.orgId, t.dueId] }), foreignKey({ columns: [t.orgId, t.dueId], foreignColumns: [dues.orgId, dues.id] })],
+  { orgId: orgId(), dueId: text("due_id").notNull(), amount: integer("amount").notNull(), requestId: text("request_id").notNull(), reason: text("reason").notNull(), createdAt: integer("created_at").notNull() },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.dueId] }),
+    foreignKey({ columns: [t.orgId, t.dueId], foreignColumns: [dues.orgId, dues.id] }),
+    wholeNumber("due_waivers_amount", "amount", "> 0"),
+  ],
 );
 
 export const teams = sqliteTable(
@@ -1135,7 +1143,8 @@ export const clubMoney = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.orgId, t.id] }),
-    index("club_money_date").on(t.orgId, t.date, t.id),
+    // Holds all that the yearly summary needs, so it reads no table rows.
+    index("club_money_date").on(t.orgId, t.date, t.id, t.kind, t.amount),
     index("club_money_reference").on(t.orgId, t.method, sql`lower(${t.reference})`),
     index("club_money_event").on(t.orgId, t.eventId),
     foreignKey({ columns: [t.orgId, t.accountId], foreignColumns: [accounts.orgId, accounts.id] }),
@@ -1143,12 +1152,17 @@ export const clubMoney = sqliteTable(
     foreignKey({ columns: [t.orgId, t.eventId], foreignColumns: [events.orgId, events.id] }),
     wholeNumber("club_money_amount", "amount", "> 0"),
     check("club_money_person", sql`(kind = 'fees') = (person_id IS NOT NULL)`),
+    check("club_money_kind", sql`kind IN ('fees', 'income', 'spending')`),
   ],
 );
 export const clubMoneyReversals = sqliteTable(
   "club_money_reversals",
   { orgId: orgId(), moneyId: text("money_id").notNull(), requestId: text("request_id").notNull(), date: text("date").notNull(), reason: text("reason").notNull(), createdAt: integer("created_at").notNull() },
-  (t) => [primaryKey({ columns: [t.orgId, t.moneyId] }), foreignKey({ columns: [t.orgId, t.moneyId], foreignColumns: [clubMoney.orgId, clubMoney.id] })],
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.moneyId] }),
+    index("club_money_reversals_date").on(t.orgId, t.date),
+    foreignKey({ columns: [t.orgId, t.moneyId], foreignColumns: [clubMoney.orgId, clubMoney.id] }),
+  ],
 );
 export const duePayments = sqliteTable(
   "due_payments",

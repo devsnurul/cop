@@ -22,7 +22,7 @@ export const events = new OpenAPIHono<AppEnv>({ defaultHook })
     async (c) => reply(c, await service.listEvents(c.env.DB, await mustHold(c, "event.read"), c.req.valid("query"))),
   )
   .openapi(
-    createRoute({ method: "post", path: base, summary: "Plan an event", middleware: requireMember, request: { params: org, ...jsonBody(contracts.eventInputSchema) }, responses: responds(contracts.createdSchema) }),
+    createRoute({ method: "post", path: base, summary: "Plan an event, once or every week. The answer has the first one", middleware: requireMember, request: { params: org, ...jsonBody(contracts.newEventSchema) }, responses: responds(contracts.createdSchema) }),
     async (c) => reply(c, await service.createEvent(c.env.DB, auditContext(c), await authorize(c, "event.manage", {}), c.req.valid("json"))),
   )
   .openapi(

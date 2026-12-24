@@ -10,10 +10,10 @@ import { useOrganization, useOrgQuery } from "@/components/organization";
 import { PanelButton, useClosePanel } from "@/components/panel";
 import { Card, CardContent } from "@/components/ui/card";
 import { callApi } from "@/lib/api";
-import { describeTiers, NAMES } from "./describe";
+import { describeTiers, isUsed, NAMES } from "./describe";
 
 export function Rules({ roles }: { roles: Role[] }) {
-  const { can } = useOrganization();
+  const { organization, can } = useOrganization();
   const policies = useOrgQuery("/approvals/policies", policyListSchema);
   const [text, setText] = useState("");
   const change = can("approval_policy.create");
@@ -25,7 +25,7 @@ export function Rules({ roles }: { roles: Role[] }) {
         <CardContent>
           <Loaded query={policies}>
             {(all) => {
-              const list = all.filter((p) => matches(NAMES[p.operation], text));
+              const list = all.filter((p) => isUsed(p.operation, organization.features) && matches(NAMES[p.operation], text));
               if (list.length === 0) return <p role="status" className="text-muted-foreground">No rule has these words.</p>;
               return (
                 <Table
@@ -53,6 +53,7 @@ const EMPTY: Draft = { roleId: "", requiredCount: "1", deadlineHours: "" };
 const HAS_AMOUNT: Operation[] = [
   "journal_entry", "journal_reversal", "capital_call", "commitment_cancel", "contribution", "unit_issue", "withdrawal", "capital_return", "payout",
   "investment_funding", "investment_income", "investment_sale", "investment_valuation", "expense", "distribution",
+  "due_payment", "due_waiver", "club_money", "club_money_reversal",
 ];
 
 function ChangeRule({ operation, tiers: current, roles }: { operation: Operation; tiers: Tiers; roles: Role[] }) {

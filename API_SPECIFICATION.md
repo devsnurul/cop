@@ -94,6 +94,13 @@ Every command that moves money or changes holdings only creates an approval requ
 | `/payouts` | list what is owed and paid to shareholders, `pay` (report a payment) |
 | `/accounting` | set up, accounts, entries (ask to post or reverse, list by account), trial balance, periods, close, ask to reopen. Approve under `/approvals`. `reconciliation`: read an account, import bank lines, match, undo. |
 | `/distributions` | list with every line, `limits` (profit that can be shared now), ask |
+| `/people` | member register: list, add, read, change, `import` (all or nothing) |
+| `/fee-plans` | list, add, change |
+| `/dues` | list (`status=unpaid` is oldest first), `charge`. `payments` and `{id}/waive` ask for approval. |
+| `/club-money` | list, `summary` for a year. Recording income or spending and `{id}/reverse` ask for approval. |
+| `/events` | list (30 days back by default, 200 at most), add (`weeks` repeats it), read, change, `cancel`, `reply`, `attendance`, `result` |
+| `/teams` | list, add, read, change, `players` |
+| `/committee` | list, add a post, `{id}/end` |
 | `/announcements` | list, send |
 | `/approvals` | list, decide, cancel, `policies`, `security` (the 2FA rule), `valuation-limit`, `delegations` |
 | `/analytics/dashboard` | totals, 12 months, risks and an estimate |

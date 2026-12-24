@@ -4,7 +4,7 @@ Status: proposed (Phase 1).
 
 ## 1. Purpose and scope
 
-Joint Venture lets independent organizations manage members, shareholders, pooled and individual investments, accounting and profit distribution. Each organization's data is private to it. The web application comes first, and a mobile application will later use the same API.
+Joint Venture lets independent organizations manage members, shareholders, pooled and individual investments, accounting and profit distribution. Sports clubs, social clubs and associations use it for their member register, fees, money, events, teams and committee. Each organization's data is private to it. The web application comes first, and a mobile application will later use the same API.
 
 **Out of scope:** acting as a bank, wallet or custodian; executing trades; giving investment advice; filing taxes.
 
@@ -20,6 +20,10 @@ Joint Venture lets independent organizations manage members, shareholders, poole
 | Compliance officer | Review applications, identity documents and agreements |
 | Auditor | Read everything in the organization, change nothing |
 | Shareholder | See their own holdings, contributions, profit and statements |
+| Club treasurer | Charge fees, record payments, income and spending |
+| Club secretary | Keep the member register, events and committee |
+| Coach | Plan practices and matches, choose the squad, record who came |
+| Club member | See their own record and fees, and reply to events |
 
 ## 3. Functional requirements
 
@@ -54,6 +58,13 @@ Joint Venture lets independent organizations manage members, shareholders, poole
 | NTF-1 | In-app and email notifications with preferences | 7 |
 | RPT-2 | Exports with permission checks: CSV that opens in Excel, and PDF through the browser's "Save as PDF". There are no .xlsx files. | 7 |
 | PLT-1 | Platform administration, health, usage, feature flags | 7 |
+| CLB-1 | An organization chooses what it is, and which features its pages show | 8 |
+| CLB-2 | Member register of up to 1,000 people without accounts, with import from CSV. Private details only for those who keep the register and the linked person. | 8 |
+| CLB-3 | Fees once, monthly, quarterly or yearly. Charging twice skips who was charged. Part payments, waivers, and what is overdue. | 8 |
+| CLB-4 | Other income and spending, in the same double-entry books. Mistakes are reversed. | 8 |
+| CLB-5 | A second person approves every fee payment, waiver, income, expense and reversal. Nobody approves their own. | 8 |
+| CLB-6 | Events with replies and attendance, weekly repeats, teams with a squad, match results | 8 |
+| CLB-7 | Committee posts, with past terms kept | 8 |
 
 Audit events are not a separate phase. Every feature writes them from Phase 3 onward.
 

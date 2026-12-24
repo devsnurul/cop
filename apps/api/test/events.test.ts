@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { notifyEvent } from "../src/modules/events/notify";
+import { listEvents } from "../src/modules/events/service";
 import { all } from "./client";
 import { addPerson, at, openClubs } from "./club";
 import type { Person, Row } from "./organization";
@@ -60,6 +61,70 @@ describe("planning", () => {
     expect(await ids(`&from=${at(-24 * 60)}&to=${at(20)}`)).toEqual([old, soon]);
     expect(await ids(`&to=${at(-24 * 35)}`)).toEqual([old]);
     expect((await member.client.get(`${f.o.root}/events?from=yesterday`)).code).toBe("INVALID_INPUT");
+  });
+
+  it("plans a weekly event at the same local time, also when the clocks change", async () => {
+    const mine = await newTeam("Weekly");
+    await env.DB.prepare("UPDATE organizations SET timezone = 'Europe/London' WHERE id = ?").bind(f.o.org).run();
+    try {
+      const id = await plan(practice(0, { teamId: mine, startsAt: "2027-03-21T18:00:00.000Z", endsAt: "2027-03-21T19:30:00.000Z", weeks: 3 }));
+      const planned = await f.o.list(member, `/events?teamId=${mine}&from=2027-01-01T00:00:00Z`);
+      expect(planned.map((e) => [e.startsAt, e.endsAt])).toEqual([
+        ["2027-03-21T18:00:00.000Z", "2027-03-21T19:30:00.000Z"], ["2027-03-28T17:00:00.000Z", "2027-03-28T18:30:00.000Z"], ["2027-04-04T17:00:00.000Z", "2027-04-04T18:30:00.000Z"],
+      ]);
+      expect(planned[0]!.id).toBe(id);
+      const audits = await all("SELECT resource_id, metadata_json FROM audit_events WHERE org_id = ? AND action = 'event.created' AND metadata_json LIKE ?", f.o.org, `%${mine}%`);
+      expect(audits).toHaveLength(1);
+      expect(JSON.parse(String(audits[0]!.metadata_json))).toMatchObject({ events: 3 });
+      await coach.client.post(path(id, "/cancel"));
+      expect((await f.o.list(member, `/events?teamId=${mine}&from=2027-01-01T00:00:00Z`)).map((e) => e.cancelled)).toEqual([true, false, false]);
+    } finally {
+      await env.DB.prepare("UPDATE organizations SET timezone = 'Asia/Dhaka' WHERE id = ?").bind(f.o.org).run();
+    }
+  });
+
+  it("reads only the caller's own reply for the list, and counts in the details", async () => {
+    const mine = await newTeam("Cheap");
+    const id = await plan(practice(24, { teamId: mine }));
+    const others = JSON.stringify(Array.from({ length: 300 }, () => crypto.randomUUID()));
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO people (org_id, id, member_no, name, status, joined_on, created_at) SELECT ?, value, value, 'Many', 'left', '2026-01-01', 1 FROM json_each(?)").bind(f.o.org, others),
+      env.DB.prepare("INSERT INTO event_people (org_id, event_id, person_id, reply) SELECT ?, ?, value, 'yes' FROM json_each(?)").bind(f.o.org, id, others),
+    ]);
+    await reply(id, "maybe");
+    const [listed] = await f.o.list(member, `/events?teamId=${mine}`);
+    expect(listed).toMatchObject({ id, myReply: "maybe" });
+    expect(listed).not.toHaveProperty("yes");
+    expect(await details(id, member)).toMatchObject({ yes: 300, maybe: 1, no: 0, attended: 0, myReply: "maybe" });
+    let rowsRead = 0;
+    const counting = { prepare: (sql: string) => ({ bind: (...values: unknown[]) => ({ all: async () => {
+      const answer = await env.DB.prepare(sql).bind(...values).all();
+      rowsRead += answer.meta.rows_read;
+      return answer;
+    } }) }) } as unknown as D1Database;
+    const access = { orgId: f.o.org, membershipId: member.membershipId, userId: "", timezone: "Asia/Dhaka", rules: [] };
+    await listEvents(counting, access, { from: at(23), to: at(25), teamId: mine });
+    expect(rowsRead).toBeGreaterThan(0);
+    expect(rowsRead).toBeLessThan(100);
+  });
+
+  it("plans all the weeks or none, up to 52, and never repeats a match", async () => {
+    const mine = await newTeam("All or none");
+    const planned = async () => (await f.o.list(member, `/events?teamId=${mine}`)).length;
+    await env.DB.prepare("CREATE TRIGGER stop_third BEFORE INSERT ON events WHEN (SELECT COUNT(*) FROM events WHERE team_id = NEW.team_id) = 2 BEGIN SELECT RAISE(ABORT, 'stop'); END").run();
+    try {
+      expect((await create(practice(24, { teamId: mine, weeks: 3 }))).status).toBe(500);
+    } finally {
+      await env.DB.prepare("DROP TRIGGER stop_third").run();
+    }
+    expect(await planned()).toBe(0);
+    for (const weeks of [0, 1.5, 53]) expect((await create(practice(24, { teamId: mine, weeks }))).code).toBe("INVALID_INPUT");
+    expect((await create(match(24, { teamId: mine, weeks: 2 }))).code).toBe("INVALID_INPUT");
+    expect(await planned()).toBe(0);
+    await plan(practice(24, { teamId: mine, weeks: 52 }));
+    expect(await planned()).toBe(52);
+    const told = await all("SELECT id FROM outbox WHERE topic = 'event.changed' AND payload_json ->> 'eventId' IN (SELECT id FROM events WHERE team_id = ?)", mine);
+    expect(told).toEqual([]);
   });
 
   it("refuses teams, people and events of another club", async () => {
@@ -183,6 +248,22 @@ describe("cancelling and moving", () => {
     const titles = async (person: Person) => ((await person.client.get("/notifications")).data as unknown as { items: Row[] }).items.map((n) => n.title).filter((t) => String(t).endsWith("Drill")).sort();
     expect(await titles(member)).toEqual(["Cancelled: Drill", "New time: Drill"]);
     expect(await titles(coach)).toEqual([]);
+  });
+
+  it("gives one notice after several changes in a row, also when it moves back, and not before things settle", async () => {
+    const body = practice(40, { title: "Sprint" });
+    const id = await plan(body);
+    for (const hour of [39, 38, 39]) await put(id, "", { ...body, startsAt: at(hour) });
+    const messages = await outbox(id);
+    expect(messages).toHaveLength(3);
+    const [timing] = await all("SELECT MIN(available_at - created_at) AS wait FROM outbox WHERE topic = 'event.changed' AND payload_json ->> 'eventId' = ?", id);
+    expect(timing).toEqual({ wait: 300_000 });
+    for (const m of messages) await notifyEvent(env, m.payload, m.id);
+    const told = await all("SELECT id, title FROM notifications WHERE org_id = ? AND title LIKE '%Sprint'", f.o.org);
+    expect(told).toHaveLength(2);
+    expect(told.every((n) => n.title === "New time: Sprint" && String(n.id).startsWith(messages[2]!.id))).toBe(true);
+    await coach.client.post(path(id, "/cancel"));
+    expect(await all("SELECT available_at - created_at AS wait FROM outbox WHERE topic = 'event.changed' AND payload_json ->> 'eventId' = ? ORDER BY rowid DESC LIMIT 1", id)).toEqual([{ wait: 0 }]);
   });
 
   it("tells every linked member when the event is for the whole club, and nobody when it is over", async () => {

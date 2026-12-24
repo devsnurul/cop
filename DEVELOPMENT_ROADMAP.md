@@ -131,6 +131,16 @@ Built in this order, because each step depends on the one before.
 - [ ] Mobile sign-in page on the website, when there is an app
 - [ ] A privacy policy approved by the owner, so Google can open sign-in to everyone
 
+### v1.2.0, clubs and associations
+
+- [x] Organization types and features
+- [x] Member register, fees, club money, events, teams, matches and committee, in the API and on the website
+- [x] Internal security review, with its findings fixed
+- [ ] Migration, club flow and investment flow run on staging
+- [ ] Released to https://jointventure.space
+- [ ] A real club has used it for a month
+- [ ] An accountant has checked the cash basis for fees
+
 **Done when:** staging has run a full cycle from membership to paid distribution, and every pre-launch item is complete.
 
 ## Needed from the owner

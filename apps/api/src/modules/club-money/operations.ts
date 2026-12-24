@@ -5,10 +5,9 @@ import { guard } from "../../platform/guard";
 import { reverseEntry, type Line } from "../accounting/journal";
 import type { ApprovedRequest, Definition } from "../approvals/operations";
 import { post } from "../capital/operations";
-import { PAID, WAIVED } from "../people/service";
 
 export type MoneyRow = {
-  id: string; kind: "fees" | "income" | "spending"; account: string; person_id: string | null; person: string | null; user_id: string | null;
+  id: string; kind: "fees" | "income" | "spending"; account: string; person_id: string | null; person: string | null; user_id: string | null; membership_id: string | null;
   amount: string; date: string; reference: string; description: string; reversed: number; entry_id: string;
 };
 export const mustStand = (money: MoneyRow) => {
@@ -17,7 +16,7 @@ export const mustStand = (money: MoneyRow) => {
 export async function findMoney(db: D1Database, orgId: string, id: string): Promise<MoneyRow> {
   const row = await db
     .prepare(
-      `SELECT c.id, c.kind, a.name AS account, c.person_id, p.name AS person, m.user_id, CAST(c.amount AS TEXT) AS amount, c.date, c.reference, c.description, e.id AS entry_id,
+      `SELECT c.id, c.kind, a.name AS account, c.person_id, p.name AS person, p.membership_id, m.user_id, CAST(c.amount AS TEXT) AS amount, c.date, c.reference, c.description, e.id AS entry_id,
               EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = c.org_id AND r.money_id = c.id) AS reversed
        FROM club_money c JOIN accounts a ON a.org_id = c.org_id AND a.id = c.account_id JOIN journal_entries e ON e.org_id = c.org_id AND e.idempotency_key = 'club_money:' || c.id
        LEFT JOIN people p ON p.org_id = c.org_id AND p.id = c.person_id LEFT JOIN memberships m ON m.org_id = p.org_id AND m.id = p.membership_id
@@ -33,7 +32,8 @@ type DueRow = { id: string; person_id: string; person: string; user_id: string |
 export async function findDues(db: D1Database, orgId: string, ids: string[]): Promise<DueRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT d.id, d.person_id, p.name AS person, p.membership_id, m.user_id, f.name AS fee, d.period_start, CAST(d.amount - ${PAID} AS TEXT) AS outstanding, ${WAIVED} AS waived
+      `SELECT d.id, d.person_id, p.name AS person, p.membership_id, m.user_id, f.name AS fee, d.period_start, CAST(d.owed AS TEXT) AS outstanding,
+              EXISTS (SELECT 1 FROM due_waivers w WHERE w.org_id = d.org_id AND w.due_id = d.id) AS waived
        FROM dues d JOIN people p ON p.org_id = d.org_id AND p.id = d.person_id JOIN fee_plans f ON f.org_id = d.org_id AND f.id = d.plan_id
        LEFT JOIN memberships m ON m.org_id = p.org_id AND m.id = p.membership_id
        WHERE d.org_id = ? AND d.id IN (SELECT value FROM json_each(?))`,
@@ -67,7 +67,7 @@ type Keys = Extract<Operation, "due_payment" | "due_waiver" | "club_money" | "cl
 export const CLUB_OPERATIONS: Record<Keys, Definition> = {
   due_payment: {
     permission: "club_money.approve",
-    // Reads nothing: triggers refuse a fee that was paid or waived meanwhile, and a reference that was used.
+    // Reads nothing: triggers refuse more than is still owed, and a reference that was used.
     onApprove: (db, request) => {
       const input = request.payload as z.output<typeof duePaymentSchema>;
       return [
@@ -90,8 +90,8 @@ export const CLUB_OPERATIONS: Record<Keys, Definition> = {
       // The approver agreed to waive the amount in the request, not another one.
       if (due?.outstanding !== outstanding) throw new AppError(409, "FEE_CHANGED", "What is owed on this fee changed after the request. Reject it and ask again.");
       return [
-        guard(db, `(SELECT d.amount - ${PAID} FROM dues d WHERE d.org_id = ? AND d.id = ?) = CAST(? AS INTEGER)`, orgId, dueId, outstanding),
-        db.prepare("INSERT INTO due_waivers (org_id, due_id, request_id, reason, created_at) VALUES (?, ?, ?, ?, ?)").bind(orgId, dueId, id, reason, Date.now()),
+        guard(db, "(SELECT owed FROM dues WHERE org_id = ? AND id = ?) = CAST(? AS INTEGER)", orgId, dueId, outstanding),
+        db.prepare("INSERT INTO due_waivers (org_id, due_id, amount, request_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(orgId, dueId, Number(outstanding), id, reason, Date.now()),
       ];
     },
   },

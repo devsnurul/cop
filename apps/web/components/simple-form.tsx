@@ -1,11 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useId, useRef, useState, type HTMLInputTypeAttribute } from "react";
-import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from "react-hook-form";
+import { useEffect, useId, useRef, useState, type HTMLInputTypeAttribute, type ReactNode } from "react";
+import { useForm, useWatch, type Control, type DefaultValues, type FieldValues, type Path, type Resolver } from "react-hook-form";
 import type { ZodType } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { SearchSelect } from "@/components/filters";
 import { Input } from "@/components/ui/input";
 import { ApiFailure, messageOf } from "@/lib/api";
 import { forgetDraft, isOnlyPanel, returned, setSubmitting } from "@/lib/keep";
@@ -17,8 +18,10 @@ type Field<T> = {
   autoComplete?: string;
   hint?: string;
   numeric?: boolean;
-  /** Shows a list to choose from. */
-  options?: { value: string; label: string }[];
+  /** Shows a list to choose from. When the choices have an `about`, all of them are open to read. */
+  options?: { value: string; label: string; about?: string }[];
+  /** Puts this search above a long list of people. */
+  search?: string;
   multiline?: boolean;
   value?: string;
   /** Not kept in the browser while Google confirms who the person is. Passwords and codes never are. */
@@ -29,9 +32,15 @@ export type SimpleFormProps<T extends FieldValues> = {
   fields: Field<T>[];
   /** Values the person doesn't fill in, for a schema that needs them. */
   hidden?: Partial<T>;
+  /** A line above the button that follows what is typed. */
+  summary?: (values: T) => ReactNode;
   submitLabel: string;
   onSubmit: (values: T) => Promise<unknown>;
 };
+
+const Summary = <T extends FieldValues>({ control, summary }: { control: Control<T>; summary: (values: T) => ReactNode }) => (
+  <p aria-live="polite" className="text-sm empty:hidden">{summary(useWatch({ control }) as T)}</p>
+);
 
 const BOX = "w-full rounded-md border bg-card px-3 text-base aria-invalid:border-destructive";
 
@@ -40,6 +49,7 @@ export function SimpleForm<T extends FieldValues>({
   schema,
   fields,
   hidden,
+  summary,
   submitLabel,
   onSubmit,
 }: SimpleFormProps<T>) {
@@ -50,7 +60,7 @@ export function SimpleForm<T extends FieldValues>({
     const draft = returned()?.draft;
     return draft?.form === formKey ? draft.values : null;
   });
-  const { register, handleSubmit, setError, formState } = useForm<T>({
+  const { control, register, handleSubmit, setError, formState } = useForm<T>({
     resolver: zodResolver(schema) as Resolver<T>,
     defaultValues: { ...hidden, ...Object.fromEntries(fields.map((f) => [f.name, kept?.[f.name] ?? f.value ?? f.options?.[0]?.value ?? ""])) } as DefaultValues<T>,
   });
@@ -96,12 +106,28 @@ export function SimpleForm<T extends FieldValues>({
           "aria-describedby": error || field.hint ? `${inputId}-note` : undefined,
           ...register(field.name),
         };
+        if (field.options?.some((o) => o.about)) {
+          return (
+            <fieldset key={field.name} aria-describedby={shared["aria-describedby"]} className="space-y-1.5">
+              <legend className="mb-1.5 text-sm font-medium">{field.label}</legend>
+              {field.options.map((o) => (
+                <label key={o.value} className="bg-card hover:bg-accent has-checked:border-primary has-checked:bg-secondary/60 flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors">
+                  <input {...register(field.name)} type="radio" value={o.value} className="mt-0.5" />
+                  <span className="min-w-0"><span className="block font-medium">{o.label}</span><span className="text-muted-foreground block">{o.about}</span></span>
+                </label>
+              ))}
+              {(error ?? field.hint) && <p id={`${inputId}-note`} className={error ? "text-destructive text-sm" : "text-muted-foreground text-sm"}>{error ?? field.hint}</p>}
+            </fieldset>
+          );
+        }
         return (
           <div key={field.name} className="space-y-1.5">
             <label htmlFor={inputId} className="text-sm font-medium">
               {field.label}
             </label>
-            {field.options ? (
+            {field.options && field.search ? (
+              <SearchSelect {...shared} label={field.search} options={field.options} className={`${BOX} h-10`} />
+            ) : field.options ? (
               <select {...shared} className={`${BOX} h-10`}>
                 {field.options.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -127,6 +153,7 @@ export function SimpleForm<T extends FieldValues>({
           </div>
         );
       })}
+      {summary && <Summary control={control} summary={summary} />}
       <Button type="submit" className="min-w-32" disabled={isSubmitting}>
         {isSubmitting ? "Please wait…" : submitLabel}
       </Button>

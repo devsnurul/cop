@@ -17,10 +17,11 @@ CREATE TABLE `club_money` (
 	FOREIGN KEY (`org_id`,`person_id`) REFERENCES `people`(`org_id`,`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`org_id`,`event_id`) REFERENCES `events`(`org_id`,`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "club_money_amount" CHECK(typeof(amount) = 'integer' AND amount > 0),
-	CONSTRAINT "club_money_person" CHECK((kind = 'fees') = (person_id IS NOT NULL))
+	CONSTRAINT "club_money_person" CHECK((kind = 'fees') = (person_id IS NOT NULL)),
+	CONSTRAINT "club_money_kind" CHECK(kind IN ('fees', 'income', 'spending'))
 );
 --> statement-breakpoint
-CREATE INDEX `club_money_date` ON `club_money` (`org_id`,`date`,`id`);--> statement-breakpoint
+CREATE INDEX `club_money_date` ON `club_money` (`org_id`,`date`,`id`,`kind`,`amount`);--> statement-breakpoint
 CREATE INDEX `club_money_reference` ON `club_money` (`org_id`,`method`,lower("reference"));--> statement-breakpoint
 CREATE INDEX `club_money_event` ON `club_money` (`org_id`,`event_id`);--> statement-breakpoint
 CREATE TABLE `club_money_reversals` (
@@ -35,6 +36,7 @@ CREATE TABLE `club_money_reversals` (
 	FOREIGN KEY (`org_id`,`money_id`) REFERENCES `club_money`(`org_id`,`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
+CREATE INDEX `club_money_reversals_date` ON `club_money_reversals` (`org_id`,`date`);--> statement-breakpoint
 CREATE TABLE `committee_posts` (
 	`org_id` text NOT NULL,
 	`id` text NOT NULL,
@@ -66,12 +68,14 @@ CREATE INDEX `due_payments_due` ON `due_payments` (`org_id`,`due_id`);--> statem
 CREATE TABLE `due_waivers` (
 	`org_id` text NOT NULL,
 	`due_id` text NOT NULL,
+	`amount` integer NOT NULL,
 	`request_id` text NOT NULL,
 	`reason` text NOT NULL,
 	`created_at` integer NOT NULL,
 	PRIMARY KEY(`org_id`, `due_id`),
 	FOREIGN KEY (`org_id`) REFERENCES `organizations`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`org_id`,`due_id`) REFERENCES `dues`(`org_id`,`id`) ON UPDATE no action ON DELETE no action
+	FOREIGN KEY (`org_id`,`due_id`) REFERENCES `dues`(`org_id`,`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "due_waivers_amount" CHECK(typeof(amount) = 'integer' AND amount > 0)
 );
 --> statement-breakpoint
 CREATE TABLE `dues` (
@@ -82,6 +86,7 @@ CREATE TABLE `dues` (
 	`period_start` text NOT NULL,
 	`due_on` text NOT NULL,
 	`amount` integer NOT NULL,
+	`owed` integer NOT NULL,
 	`created_by` text NOT NULL,
 	`created_at` integer NOT NULL,
 	PRIMARY KEY(`org_id`, `id`),
@@ -89,12 +94,14 @@ CREATE TABLE `dues` (
 	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`org_id`,`plan_id`) REFERENCES `fee_plans`(`org_id`,`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`org_id`,`person_id`) REFERENCES `people`(`org_id`,`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "dues_amount" CHECK(typeof(amount) = 'integer' AND amount > 0)
+	CONSTRAINT "dues_amount" CHECK(typeof(amount) = 'integer' AND amount > 0),
+	CONSTRAINT "dues_owed" CHECK(owed BETWEEN 0 AND amount)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `dues_once` ON `dues` (`org_id`,`plan_id`,`person_id`,`period_start`);--> statement-breakpoint
 CREATE INDEX `dues_person` ON `dues` (`org_id`,`person_id`,`due_on`);--> statement-breakpoint
 CREATE INDEX `dues_due` ON `dues` (`org_id`,`due_on`,`id`);--> statement-breakpoint
+CREATE INDEX `dues_open` ON `dues` (`org_id`,`due_on`,`id`) WHERE owed > 0;--> statement-breakpoint
 CREATE TABLE `event_people` (
 	`org_id` text NOT NULL,
 	`event_id` text NOT NULL,
@@ -212,17 +219,31 @@ WITH RECURSIVE code(org_id, n) AS (
 )
 INSERT INTO accounts (org_id, id, code, name, type) SELECT org_id, 'membership-fees', CAST(MAX(n) AS TEXT), 'Membership fees', 'income' FROM code GROUP BY org_id;--> statement-breakpoint
 INSERT INTO account_mappings (org_id, event_key, account_id) SELECT org_id, 'membership_fees', id FROM accounts WHERE id = 'membership-fees';--> statement-breakpoint
--- shortcut: one fixed limit for every organization, to protect the shared database. Move it into plans when a club needs more.
-CREATE TRIGGER people_limit AFTER INSERT ON people BEGIN
-  SELECT RAISE(ABORT, 'plan: people') WHERE (SELECT COUNT(*) FROM people WHERE org_id = NEW.org_id) > 5000;
+-- INSERT OR REPLACE deletes the row it replaces without running delete triggers, so every unique key is checked here.
+CREATE TRIGGER people_no_replace BEFORE INSERT ON people BEGIN
+  SELECT RAISE(ABORT, 'record: people are kept') WHERE EXISTS (SELECT 1 FROM people WHERE org_id = NEW.org_id AND id = NEW.id);
+  SELECT RAISE(ABORT, 'people: member number used') WHERE EXISTS (SELECT 1 FROM people WHERE org_id = NEW.org_id AND lower(member_no) = lower(NEW.member_no));
+  SELECT RAISE(ABORT, 'people: account linked') WHERE EXISTS (SELECT 1 FROM people WHERE org_id = NEW.org_id AND membership_id = NEW.membership_id);
 END;--> statement-breakpoint
 CREATE TRIGGER people_no_delete BEFORE DELETE ON people BEGIN SELECT RAISE(ABORT, 'record: people are kept'); END;--> statement-breakpoint
-CREATE TRIGGER dues_no_update BEFORE UPDATE ON dues BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
+-- `owed` is what is still unpaid. The triggers on payments, waivers and reversals keep it, and no other value is accepted here.
+CREATE TRIGGER dues_owed_start BEFORE INSERT ON dues WHEN NEW.owed IS NOT NEW.amount BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
+CREATE TRIGGER dues_no_update BEFORE UPDATE ON dues WHEN NEW.org_id IS NOT OLD.org_id OR NEW.id IS NOT OLD.id OR NEW.plan_id IS NOT OLD.plan_id OR NEW.person_id IS NOT OLD.person_id
+  OR NEW.period_start IS NOT OLD.period_start OR NEW.due_on IS NOT OLD.due_on OR NEW.amount IS NOT OLD.amount OR NEW.created_by IS NOT OLD.created_by OR NEW.created_at IS NOT OLD.created_at
+  OR NEW.owed IS NOT OLD.amount - COALESCE((SELECT amount FROM due_waivers WHERE org_id = OLD.org_id AND due_id = OLD.id), 0)
+    - COALESCE((SELECT SUM(p.amount) FROM due_payments p WHERE p.org_id = OLD.org_id AND p.due_id = OLD.id
+        AND NOT EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = p.org_id AND r.money_id = p.money_id)), 0)
+BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
 CREATE TRIGGER dues_no_delete BEFORE DELETE ON dues BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
-CREATE TRIGGER dues_no_replace BEFORE INSERT ON dues WHEN EXISTS (SELECT 1 FROM dues WHERE org_id = NEW.org_id AND id = NEW.id) BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
+CREATE TRIGGER dues_no_replace BEFORE INSERT ON dues WHEN EXISTS (SELECT 1 FROM dues WHERE org_id = NEW.org_id AND id = NEW.id)
+  OR EXISTS (SELECT 1 FROM dues WHERE org_id = NEW.org_id AND plan_id = NEW.plan_id AND person_id = NEW.person_id AND period_start = NEW.period_start) BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
 CREATE TRIGGER due_waivers_no_update BEFORE UPDATE ON due_waivers BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
 CREATE TRIGGER due_waivers_no_delete BEFORE DELETE ON due_waivers BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
 CREATE TRIGGER due_waivers_once BEFORE INSERT ON due_waivers WHEN EXISTS (SELECT 1 FROM due_waivers WHERE org_id = NEW.org_id AND due_id = NEW.due_id) BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
+CREATE TRIGGER due_waivers_owed AFTER INSERT ON due_waivers BEGIN
+  SELECT RAISE(ABORT, 'club: fee overpaid') WHERE NEW.amount > (SELECT owed FROM dues WHERE org_id = NEW.org_id AND id = NEW.due_id);
+  UPDATE dues SET owed = owed - NEW.amount WHERE org_id = NEW.org_id AND id = NEW.due_id;
+END;--> statement-breakpoint
 CREATE TRIGGER club_money_no_update BEFORE UPDATE ON club_money BEGIN SELECT RAISE(ABORT, 'record: club money is kept'); END;--> statement-breakpoint
 CREATE TRIGGER club_money_no_delete BEFORE DELETE ON club_money BEGIN SELECT RAISE(ABORT, 'record: club money is kept'); END;--> statement-breakpoint
 CREATE TRIGGER club_money_no_replace BEFORE INSERT ON club_money WHEN EXISTS (SELECT 1 FROM club_money WHERE org_id = NEW.org_id AND id = NEW.id) BEGIN SELECT RAISE(ABORT, 'record: club money is kept'); END;--> statement-breakpoint
@@ -234,18 +255,19 @@ CREATE TRIGGER club_money_reference_once BEFORE INSERT ON club_money WHEN EXISTS
 CREATE TRIGGER club_money_reversals_no_update BEFORE UPDATE ON club_money_reversals BEGIN SELECT RAISE(ABORT, 'record: club money is kept'); END;--> statement-breakpoint
 CREATE TRIGGER club_money_reversals_no_delete BEFORE DELETE ON club_money_reversals BEGIN SELECT RAISE(ABORT, 'record: club money is kept'); END;--> statement-breakpoint
 CREATE TRIGGER club_money_reversals_once BEFORE INSERT ON club_money_reversals WHEN EXISTS (SELECT 1 FROM club_money_reversals WHERE org_id = NEW.org_id AND money_id = NEW.money_id) BEGIN SELECT RAISE(ABORT, 'record: club money is kept'); END;--> statement-breakpoint
+CREATE TRIGGER club_money_reversals_owed AFTER INSERT ON club_money_reversals BEGIN
+  UPDATE dues SET owed = owed + (SELECT amount FROM due_payments p WHERE p.org_id = NEW.org_id AND p.money_id = NEW.money_id AND p.due_id = dues.id)
+    WHERE org_id = NEW.org_id AND id IN (SELECT due_id FROM due_payments WHERE org_id = NEW.org_id AND money_id = NEW.money_id);
+END;--> statement-breakpoint
 CREATE TRIGGER due_payments_no_update BEFORE UPDATE ON due_payments BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
 CREATE TRIGGER due_payments_no_delete BEFORE DELETE ON due_payments BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
 CREATE TRIGGER due_payments_no_replace BEFORE INSERT ON due_payments WHEN EXISTS (SELECT 1 FROM due_payments WHERE org_id = NEW.org_id AND money_id = NEW.money_id AND due_id = NEW.due_id) BEGIN SELECT RAISE(ABORT, 'record: fees are kept'); END;--> statement-breakpoint
 CREATE TRIGGER due_payments_same_person BEFORE INSERT ON due_payments WHEN NOT EXISTS (
   SELECT 1 FROM club_money m JOIN dues d ON d.org_id = m.org_id AND d.id = NEW.due_id AND d.person_id = m.person_id WHERE m.org_id = NEW.org_id AND m.id = NEW.money_id AND m.kind = 'fees'
 ) BEGIN SELECT RAISE(ABORT, 'club: other person'); END;--> statement-breakpoint
-CREATE TRIGGER due_payments_not_waived BEFORE INSERT ON due_payments WHEN EXISTS (SELECT 1 FROM due_waivers WHERE org_id = NEW.org_id AND due_id = NEW.due_id) BEGIN SELECT RAISE(ABORT, 'club: fee waived'); END;--> statement-breakpoint
 CREATE TRIGGER due_payments_not_over AFTER INSERT ON due_payments BEGIN
-  SELECT RAISE(ABORT, 'club: fee overpaid') WHERE (
-    SELECT SUM(p.amount) FROM due_payments p WHERE p.org_id = NEW.org_id AND p.due_id = NEW.due_id
-      AND NOT EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = p.org_id AND r.money_id = p.money_id)
-  ) > (SELECT amount FROM dues WHERE org_id = NEW.org_id AND id = NEW.due_id);
+  SELECT RAISE(ABORT, 'club: fee overpaid') WHERE NEW.amount > (SELECT owed FROM dues WHERE org_id = NEW.org_id AND id = NEW.due_id);
   SELECT RAISE(ABORT, 'club: more than received') WHERE (SELECT SUM(amount) FROM due_payments WHERE org_id = NEW.org_id AND money_id = NEW.money_id)
     > (SELECT amount FROM club_money WHERE org_id = NEW.org_id AND id = NEW.money_id);
+  UPDATE dues SET owed = owed - NEW.amount WHERE org_id = NEW.org_id AND id = NEW.due_id;
 END;

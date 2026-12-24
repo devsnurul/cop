@@ -219,7 +219,7 @@ export async function cancelRequest(db: D1Database, ctx: AuditContext, access: A
   if (!saved) throw new AppError(409, "ALREADY_DECIDED", "This request is already closed.");
 }
 
-/** Only requests the person created, or may decide with their own permission or one delegated to them now. */
+/** Only requests the person created, or may decide with their own permission or one delegated to them now. Waiting ones come oldest first, so a long list never hides them. */
 export async function listRequests(db: D1Database, access: Access, status: ApprovalRequest["status"]): Promise<ApprovalRequest[]> {
   const canDecide = (rules: readonly Rule[]) =>
     OPERATIONS.filter((o) => rules.some((r) => r.effect === "allow" && r.permission === OPERATION_DEFINITIONS[o].permission));
@@ -233,7 +233,7 @@ export async function listRequests(db: D1Database, access: Access, status: Appro
     .prepare(
       `SELECT r.*, u.name AS creator FROM approval_requests r JOIN users u ON u.id = r.created_by
        WHERE r.org_id = ? AND r.status = ? AND (r.created_by = ? OR r.operation IN (SELECT value FROM json_each(?)))
-       ORDER BY r.created_at DESC LIMIT 100`,
+       ORDER BY r.created_at ${status === "pending" ? "ASC" : "DESC"} LIMIT 100`,
     )
     .bind(access.orgId, status, access.userId, JSON.stringify(operations))
     .all<RequestRow & { creator: string }>();

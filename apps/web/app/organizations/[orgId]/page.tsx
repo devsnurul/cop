@@ -14,11 +14,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NAMES } from "./approvals/describe";
+import { Club, useClubParts } from "./club";
 import { Numbers } from "./numbers";
 
 export default function Page() {
   const { organization, can } = useOrganization();
-  const shareholders = useOrgQuery("/shareholders", z.array(shareholderSchema), can("shareholder.read"));
+  const investing = organization.features.includes("investing");
+  const parts = useClubParts();
+  const club = parts.money || parts.own || parts.events;
+  const shareholders = useOrgQuery("/shareholders", z.array(shareholderSchema), investing && can("shareholder.read"));
   const mine = (shareholders.data ?? []).filter((s) => s.membershipId === organization.myMembershipId && s.status === "active");
   const setup = useSetup();
   const waiting = useWaiting();
@@ -26,7 +30,7 @@ export default function Page() {
   // These stand above the rest, or decide if there are tabs. Shown later, they would push down what someone is already reading.
   if (setup === "loading" || waiting.isPending || shareholders.isLoading) return <Loading page />;
   const tabs = [
-    ...(can("report.read") ? [{ value: "organization", label: "The organization", content: <Numbers /> }] : []),
+    ...(investing && can("report.read") ? [{ value: "organization", label: "The organization", content: <Numbers /> }] : []),
     ...(mine.length > 0 ? [{ value: "mine", label: "My share", content: mine.map((s) => <Statement key={s.id} shareholderId={s.id} own />) }] : []),
   ];
   return (
@@ -36,9 +40,10 @@ export default function Page() {
         <Waiting />
       </div>
       <Tabs label="Overview" tabs={tabs} />
-      {tabs.length === 0 && (
+      {club && <Club />}
+      {tabs.length === 0 && !club && (
         <Section title="Welcome">
-          <p>You are a member. What you can do here depends on the role someone gives you. A shareholder record is separate from membership.</p>
+          <p>You are a member. What you can do here depends on the role someone gives you.{investing && " A shareholder record is separate from membership."}</p>
         </Section>
       )}
       <div className="empty:hidden print:hidden"><Announcements /></div>

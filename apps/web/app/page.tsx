@@ -11,11 +11,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Facts, Table } from "@/components/ui/data";
 import { DESCRIPTION, OPEN_GRAPH, SITE_NAME, SITE_URL, SOURCE_URL } from "@/lib/site";
-import { FEATURE_ART, FEATURE_GLYPHS, Joint, STEP_ART } from "./art";
+import { FEATURE_ART, FEATURE_GLYPHS, Joint, KIND_ART, STEP_ART } from "./art";
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { ...OPEN_GRAPH, url: "/" } };
 
 const taka = (poisha: string) => `৳${formatTaka(poisha)}`;
+
+const KINDS = [
+  ["Investment groups", "Pool money, invest it and share the profit.", ["Funds and units", "Investments and their value", "Profit sharing"]],
+  ["Sports clubs", "Know who plays, who paid and who came.", ["Member register and fees", "Teams, matches and results", "Attendance at practice"]],
+  ["Social and cultural clubs", "Plan the year and keep the cash box honest.", ["Member register and fees", "Event calendar with replies", "Money in and out"]],
+  ["Associations and societies", "Hand clean records to the next committee.", ["Member register and yearly fees", "Committee, now and before", "Meetings and documents"]],
+] as const;
 
 const FEATURES = [
   ["Different amounts, paid in parts", "One person agrees to 50,000 and pays 20,000 today. The record shows what came in and what is still to come."],
@@ -29,10 +36,10 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  ["Create your organization", "Give it a name. You become the owner."],
-  ["Bring people in", "Members apply with your short name. You approve them and give each one a role."],
-  ["Open a fund and record money", "Enter what each person paid. Someone else confirms it, and units are issued."],
-  ["Invest and share", "Record what you bought and what it is worth. When profit is real, split it."],
+  ["Create your organization", "Say what it is and give it a name. You get the pages that fit."],
+  ["Bring people in", "Members apply with your short name. You approve them and give each one a role. In a club, people can be on the register without an account."],
+  ["Record the money", "Enter what each person paid, into a fund or as a member fee. Someone else confirms it."],
+  ["See where it went", "An investment group splits its real profit. A club sees what came in, what went out and who still owes."],
 ];
 
 const SAFEGUARDS = [
@@ -43,7 +50,9 @@ const SAFEGUARDS = [
 
 const QUESTIONS = [
   [`Does ${SITE_NAME} hold our money?`, "No. It is record-keeping software. It is not a bank, a wallet or an investment adviser. Your money stays in your group's own bank account."],
-  ["Can members pay online?", "No. People pay by bank transfer, cheque or cash, as they do now. You record the payment and someone else confirms it."],
+  ["Can members pay online?", "No. People pay by bank transfer, cheque or cash, as they do now. You record the payment and someone else confirms it. Member fees work the same way."],
+  ["Does everyone in a club need an account?", "No. The member register holds people without an account, such as children and players. Someone who has an account can be linked to their own record, and then sees their own fees and events."],
+  ["Can a club also invest?", "Yes. You choose which features are on in the settings. A club can run funds, and an investment group can keep a member register. Turning a feature off hides its pages and keeps the records."],
   ["Is it ready for real money?", "Not yet. Try it with sample figures first. An independent security test and a review by an accountant have not been done yet."],
   ["What does it cost?", "Nothing. It is free for everyone, with no paid version, and the code is public on GitHub. If it helps you, you can buy the maker a coffee."],
   ["Can I be a member of more than one group?", "Yes. One account can belong to several organizations, with a different role in each."],
@@ -53,7 +62,7 @@ const QUESTIONS = [
 const STRUCTURED = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "SoftwareApplication", name: SITE_NAME, url: SITE_URL, description: DESCRIPTION, applicationCategory: "FinanceApplication", operatingSystem: "Any, in a web browser", inLanguage: "en" },
+    { "@type": "SoftwareApplication", name: SITE_NAME, url: SITE_URL, description: DESCRIPTION, applicationCategory: "BusinessApplication", operatingSystem: "Any, in a web browser", inLanguage: "en" },
     { "@type": "FAQPage", mainEntity: QUESTIONS.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })) },
   ],
 };
@@ -79,7 +88,7 @@ export default function Home() {
             <div className="grid items-end gap-6 lg:grid-cols-[3fr_2fr] lg:gap-16">
               <h1 className="text-[clamp(2.75rem,7.5vw,5.25rem)] leading-[0.98] font-semibold tracking-[-0.035em]">Pool money together. Know who owns&nbsp;what.</h1>
               <div className="space-y-6 lg:pb-2">
-                <p className="text-muted-foreground text-lg leading-relaxed">One shared record for investment groups in Bangladesh. See who paid in, where the money is invested, and what each person gets back.</p>
+                <p className="text-muted-foreground text-lg leading-relaxed">One shared record for investment groups, clubs and associations in Bangladesh. See who paid in, where the money went, and what each person gets back or still owes.</p>
                 <div className="flex flex-wrap gap-3">
                   <Button asChild size="lg"><Link href="/register" prefetch={false}>Create an account <ArrowRight aria-hidden /></Link></Button>
                   <Button asChild size="lg" variant="ghost" className="max-sm:px-0"><a href="#how">How it works</a></Button>
@@ -92,6 +101,22 @@ export default function Home() {
         <Joint />
 
         <div className="mx-auto max-w-6xl space-y-24 px-4 pt-16 pb-24 sm:space-y-36 sm:px-8 sm:pt-24 sm:pb-36">
+          <section aria-labelledby="kinds" className="space-y-10">
+            <Heading id="kinds" title="Choose what you are. Get what fits.">Every kind gets double-entry books, approvals by a second person, reports and private documents. The rest depends on what you do together.</Heading>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {KINDS.map(([name, text, gets], i) => (
+                <li key={name} className="bg-card flex flex-col overflow-hidden rounded-xl border">
+                  <div className="bg-secondary/50 border-b px-4 py-6">{KIND_ART[i]}</div>
+                  <div className="flex-1 space-y-1.5 p-5">
+                    <h3 className="text-lg leading-snug font-semibold">{name}</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
+                    <ul className="divide-y pt-2 text-sm">{gets.map((g) => <li key={g} className="py-2">{g}</li>)}</ul>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
           <section aria-labelledby="product" className="space-y-10">
             <Heading id="product" title="Everyone reads the same numbers">These are the app&apos;s own building blocks, filled with example data.</Heading>
             <div className="bg-secondary/60 rounded-xl border p-3 sm:p-8"><Preview /></div>
@@ -122,7 +147,7 @@ export default function Home() {
           </section>
 
           <section aria-labelledby="how" className="space-y-12">
-            <Heading id="how" title="From the first deposit to shared profit" />
+            <Heading id="how" title="From the first member to clear accounts" />
             <ol className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map(([name, text], i) => (
                 <li key={name} className="space-y-2">

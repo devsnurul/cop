@@ -10,6 +10,12 @@ const note = z.string().trim().max(2000);
 const money = z.string();
 const payment = { method: z.enum(PAYMENT_METHODS), reference: z.string().trim().min(2, "Enter the bank or receipt reference.").max(100) };
 
+/** Each club may have this many people in its register, to protect the shared database. */
+export const MAX_PEOPLE = 1000;
+/** One crore taka in poisha. */
+export const MAX_FEE = 1_000_000_000;
+const feeAmount = amountSchema.refine((v) => BigInt(v) <= BigInt(MAX_FEE), "A fee can be at most one crore taka (1,00,00,000).");
+
 // ---- People: the register of members. Most have no account on the site, such as children in a sports club.
 export const PERSON_STATUSES = ["active", "paused", "left"] as const;
 export const personInputSchema = z.object({
@@ -38,7 +44,7 @@ export type Person = z.infer<typeof personSchema>;
 
 // ---- Fees. Books are on a cash basis: a fee reaches the ledger when it is paid, not when it is charged.
 export const FEE_PERIODS = ["once", "monthly", "quarterly", "yearly"] as const;
-export const feePlanInputSchema = z.object({ name, amount: amountSchema, period: z.enum(FEE_PERIODS), active: z.boolean().default(true) });
+export const feePlanInputSchema = z.object({ name, amount: feeAmount, period: z.enum(FEE_PERIODS), active: z.boolean().default(true) });
 export const feePlanSchema = z.object({ id: z.string(), name: z.string(), amount: money, period: z.enum(FEE_PERIODS), active: z.boolean() });
 export type FeePlan = z.infer<typeof feePlanSchema>;
 export const chargeSchema = z.object({
@@ -48,19 +54,23 @@ export const chargeSchema = z.object({
   dueOn: dateSchema,
   who: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("everyone") }), z.object({ kind: z.literal("category"), category: z.string().trim().min(1).max(60) }),
-    z.object({ kind: z.literal("people"), personIds: z.array(id).min(1).max(500) }),
+    z.object({ kind: z.literal("people"), personIds: z.array(id).min(1).max(MAX_PEOPLE) }),
   ]),
 });
 export const chargedSchema = z.object({ created: z.number(), skipped: z.number() });
 export const dueSchema = z.object({
   id: z.string(), planName: z.string(), personId: z.string(), personName: z.string(), memberNo: z.string(), periodStart: z.string(), dueOn: z.string(),
   amount: money, paid: money, outstanding: money, status: z.enum(["paid", "open", "overdue", "waived"]),
+  /** Forgiven by an approved waiver. `amount` = `paid` + `waived` + `outstanding`. The status is `waived` only when nothing is owed any more. */
+  waived: money,
+  /** In payments and waivers that nobody approved yet. It is still part of `outstanding`, and can be more than that when something was entered twice. */
+  waiting: money,
 });
 export type Due = z.infer<typeof dueSchema>;
 export const dueQuerySchema = z.object({ personId: id.optional(), status: z.enum(["unpaid", "all"]).default("unpaid"), cursor: z.string().max(200).optional() });
 /** One payment can cover several fees of one person. The ledger entry is made when someone else approves. */
 export const duePaymentSchema = z
-  .object({ personId: id, receivedOn: dateSchema, ...payment, lines: z.array(z.object({ dueId: id, amount: amountSchema })).min(1).max(50) })
+  .object({ personId: id, receivedOn: dateSchema, ...payment, lines: z.array(z.object({ dueId: id, amount: feeAmount })).min(1).max(50) })
   .refine((v) => new Set(v.lines.map((l) => l.dueId)).size === v.lines.length, { path: ["lines"], message: "List each fee once." });
 export const dueWaiveSchema = reasonSchema;
 
@@ -95,20 +105,26 @@ export const eventInputSchema = z
   .refine((e) => Date.parse(e.endsAt) > Date.parse(e.startsAt), { path: ["endsAt"], message: "The end must be after the start." })
   .refine((e) => (e.kind === "match") === (e.match !== null), { path: ["match"], message: "Enter the opponent of the match." })
   .refine((e) => e.kind !== "match" || e.teamId !== null, { path: ["teamId"], message: "Choose the team that plays." });
+/** With `weeks`, the same event is planned that many times, a week apart. Each one is then an event of its own. */
+export const newEventSchema = eventInputSchema
+  .safeExtend({ weeks: z.number().int().min(1).max(52, "Choose up to 52 weeks.").default(1) })
+  .refine((e) => e.kind !== "match" || e.weeks === 1, { path: ["weeks"], message: "A match can't repeat." });
 export const matchResultSchema = z.object({ ourScore: z.number().int().min(0).max(9999), theirScore: z.number().int().min(0).max(9999), note: note.default("") });
 export const REPLIES = ["yes", "no", "maybe"] as const;
 export const replySchema = z.object({ reply: z.enum(REPLIES) });
-export const attendanceSchema = z.object({ lines: z.array(z.object({ personId: id, attended: z.boolean().nullable() })).min(1).max(500) });
+export const attendanceSchema = z.object({ lines: z.array(z.object({ personId: id, attended: z.boolean().nullable() })).min(1).max(MAX_PEOPLE) });
 export const eventQuerySchema = z.object({ from: at.optional(), to: at.optional(), teamId: id.optional() });
 export const clubEventSchema = z.object({
   id: z.string(), title: z.string(), kind: z.enum(EVENT_KINDS), startsAt: z.string(), endsAt: z.string(), location: z.string(), description: z.string(), cancelled: z.boolean(),
-  teamId: z.string().nullable(), teamName: z.string().nullable(), yes: z.number(), no: z.number(), maybe: z.number(), attended: z.number(),
+  teamId: z.string().nullable(), teamName: z.string().nullable(),
   /** The reply of the person who asks. Null when they have not replied or are not in the member register. */
   myReply: z.enum(REPLIES).nullable(),
   match: z.object({ opponent: z.string(), place: z.enum(["home", "away", "neutral"]), competition: z.string(), ourScore: z.number().nullable(), theirScore: z.number().nullable(), note: z.string() }).nullable(),
 });
 export type ClubEvent = z.infer<typeof clubEventSchema>;
 export const clubEventDetailsSchema = clubEventSchema.extend({
+  /** Only here, because counting reads every reply. */
+  yes: z.number(), no: z.number(), maybe: z.number(), attended: z.number(),
   /** The team's players, or every active person when the event has no team, and anyone who replied. */
   people: z.array(z.object({ personId: z.string(), name: z.string(), memberNo: z.string(), reply: z.enum(REPLIES).nullable(), attended: z.boolean().nullable() })),
 });

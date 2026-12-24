@@ -1,4 +1,4 @@
-import type { attendanceSchema, ClubEvent, clubEventDetailsSchema, eventInputSchema, eventQuerySchema, matchResultSchema, replySchema } from "@cop/contracts";
+import { localIn, toUtc, type attendanceSchema, type ClubEvent, type clubEventDetailsSchema, type eventInputSchema, type eventQuerySchema, type matchResultSchema, type newEventSchema, type replySchema } from "@cop/contracts";
 import type { z } from "zod";
 import { auditInsert, type AuditContext } from "../../platform/audit";
 import { AppError } from "../../platform/errors";
@@ -11,7 +11,7 @@ import { eventChangedInsert } from "./notify";
 type EventInput = z.output<typeof eventInputSchema>;
 type Details = z.infer<typeof clubEventDetailsSchema>;
 type Match = NonNullable<ClubEvent["match"]>;
-type Row = Pick<ClubEvent, "id" | "title" | "kind" | "location" | "description" | "yes" | "no" | "maybe" | "attended" | "myReply"> & {
+type Row = Pick<ClubEvent, "id" | "title" | "kind" | "location" | "description" | "myReply"> & {
   starts_at: number; ends_at: number; cancelled_at: number | null; team_id: string | null; team_name: string | null;
   match_json: string | null; our_score: number | null; their_score: number | null; result_note: string;
 };
@@ -21,23 +21,21 @@ const MAX_ROWS = 200;
 const toEvent = (row: Row): ClubEvent => ({
   id: row.id, title: row.title, kind: row.kind, startsAt: new Date(row.starts_at).toISOString(), endsAt: new Date(row.ends_at).toISOString(),
   location: row.location, description: row.description, cancelled: row.cancelled_at !== null, teamId: row.team_id, teamName: row.team_name,
-  yes: row.yes, no: row.no, maybe: row.maybe, attended: row.attended, myReply: row.myReply,
+  myReply: row.myReply,
   match: row.match_json === null
     ? null
     : { ...(JSON.parse(row.match_json) as Pick<Match, "opponent" | "place" | "competition">), ourScore: row.our_score, theirScore: row.their_score, note: row.result_note },
 });
 
-/** `where` starts its own values at ?3. */
+/** `where` starts its own values at ?3. Of the replies it reads only the caller's own, so a long list stays cheap. */
 async function read(db: D1Database, access: Access, where: string, ...values: unknown[]): Promise<ClubEvent[]> {
-  const count = (test: string, name: string) => `COUNT(CASE WHEN ${test} THEN 1 END) AS "${name}"`;
   const { results } = await db
     .prepare(
-      `SELECT e.*, t.name AS team_name, ${["yes", "no", "maybe"].map((r) => count(`x.reply = '${r}'`, r)).join(", ")}, ${count("x.attended = 1", "attended")},
-              MAX(CASE WHEN x.person_id = (SELECT id FROM people WHERE org_id = ?1 AND membership_id = ?2) THEN x.reply END) AS myReply
+      `SELECT e.*, t.name AS team_name, x.reply AS myReply
        FROM (SELECT * FROM events WHERE org_id = ?1 AND ${where} ORDER BY starts_at, id LIMIT ${MAX_ROWS}) e
        LEFT JOIN teams t ON t.org_id = e.org_id AND t.id = e.team_id
-       LEFT JOIN event_people x ON x.org_id = e.org_id AND x.event_id = e.id
-       GROUP BY e.id ORDER BY e.starts_at, e.id`,
+       LEFT JOIN event_people x ON x.org_id = e.org_id AND x.event_id = e.id AND x.person_id = (SELECT id FROM people WHERE org_id = ?1 AND membership_id = ?2)
+       ORDER BY e.starts_at, e.id`,
     )
     .bind(access.orgId, access.membershipId, ...values)
     .all<Row>();
@@ -60,7 +58,15 @@ async function findEvent(db: D1Database, access: Access, id: string): Promise<Cl
 }
 
 export async function getEvent(db: D1Database, access: Access, id: string): Promise<Details> {
-  const event = await findEvent(db, access, id);
+  const count = (test: string, name: string) => `COUNT(CASE WHEN ${test} THEN 1 END) AS "${name}"`;
+  const [found, counts] = await Promise.all([
+    findEvent(db, access, id),
+    db
+      .prepare(`SELECT ${["yes", "no", "maybe"].map((r) => count(`reply = '${r}'`, r)).join(", ")}, ${count("attended = 1", "attended")} FROM event_people WHERE org_id = ? AND event_id = ?`)
+      .bind(access.orgId, id)
+      .first<Pick<Details, "yes" | "no" | "maybe" | "attended">>(),
+  ]);
+  const event = { ...found, ...counts! };
   if (!decide(access, "event.manage", { resourceId: id, ownerId: null }).allowed) return { ...event, people: [] };
   const { results } = await db
     .prepare(
@@ -101,20 +107,33 @@ const audit = (db: D1Database, ctx: AuditContext, { orgId, userId }: Access, act
   auditInsert(db, ctx, { action, actorId: userId, orgId, resourceType: "event", resourceId: id, metadata });
 const summary = ({ title, kind, startsAt, endsAt, location, teamId }: ClubEvent | EventInput) => ({ title, kind, startsAt, endsAt, location, teamId });
 
-export async function createEvent(db: D1Database, ctx: AuditContext, access: Access, input: EventInput) {
+const WEEK_MS = 7 * 86_400_000;
+/** The same time on the clock there, some weeks later. */
+function weeksLater(at: number, weeks: number, timezone: string) {
+  const local = localIn(at, timezone);
+  return at + Date.parse(toUtc(localIn(Date.parse(`${local}Z`) + weeks * WEEK_MS, "UTC"), timezone)) - Date.parse(toUtc(local, timezone));
+}
+
+export async function createEvent(db: D1Database, ctx: AuditContext, access: Access, input: z.output<typeof newEventSchema>) {
   await requireTeam(db, access.orgId, input.teamId);
-  const id = crypto.randomUUID();
+  const [start, end] = [Date.parse(input.startsAt), Date.parse(input.endsAt)];
+  const times = Array.from({ length: input.weeks }, (_, week) => {
+    const [startsAt, endsAt] = [weeksLater(start, week, access.timezone), weeksLater(end, week, access.timezone)];
+    // An hour that is skipped when the clocks change could put the end before the start.
+    return { id: crypto.randomUUID(), startsAt, endsAt: endsAt > startsAt ? endsAt : startsAt + end - start };
+  });
+  const id = times[0]!.id;
   await db.batch([
     db
       .prepare(
         `INSERT INTO events (org_id, id, title, kind, starts_at, ends_at, location, description, team_id, match_json, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         SELECT ?, value ->> 'id', ?, ?, value ->> 'startsAt', value ->> 'endsAt', ?, ?, ?, ?, ?, ? FROM json_each(?)`,
       )
       .bind(
-        access.orgId, id, input.title, input.kind, Date.parse(input.startsAt), Date.parse(input.endsAt), input.location, input.description,
-        input.teamId, input.match && JSON.stringify(input.match), access.userId, Date.now(),
+        access.orgId, input.title, input.kind, input.location, input.description,
+        input.teamId, input.match && JSON.stringify(input.match), access.userId, Date.now(), JSON.stringify(times),
       ),
-    audit(db, ctx, access, "event.created", id, summary(input)),
+    audit(db, ctx, access, "event.created", id, { ...summary(input), events: input.weeks }),
   ]);
   return { id };
 }

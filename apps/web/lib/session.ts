@@ -36,5 +36,7 @@ export function useAccess(orgId: string) {
   });
   /** Only decides what to show. The API checks every action itself. */
   const can = (permission: Permission) => load.data?.rules.some((rule) => rule.permission === permission && rule.effect === "allow") ?? false;
-  return { load, can };
+  /** The same, but false for someone who may only see their own records. */
+  const canAll = (permission: Permission) => load.data?.rules.some((rule) => rule.permission === permission && rule.effect === "allow" && rule.scopeType === "organization" && !rule.conditions.ownOnly) ?? false;
+  return { load, can, canAll };
 }

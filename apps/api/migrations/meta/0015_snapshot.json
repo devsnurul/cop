@@ -1810,7 +1810,9 @@
           "columns": [
             "org_id",
             "date",
-            "id"
+            "id",
+            "kind",
+            "amount"
           ],
           "isUnique": false
         },
@@ -1910,6 +1912,10 @@
         "club_money_person": {
           "name": "club_money_person",
           "value": "(kind = 'fees') = (person_id IS NOT NULL)"
+        },
+        "club_money_kind": {
+          "name": "club_money_kind",
+          "value": "kind IN ('fees', 'income', 'spending')"
         }
       }
     },
@@ -1959,7 +1965,16 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "club_money_reversals_date": {
+          "name": "club_money_reversals_date",
+          "columns": [
+            "org_id",
+            "date"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {
         "club_money_reversals_org_id_organizations_id_fk": {
           "name": "club_money_reversals_org_id_organizations_id_fk",
@@ -3112,6 +3127,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "request_id": {
           "name": "request_id",
           "type": "text",
@@ -3175,7 +3197,12 @@
         }
       },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "due_waivers_amount": {
+          "name": "due_waivers_amount",
+          "value": "typeof(amount) = 'integer' AND amount > 0"
+        }
+      }
     },
     "dues": {
       "name": "dues",
@@ -3229,6 +3256,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "owed": {
+          "name": "owed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -3272,6 +3306,16 @@
             "id"
           ],
           "isUnique": false
+        },
+        "dues_open": {
+          "name": "dues_open",
+          "columns": [
+            "org_id",
+            "due_on",
+            "id"
+          ],
+          "isUnique": false,
+          "where": "owed > 0"
         }
       },
       "foreignKeys": {
@@ -3346,6 +3390,10 @@
         "dues_amount": {
           "name": "dues_amount",
           "value": "typeof(amount) = 'integer' AND amount > 0"
+        },
+        "dues_owed": {
+          "name": "dues_owed",
+          "value": "owed BETWEEN 0 AND amount"
         }
       }
     },

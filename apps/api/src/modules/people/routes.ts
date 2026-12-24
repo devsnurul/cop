@@ -4,7 +4,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../../app";
 import { jsonBody, responds } from "../../platform/openapi";
 import { defaultHook } from "../../platform/validation";
-import { auditContext } from "../authentication/session";
+import { auditContext, mustBeRecent } from "../authentication/session";
 import { authorize, mustHold, requireMember } from "../authorization/access";
 import * as service from "./service";
 
@@ -28,7 +28,12 @@ export const people = new OpenAPIHono<AppEnv>({ defaultHook })
   )
   .openapi(
     createRoute({ method: "post", path: base, summary: "Add a person", middleware: requireMember, request: { params: org, ...jsonBody(contracts.personInputSchema) }, responses: responds(contracts.createdSchema) }),
-    async (c) => reply(c, await service.addPerson(c.env.DB, auditContext(c), await authorize(c, "person.manage", {}), c.req.valid("json"))),
+    async (c) => {
+      const access = await authorize(c, "person.manage", {});
+      const input = c.req.valid("json");
+      if (input.membershipId) mustBeRecent(c.get("session"));
+      return reply(c, await service.addPerson(c.env.DB, auditContext(c), access, input));
+    },
   )
   .openapi(
     createRoute({ method: "post", path: `${base}/import`, summary: "Add many people, or none when one is wrong", middleware: requireMember, request: { params: org, ...jsonBody(contracts.personImportSchema) }, responses: responds(z.object({ created: z.number() })) }),
@@ -45,7 +50,10 @@ export const people = new OpenAPIHono<AppEnv>({ defaultHook })
     createRoute({ method: "put", path: `${base}/{id}`, summary: "Change a person", middleware: requireMember, request: { params: one, ...jsonBody(contracts.personUpdateSchema) }, responses: responds(contracts.doneSchema) }),
     async (c) => {
       const row = await find(c, "person.manage", c.req.valid("param").id);
-      await service.updatePerson(c.env.DB, auditContext(c), c.get("access"), row, c.req.valid("json"));
+      const input = c.req.valid("json");
+      // A linked account sees private fields and fees, and decides who may approve them.
+      if (input.membershipId !== row.membership_id) mustBeRecent(c.get("session"));
+      await service.updatePerson(c.env.DB, auditContext(c), c.get("access"), row, input);
       return reply(c, { done: true as const });
     },
   );

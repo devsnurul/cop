@@ -1,5 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { findMoney } from "../src/modules/club-money/operations";
+import { askMoneyReversal } from "../src/modules/club-money/requests";
+import { runGuarded } from "../src/platform/guard";
 import { findProblems } from "../src/platform/integrity";
 import { all } from "./client";
 import { day, openFund, taka } from "./fund";
@@ -19,9 +22,9 @@ const pay = (...args: Parameters<typeof payment>) => f.send(f.asker, "/dues/paym
 const approve = (asked: { data: Row }, by = f.approver) => f.o.decide(by, asked.data.id);
 const account = async (code: string) => String((await f.o.list(f.approver, "/accounting/accounts")).find((a) => a.code === code)?.id);
 const other = async (code: string, more: object = {}) => ({ kind: "income", accountId: await account(code), amount: taka(300), date: day(), method: "cash", reference: `CLUB-${++reference}`, description: "Sponsor of the match", ...more });
-async function balances(): Promise<Record<string, unknown>> {
-  const { accounts } = (await f.approver.client.get(`${f.o.root}/accounting/trial-balance?date=${day()}`)).data as unknown as { accounts: Row[] };
-  return Object.fromEntries(accounts.filter((a) => a.debit !== "0" || a.credit !== "0").map((a) => [a.code, a.debit === "0" ? `-${String(a.credit)}` : a.debit])) as Record<string, unknown>;
+async function balances(date = day()): Promise<Record<string, string>> {
+  const { accounts } = (await f.approver.client.get(`${f.o.root}/accounting/trial-balance?date=${date}`)).data as unknown as { accounts: Row[] };
+  return Object.fromEntries(accounts.filter((a) => a.debit !== "0" || a.credit !== "0").map((a) => [a.code, a.debit === "0" ? `-${String(a.credit)}` : a.debit])) as Record<string, string>;
 }
 
 beforeEach(async () => {
@@ -145,6 +148,34 @@ describe("paying fees", () => {
   });
 });
 
+describe("what waits for approval", () => {
+  it("is summed for each fee, from payments and waivers, until someone decides", async () => {
+    const member = await f.o.join("club_member");
+    const [rahim, karim] = [await add("Rahim", { membershipId: member.membershipId }), await add("Karim")];
+    await charge();
+    await charge({ periodStart: "2026-01-01" });
+    const [one, two] = await dues(f.approver, `status=all&personId=${rahim}`);
+    const waiting = async (by = f.approver): Promise<Record<string, unknown>> => Object.fromEntries((await dues(by, "status=unpaid")).map((d) => [d.id, d.waiting])) as Record<string, unknown>;
+    const none = await waiting();
+    expect(Object.values(none)).toEqual(["0", "0", "0", "0"]);
+
+    const twice = { lines: [{ dueId: one?.id, amount: taka(200) }, { dueId: two?.id, amount: taka(100) }] };
+    const [first, second] = [await pay(rahim, "", "", twice), await pay(rahim, "", "", twice)];
+    const waiver = await f.send(f.asker, `/dues/${String(two?.id)}/waive`, { reason: "Family hardship" });
+    expect(await waiting()).toEqual({ ...none, [String(one?.id)]: taka(400), [String(two?.id)]: taka(700) });
+    expect(await dues(member, "status=unpaid")).toHaveLength(2);
+    expect(await waiting(member)).toEqual({ [String(one?.id)]: taka(400), [String(two?.id)]: taka(700) });
+    expect((await dues(f.approver, `status=all&personId=${karim}`)).map((d) => d.waiting)).toEqual(["0", "0"]);
+
+    await approve(first);
+    await f.o.decide(f.approver, second.data.id, { decision: "reject", reason: "Entered twice" });
+    expect(await waiting()).toEqual({ ...none, [String(two?.id)]: taka(500) });
+    expect(await dueOf(rahim)).toMatchObject({ outstanding: taka(300) });
+    await f.o.decide(f.approver, waiver.data.id, { decision: "reject", reason: "Not needed" });
+    expect(await waiting()).toEqual(none);
+  });
+});
+
 describe("waiving", () => {
   it("closes what is left once, and stops a payment that was waiting", async () => {
     const rahim = await add("Rahim");
@@ -157,13 +188,34 @@ describe("waiving", () => {
     expect((await approve(early)).code).toBe("FEE_CHANGED");
     const [now, again, waiting] = [await waive(), await waive(), await pay(rahim, due.id, taka(400))];
     expect((await approve(now)).data.status).toBe("approved");
-    expect(await dueOf(rahim)).toMatchObject({ status: "waived", paid: taka(100), outstanding: "0" });
+    expect(await dueOf(rahim)).toMatchObject({ status: "waived", paid: taka(100), waived: taka(400), outstanding: "0" });
     expect((await approve(again)).code).toBe("ALREADY_WAIVED");
     expect((await approve(late)).code).toBe("ALREADY_WAIVED");
-    expect((await approve(waiting)).text).toContain("was waived");
+    expect((await approve(waiting)).text).toContain("more than what is still owed");
     expect((await waive()).code).toBe("ALREADY_WAIVED");
     expect(await balances()).toEqual({ 1010: taka(100), 4200: `-${taka(100)}` });
     expect((await f.send(f.asker, "/dues/x/waive", { reason: "Nothing" })).status).toBe(404);
+  });
+
+  it("forgives only the approved amount, so a reversed payment is owed again and can be paid", async () => {
+    const rahim = await add("Rahim");
+    await charge();
+    const due = await dueOf(rahim);
+    const waive = () => f.send(f.asker, `/dues/${String(due.id)}/waive`, { reason: "Family hardship" });
+    await approve(await pay(rahim, due.id, taka(100)));
+    await approve(await waive());
+    const [record] = await f.o.list(f.approver, "/club-money");
+    await approve(await f.send(f.asker, `/club-money/${String(record?.id)}/reverse`, { date: day(), reason: "Bounced" }));
+    expect(await dueOf(rahim)).toMatchObject({ status: "overdue", paid: "0", waived: taka(400), outstanding: taka(100), waiting: "0" });
+    expect((await waive()).code).toBe("ALREADY_WAIVED");
+    expect((await pay(rahim, due.id, taka(101))).code).toBe("TOO_MUCH");
+    const again = await pay(rahim, due.id, taka(100));
+    // Money that waits is neither paid nor waived.
+    expect(await dueOf(rahim)).toMatchObject({ paid: "0", waived: taka(400), outstanding: taka(100), waiting: taka(100) });
+    expect((await f.approver.client.get(`${f.o.root}/people/${rahim}`)).data.outstanding).toBe(taka(100));
+    expect((await approve(again)).data.status).toBe("approved");
+    expect(await dueOf(rahim)).toMatchObject({ status: "waived", paid: taka(100), waived: taka(400), outstanding: "0", waiting: "0" });
+    expect(await findProblems(env.DB)).toEqual([]);
   });
 });
 
@@ -198,7 +250,80 @@ describe("reversing", () => {
   });
 });
 
+describe("requests and fees that change", () => {
+  it("a reversal is not saved when the person's account changed meanwhile", async () => {
+    const rahim = await add("Rahim");
+    await charge();
+    await approve(await pay(rahim, (await dueOf(rahim)).id, taka(500)));
+    const [record] = await f.o.list(f.approver, "/club-money");
+    const money = await findMoney(env.DB, f.o.org, String(record?.id));
+    const access = { orgId: f.o.org, membershipId: f.asker.membershipId, userId: "x", timezone: "Asia/Dhaka", rules: [] };
+    const member = await f.o.join("club_member");
+    await f.asker.client.call("PUT", `${f.o.root}/people/${rahim}`, { name: "Rahim", memberNo: "1", joinedOn: "2026-01-05", status: "active", membershipId: member.membershipId });
+    const { statements } = await askMoneyReversal(env.DB, { requestId: "r", ip: null }, access, money, { date: day(), reason: "Mistake" });
+    expect(await runGuarded(env.DB, statements)).toBe(false);
+  });
+
+  it("a fee keeps its period once it was charged, and has a highest amount", async () => {
+    const put = (more: object) => f.asker.client.call("PUT", `${f.o.root}/fee-plans/${plan}`, { name: "Monthly fee", amount: taka(500), period: "monthly", ...more });
+    expect((await put({ period: "yearly" })).status).toBe(200);
+    expect((await put({})).status).toBe(200);
+    await add("Rahim");
+    await charge();
+    expect((await put({ period: "yearly" })).code).toBe("PLAN_IN_USE");
+    expect((await put({ amount: "1000000000" })).status).toBe(200);
+    expect((await put({ amount: "1000000001" })).code).toBe("INVALID_INPUT");
+    expect((await f.send(f.asker, "/fee-plans", { name: "Too much", amount: "1000000001", period: "once" })).code).toBe("INVALID_INPUT");
+  });
+
+  it("explains how one transfer can pay for two children, and lists the oldest waiting request first", async () => {
+    const [one, two] = [await add("Rahim"), await add("Karim")];
+    await charge();
+    const first = await pay(one, (await dueOf(one)).id, taka(500), { reference: "TRX-5" });
+    const second = await pay(two, (await dueOf(two)).id, taka(500), { reference: "TRX-5" });
+    const third = await pay(two, (await dueOf(two)).id, taka(500), { reference: "TRX-5 Karim" });
+    const ids = async (status: string) => (await f.o.list(f.approver, `/approvals?status=${status}`)).map((r) => r.id);
+    expect(await ids("pending")).toEqual([first.data.id, second.data.id, third.data.id]);
+    await approve(first);
+    expect((await approve(second)).text).toContain("add the person's name after the reference");
+    expect((await pay(two, (await dueOf(two)).id, taka(500), { reference: "trx-5" })).text).toContain("add the person's name after the reference");
+    expect((await approve(third)).data.status).toBe("approved");
+    expect((await ids("approved")).slice(0, 2)).toEqual([third.data.id, first.data.id]);
+  });
+});
+
+it("the database refuses to replace a fee, a wrong marker and an unknown kind of money", async () => {
+  await add("Rahim");
+  await charge();
+  const run = (sql: string) => env.DB.prepare(sql).bind(f.o.org).run();
+  const copy = (id: string, owed: string) => `INSERT OR REPLACE INTO dues (org_id, id, plan_id, person_id, period_start, due_on, amount, owed, created_by, created_at)
+    SELECT org_id, ${id}, plan_id, person_id, period_start, due_on, 1, ${owed}, created_by, created_at FROM dues WHERE org_id = ?`;
+  await expect(run(copy("id", "1"))).rejects.toThrow("fees are kept");
+  await expect(run(copy("'new'", "1"))).rejects.toThrow("fees are kept");
+  await expect(run(copy("'new'", "0"))).rejects.toThrow("fees are kept");
+  for (const change of ["owed = 0", "owed = owed - 1", "due_on = '2020-01-01'"]) await expect(run(`UPDATE dues SET ${change} WHERE org_id = ?`)).rejects.toThrow("fees are kept");
+  await expect(run(`INSERT INTO club_money (org_id, id, kind, account_id, amount, date, method, reference, description, created_at) SELECT org_id, 'x', 'gift', id, 1, '2026-01-01', 'cash', 'x', 'x', 0 FROM accounts WHERE org_id = ? LIMIT 1`)).rejects.toThrow("club_money_kind");
+});
+
 describe("other money", () => {
+  it("counts a reversal on its own date, like the ledger, also after a year end", async () => {
+    const rahim = await add("Rahim");
+    await charge();
+    const year = Number(day().slice(0, 4));
+    const [last, end] = [`${year - 1}-06-15`, `${year - 1}-12-31`];
+    await approve(await pay(rahim, (await dueOf(rahim)).id, taka(500), { receivedOn: last }));
+    await approve(await f.send(f.asker, "/club-money", await other("4300", { date: last })));
+    for (const record of await f.o.list(f.approver, "/club-money")) await approve(await f.send(f.asker, `/club-money/${String(record.id)}/reverse`, { date: day(), reason: "Bounced" }));
+    await approve(await f.send(f.asker, "/club-money", await other("4300", { amount: taka(70) })));
+    const [before, now] = [await balances(end), await balances()];
+    const moved = (code: string) => (-BigInt(now[code] ?? "0") + BigInt(before[code] ?? "0")).toString();
+    const { fees, income, months } = (await f.approver.client.get(`${f.o.root}/club-money/summary`)).data as unknown as { fees: string; income: string; months: Row[] };
+    expect([fees, income]).toEqual([`-${taka(500)}`, `-${taka(230)}`]);
+    expect([fees, income]).toEqual([moved("4200"), moved("4300")]);
+    expect(months.at(-1)).toMatchObject({ in: `-${taka(730)}`, out: "0" });
+  });
+
+
   it("posts income and spending to the chosen account, and sums the year", async () => {
     const rahim = await add("Rahim");
     await charge();
@@ -241,15 +366,30 @@ it("keeps organizations apart", async () => {
   expect((await theirs.approver.client.get(`${f.o.root}/dues`)).status).toBe(404);
 });
 
-it("the daily check is clean, then finds a payment that was tampered with", async () => {
+it("the daily check is clean, then finds money, a reversal and a fee that were tampered with", async () => {
   const rahim = await add("Rahim");
   await charge();
   await approve(await pay(rahim, (await dueOf(rahim)).id, taka(500)));
+  await approve(await f.send(f.asker, "/club-money", await other("5300", { kind: "spending" })));
+  const wrong = (await f.o.list(f.approver, "/club-money")).find((m) => m.kind === "spending");
+  await approve(await f.send(f.asker, `/club-money/${String(wrong?.id)}/reverse`, { date: day(), reason: "Mistake" }));
   expect(await findProblems(env.DB)).toEqual([]);
-  for (const { name } of await all("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'club_money'")) await env.DB.exec(`DROP TRIGGER ${String(name)}`);
+  for (const { name } of await all("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('club_money', 'club_money_reversals', 'dues')")) await env.DB.exec(`DROP TRIGGER ${String(name)}`);
+  const tampered = async (table: string, change: string) => {
+    await env.DB.prepare(`UPDATE ${table} SET ${change} WHERE org_id = ?`).bind(f.o.org).run();
+    return (await findProblems(env.DB)).map((p) => p.problem);
+  };
+  expect(await tampered("dues", "owed = 1")).toEqual(["What is owed on a fee differs from its payments and waivers"]);
+  await tampered("dues", "owed = 0");
+  expect(await tampered("club_money_reversals", "date = '2026-01-01'")).toEqual(["A reversal of club money differs from its ledger entry"]);
+  await env.DB.prepare("UPDATE club_money_reversals SET date = ? WHERE org_id = ?").bind(day(), f.o.org).run();
+  expect(await tampered("club_money", "date = '2026-01-01'")).toEqual(["Club money differs from its ledger entry"]);
+  await env.DB.prepare("UPDATE club_money SET date = ? WHERE org_id = ?").bind(day(), f.o.org).run();
+  expect(await findProblems(env.DB)).toEqual([]);
   await env.DB.prepare("UPDATE club_money SET amount = amount + 1 WHERE org_id = ?").bind(f.o.org).run();
   expect(await findProblems(env.DB)).toEqual([
     { problem: "Membership fees differ from the ledger", orgIds: [f.o.org] },
     { problem: "A fee payment differs from the fees it paid", orgIds: [f.o.org] },
+    { problem: "Club money differs from its ledger entry", orgIds: [f.o.org] },
   ]);
 });

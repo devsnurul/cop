@@ -28,6 +28,19 @@ const CHECKS: Record<string, string> = {
   "A fee payment differs from the fees it paid": `
     SELECT DISTINCT c.org_id FROM club_money c WHERE c.kind = 'fees' AND ${STANDS}
       AND c.amount <> (SELECT COALESCE(SUM(d.amount), 0) FROM due_payments d WHERE d.org_id = c.org_id AND d.money_id = c.id)`,
+  "Club money differs from its ledger entry": `
+    SELECT DISTINCT c.org_id FROM club_money c WHERE NOT EXISTS (
+      SELECT 1 FROM journal_entries e JOIN journal_lines l ON l.org_id = e.org_id AND l.entry_id = e.id AND l.account_id = c.account_id
+      WHERE e.org_id = c.org_id AND e.idempotency_key = 'club_money:' || c.id AND e.status = 'posted' AND e.entry_date = c.date
+        AND CASE c.kind WHEN 'spending' THEN l.debit ELSE l.credit END = c.amount)`,
+  "A reversal of club money differs from its ledger entry": `
+    SELECT DISTINCT r.org_id FROM club_money_reversals r WHERE NOT EXISTS (
+      SELECT 1 FROM journal_entries e JOIN journal_entries o ON o.org_id = e.org_id AND o.id = e.reversal_of AND o.idempotency_key = 'club_money:' || r.money_id
+      WHERE e.org_id = r.org_id AND e.idempotency_key = 'club_money_reversal:' || r.money_id AND e.status = 'posted' AND e.entry_date = r.date)`,
+  "What is owed on a fee differs from its payments and waivers": `
+    SELECT DISTINCT d.org_id FROM dues d WHERE d.owed <> d.amount - COALESCE((SELECT amount FROM due_waivers w WHERE w.org_id = d.org_id AND w.due_id = d.id), 0)
+      - COALESCE((SELECT SUM(c.amount) FROM due_payments c WHERE c.org_id = d.org_id AND c.due_id = d.id
+          AND NOT EXISTS (SELECT 1 FROM club_money_reversals r WHERE r.org_id = c.org_id AND r.money_id = c.money_id)), 0)`,
 };
 export type Problem = { problem: string; orgIds: string[] };
 

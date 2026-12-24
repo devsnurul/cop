@@ -1,7 +1,7 @@
 import type { clubMoneyInputSchema, clubMoneyReverseSchema, duePaymentSchema } from "@cop/contracts";
 import type { z } from "zod";
 import type { AuditContext } from "../../platform/audit";
-import { AppError } from "../../platform/errors";
+import { AppError, REFERENCE_USED } from "../../platform/errors";
 import { guard } from "../../platform/guard";
 import { listAccounts, mustBeOpen } from "../accounting/service";
 import type { Access } from "../authorization/access";
@@ -9,7 +9,6 @@ import { notFuture, send } from "../capital/requests";
 import type { findPerson } from "../people/service";
 import { findDues, mustStand, type findMoney } from "./operations";
 
-const MAX_AMOUNT = 999_999_999_999_999n;
 type Found<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
 export type Due = Found<typeof findDues>[number];
 
@@ -25,7 +24,7 @@ async function mustBeUsable(db: D1Database, access: Access, date: string, paymen
     )
     .bind(access.orgId, payment.method, payment.reference)
     .first();
-  if (used) throw new AppError(409, "ALREADY_RECORDED", "This payment reference was already recorded.");
+  if (used) throw new AppError(409, "ALREADY_RECORDED", REFERENCE_USED);
 }
 /** The request names the person's account as its subject, so that account must still be the same when it is saved. */
 const sameAccount = (db: D1Database, orgId: string, personId: string, membershipId: string | null) =>
@@ -37,18 +36,16 @@ export async function askDuePayment(db: D1Database, ctx: AuditContext, access: A
   const lines = input.lines.map((line) => {
     const due = dues.get(line.dueId);
     if (!due) throw new AppError(422, "UNKNOWN_FEE", "Choose fees of this person.");
-    if (due.waived) throw new AppError(409, "ALREADY_WAIVED", `"${due.fee}" was waived.`);
     if (BigInt(line.amount) > BigInt(due.outstanding)) throw new AppError(422, "TOO_MUCH", `This is more than what is still owed on "${due.fee}".`);
     return { ...line, fee: due.fee, periodStart: due.period_start };
   });
   const amount = lines.reduce((sum, l) => sum + BigInt(l.amount), 0n);
-  if (amount > MAX_AMOUNT) throw new AppError(422, "TOO_MUCH", "This payment is too large. Record it in parts.");
   const { statements, result } = await send(db, ctx, access, "due_payment", { ...input, lines, person: who.name }, amount, [who.user_id]);
   return { statements: [sameAccount(db, access.orgId, who.id, who.membership_id), ...statements], result };
 }
 
 export async function askWaiver(db: D1Database, ctx: AuditContext, access: Access, due: Due, reason: string) {
-  if (due.waived) throw new AppError(409, "ALREADY_WAIVED", "This fee was already waived.");
+  if (due.waived) throw new AppError(409, "ALREADY_WAIVED", "This fee was already waived once. What is owed now can only be paid.");
   if (due.outstanding === "0") throw new AppError(409, "ALREADY_PAID", "This was already paid.");
   const payload = { dueId: due.id, personId: due.person_id, person: due.person, fee: due.fee, periodStart: due.period_start, outstanding: due.outstanding, reason };
   const { statements, result } = await send(db, ctx, access, "due_waiver", payload, BigInt(due.outstanding), [due.user_id]);
@@ -73,5 +70,6 @@ export async function askMoneyReversal(db: D1Database, ctx: AuditContext, access
   await mustBeUsable(db, access, input.date);
   if (input.date < money.date) throw new AppError(422, "TOO_EARLY", "The reversal can't be dated before the payment.");
   const { id: moneyId, kind, account, person_id: personId, person, amount, date: originalDate, reference, description } = money;
-  return send(db, ctx, access, "club_money_reversal", { moneyId, kind, account, personId, person, amount, originalDate, reference, description, ...input }, BigInt(amount), [money.user_id]);
+  const { statements, result } = await send(db, ctx, access, "club_money_reversal", { moneyId, kind, account, personId, person, amount, originalDate, reference, description, ...input }, BigInt(amount), [money.user_id]);
+  return { statements: [...(personId ? [sameAccount(db, access.orgId, personId, money.membership_id)] : []), ...statements], result };
 }

@@ -10,7 +10,7 @@ import { useOrgQuery } from "@/components/organization";
 import { PanelButton } from "@/components/panel";
 import { Card, CardContent } from "@/components/ui/card";
 
-const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" });
+export const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" });
 const above0 = (value: bigint) => (value > 0n ? value : 0n);
 
 export function Numbers() {
