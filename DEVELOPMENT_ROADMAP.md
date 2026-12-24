@@ -109,9 +109,9 @@ Built in this order, because each step depends on the one before.
 - [x] Free trial: a site of plain files, Google-only sign-in, security notices in the app
 - [x] Sign-in with a real Google account, on staging
 - [x] Production deployed, empty (2026-12-24)
-- [ ] Google sign-in with 2FA on production
+- [x] Google sign-in with 2FA on production (2026-12-24)
 - [ ] Google app published, which needs a public privacy policy. Until then only listed test users can sign in, 100 at most.
-- [ ] v1.0.0 tagged
+- [x] v1.0.0 tagged as a free trial release (2026-12-24)
 - [ ] After the trial: email delivery, alerts, deployment through GitHub
 - [ ] Items in [SECURITY.md](SECURITY.md#8-before-real-money-is-used)
 
