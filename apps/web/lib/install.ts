@@ -25,11 +25,9 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-const isApple = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
-const way = () => (offer ? "button" : isApple() && !matchMedia("(display-mode: standalone)").matches ? "share-menu" : null);
 
-/** How this browser can install the app. Null when it already is, or can't be. An iPhone has no button for it. */
-export const useInstallWay = () => useSyncExternalStore(subscribe, way, () => null);
+/** Whether this browser offers to install the site now. Every other way is explained on /install. */
+export const useCanInstall = () => useSyncExternalStore(subscribe, () => offer !== null, () => false);
 export async function install() {
   const kept = offer;
   changed(null); // One offer can be used once.

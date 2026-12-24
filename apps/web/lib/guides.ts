@@ -1,0 +1,12 @@
+/** The public pages for one kind of group or one question. The site map, the footer, the build and the tests read this list. */
+export const GUIDES = [
+  { path: "/investment-club-software", lang: "en", name: "Investment clubs", title: "Free investment club software for Bangladesh", description: "Invest with friends and always know who owns what. Units at today's value, part payments, and profit split to the last poisha. Free and open source." },
+  { path: "/profit-sharing", lang: "en", twin: "/bn/profit-sharing", name: "Splitting profit", title: "How to split profit between business partners", description: "Partners who paid different amounts, joined late or do the work: how to share profit fairly, step by step, with the formula and examples in taka." },
+  { path: "/sports-club-management", lang: "en", name: "Sports clubs", title: "Free sports club management software and app", description: "For cricket, football and other clubs: members, monthly fees, teams, matches and practice attendance in one place. Players need no account." },
+  { path: "/club-accounts", lang: "en", name: "Club accounts and fees", title: "Club accounts and membership fee tracker, free", description: "See who paid the club fee, who still owes and where the money went. Free for clubs, alumni groups and associations, with books ready to hand over." },
+  { path: "/somiti-hisab", lang: "en", twin: "/bn/somiti-hisab", name: "Somiti hisab", title: "Free somiti hisab software: what fits, what doesn't", description: "Keep a somiti's members, monthly chanda, funds and spending in one free record. Not for loans, kisti or savings interest. See if yours fits." },
+  { path: "/bn/somiti-hisab", lang: "bn", twin: "/somiti-hisab", name: "সমিতির হিসাব", title: "সমিতির হিসাব রাখার ফ্রি সফটওয়্যার ও নিয়ম", description: "সমিতির সদস্য, মাসিক চাঁদা, তহবিল ও খরচের হিসাব এক জায়গায় রাখুন, বিনামূল্যে। ঋণ, কিস্তি বা সুদের হিসাবের জন্য নয়। আপনার সমিতির কাজে লাগবে কি না দেখুন।" },
+  { path: "/bn/profit-sharing", lang: "bn", twin: "/profit-sharing", name: "লাভ ভাগের নিয়ম", title: "শেয়ারে ব্যবসার লাভ ভাগ করার নিয়ম ও হিসাব", description: "কেউ বেশি টাকা দিয়েছেন, কেউ কম, কেউ পরে এসেছেন, কেউ কাজ করেন। যৌথ ব্যবসার লাভ কীভাবে ভাগ করবেন, সূত্র ও টাকার উদাহরণসহ।" },
+] as const satisfies { path: string; lang: "en" | "bn"; /** The same page in the other language. */ twin?: string; name: string; title: string; description: string }[];
+export type Guide = (typeof GUIDES)[number];
+export type Lang = Guide["lang"];

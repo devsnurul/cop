@@ -1,27 +1,35 @@
 import { formatTaka } from "@cop/contracts";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Logo, Mark } from "@/components/brand";
+import { Mark } from "@/components/brand";
 import { EXAMPLE, Flow, Parts } from "@/components/flow";
-import { ThemeButton } from "@/components/theme";
+import { EarlyAccess, faqData, Heading, Questions, SiteFooter, SiteHeader, Start, Structured, type Question } from "@/components/guide";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Facts, Table } from "@/components/ui/data";
-import { DESCRIPTION, OPEN_GRAPH, SITE_NAME, SITE_URL, SOURCE_URL } from "@/lib/site";
-import { FEATURE_ART, FEATURE_GLYPHS, Joint, KIND_ART, STEP_ART } from "./art";
+import { DESCRIPTION, OPEN_GRAPH, SITE_NAME, SITE_URL } from "@/lib/site";
+import { FEATURE_ART, FEATURE_GLYPHS, Joint, KIND_ART, Phone, STEP_ART } from "./art";
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { ...OPEN_GRAPH, url: "/" } };
 
 const taka = (poisha: string) => `৳${formatTaka(poisha)}`;
 
 const KINDS = [
-  ["Investment groups", "Pool money, invest it and share the profit.", ["Funds and units", "Investments and their value", "Profit sharing"]],
-  ["Sports clubs", "Know who plays, who paid and who came.", ["Member register and fees", "Teams, matches and results", "Attendance at practice"]],
-  ["Social and cultural clubs", "Plan the year and keep the cash box honest.", ["Member register and fees", "Event calendar with replies", "Money in and out"]],
-  ["Associations and societies", "Hand clean records to the next committee.", ["Member register and yearly fees", "Committee, now and before", "Meetings and documents"]],
+  ["Investment groups", "Pool money, invest it and share the profit.", ["Funds and units", "Investments and their value", "Profit sharing"], "/investment-club-software"],
+  ["Sports clubs", "Know who plays, who paid and who came.", ["Member register and fees", "Teams, matches and results", "Attendance at practice"], "/sports-club-management"],
+  ["Social and cultural clubs", "Plan the year and keep the cash box honest.", ["Member register and fees", "Event calendar with replies", "Money in and out"], "/club-accounts"],
+  ["Associations and somitis", "Hand clean records to the next committee.", ["Member register and yearly fees", "Committee, now and before", "Meetings and documents"], "/somiti-hisab"],
+] as const;
+
+/** The questions that split a group, each with the page that answers it. */
+const ASKED = [
+  ["Who still hasn't paid?", "Charge the fee once. See every name that is still open, down to the last ৳200.", "/club-accounts"],
+  ["I joined late. What's mine?", "New money buys units at today's value, so the old members keep the gain they made.", "/investment-club-software"],
+  ["How do we split this?", "Everyone gets profit by what they own. The parts add up to the last poisha.", "/profit-sharing"],
+  ["Who's coming on Friday?", "Yes, no or maybe, in one list. Then who really came.", "/sports-club-management"],
+  ["সমিতির হিসাবটা কার কাছে?", "সবার হিসাব এক জায়গায়। কে দিয়েছেন, কার বাকি, খরচ কোথায় হলো।", "/bn/somiti-hisab"],
 ] as const;
 
 const FEATURES = [
@@ -48,51 +56,40 @@ const SAFEGUARDS = [
   ["A log nobody can edit", "Changes record who made them and when. The app has no way to change or remove an entry in the log."],
 ];
 
-const QUESTIONS = [
+const QUESTIONS: Question[] = [
   [`Does ${SITE_NAME} hold our money?`, "No. It is record-keeping software. It is not a bank, a wallet or an investment adviser. Your money stays in your group's own bank account."],
   ["Can members pay online?", "No. People pay by bank transfer, cheque or cash, as they do now. You record the payment and someone else confirms it. Member fees work the same way."],
   ["Does everyone in a club need an account?", "No. The member register holds people without an account, such as children and players. Someone who has an account can be linked to their own record, and then sees their own fees and events."],
   ["Can a club also invest?", "Yes. You choose which features are on in the settings. A club can run funds, and an investment group can keep a member register. Turning a feature off hides its pages and keeps the records."],
   ["Is it ready for real money?", "Not yet. Try it with sample figures first. An independent security test and a review by an accountant have not been done yet."],
+  ["Can I use it today?", "It is in early access. You sign in with Google, and for now that works only for people we have invited. We plan to open it to everyone. That needs a published privacy policy first."],
+  ["Is there an app for my phone?", "You can add the site to your home screen on Android and iPhone, and it opens like an app. The install page has the steps, and says when an Android app file or a store version is ready."],
+  ["Does it do loans or somiti savings with interest?", "No. It keeps members, fees, funds and double-entry books. It has no loans, instalments, passbooks or interest."],
   ["What does it cost?", "Nothing. It is free for everyone, with no paid version, and the code is public on GitHub. If it helps you, you can buy the maker a coffee."],
   ["Can I be a member of more than one group?", "Yes. One account can belong to several organizations, with a different role in each."],
   ["Can we take our records out?", "Yes. Reports export as CSV files that open in Excel, and your browser can save them as PDF."],
 ];
 
-const STRUCTURED = {
-  "@context": "https://schema.org",
-  "@graph": [
-    { "@type": "SoftwareApplication", name: SITE_NAME, url: SITE_URL, description: DESCRIPTION, applicationCategory: "BusinessApplication", operatingSystem: "Any, in a web browser", inLanguage: "en" },
-    { "@type": "FAQPage", mainEntity: QUESTIONS.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })) },
-  ],
-};
+const STRUCTURED = [
+  { "@type": "WebSite", name: SITE_NAME, alternateName: "jointventure.space", url: SITE_URL },
+  { "@type": "SoftwareApplication", name: SITE_NAME, url: SITE_URL, description: DESCRIPTION, applicationCategory: "BusinessApplication", operatingSystem: "Any, in a web browser", inLanguage: "en", isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "BDT" } },
+  faqData(QUESTIONS),
+];
+const LINKS = [["#kinds", "Who it's for"], ["#how", "How it works"], ["#security", "Security"], ["#questions", "Questions"], ["/install", "Install"]] as const;
 
 export default function Home() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED).replaceAll("<", "\\u003c") }} />
+      <Structured graph={STRUCTURED} />
       <main>
         <div className="stage text-foreground">
-          <header className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-4 sm:px-8">
-            <Link href="/"><Logo /></Link>
-            <nav aria-label="Page" className="text-muted-foreground ml-auto flex gap-6 pr-4 text-sm max-md:hidden">
-              <a href="#features" className="hover:text-foreground">Features</a>
-              <a href="#how" className="hover:text-foreground">How it works</a>
-              <a href="#security" className="hover:text-foreground">Security</a>
-              <a href="#questions" className="hover:text-foreground">Questions</a>
-            </nav>
-            <Button asChild variant="ghost" className="max-md:ml-auto"><Link href="/login" prefetch={false}>Sign in</Link></Button>
-            <ThemeButton />
-          </header>
+          <SiteHeader links={LINKS} />
           <div className="mx-auto max-w-6xl px-4 pt-12 pb-24 sm:px-8 sm:pt-20 sm:pb-32">
             <div className="grid items-end gap-6 lg:grid-cols-[3fr_2fr] lg:gap-16">
-              <h1 className="text-[clamp(2.75rem,7.5vw,5.25rem)] leading-[0.98] font-semibold tracking-[-0.035em]">Pool money together. Know who owns&nbsp;what.</h1>
+              <h1 className="text-[clamp(2.75rem,7.5vw,5.25rem)] leading-[0.98] font-semibold tracking-[-0.035em]">Your group&apos;s money, clear to everyone in&nbsp;it.</h1>
               <div className="space-y-6 lg:pb-2">
-                <p className="text-muted-foreground text-lg leading-relaxed">One shared record for investment groups, clubs and associations in Bangladesh. See who paid in, where the money went, and what each person gets back or still owes.</p>
-                <div className="flex flex-wrap gap-3">
-                  <Button asChild size="lg"><Link href="/register" prefetch={false}>Create an account <ArrowRight aria-hidden /></Link></Button>
-                  <Button asChild size="lg" variant="ghost" className="max-sm:px-0"><a href="#how">How it works</a></Button>
-                </div>
+                <p className="text-muted-foreground text-lg leading-relaxed">One free, shared record for investment groups, sports clubs, somitis and associations in Bangladesh. See who paid in, where the money went, and what each person gets back or still owes.</p>
+                <EarlyAccess><Button asChild size="lg" variant="ghost" className="max-sm:px-0"><a href="#how">How it works</a></Button></EarlyAccess>
               </div>
             </div>
             <div className="pt-14 sm:pt-20"><Flow /></div>
@@ -101,14 +98,29 @@ export default function Home() {
         <Joint />
 
         <div className="mx-auto max-w-6xl space-y-24 px-4 pt-16 pb-24 sm:space-y-36 sm:px-8 sm:pt-24 sm:pb-36">
+          <section aria-labelledby="asked" className="space-y-10">
+            <Heading id="asked" title="Five questions that split good groups">Often it isn&apos;t the money that splits a group. It&apos;s that nobody can check the answer.</Heading>
+            <ul className="divide-y border-y">
+              {ASKED.map(([question, answer, href]) => (
+                <li key={href} lang={href.startsWith("/bn") ? "bn" : undefined}>
+                  <Link href={href} prefetch={false} className="group grid items-center gap-x-10 gap-y-2 py-6 md:grid-cols-[1fr_1fr_auto]">
+                    <span className="text-2xl leading-snug font-semibold tracking-tight underline-offset-4 group-hover:underline sm:text-3xl">{question}</span>
+                    <span className="text-muted-foreground leading-relaxed">{answer}</span>
+                    <ArrowRight aria-hidden className="text-primary size-5 transition-transform group-hover:translate-x-1 max-md:hidden" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
           <section aria-labelledby="kinds" className="space-y-10">
             <Heading id="kinds" title="Choose what you are. Get what fits.">Every kind gets double-entry books, approvals by a second person, reports and private documents. The rest depends on what you do together.</Heading>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {KINDS.map(([name, text, gets], i) => (
+              {KINDS.map(([name, text, gets, href], i) => (
                 <li key={name} className="bg-card flex flex-col overflow-hidden rounded-xl border">
                   <div className="bg-secondary/50 border-b px-4 py-6">{KIND_ART[i]}</div>
                   <div className="flex-1 space-y-1.5 p-5">
-                    <h3 className="text-lg leading-snug font-semibold">{name}</h3>
+                    <h3 className="text-lg leading-snug font-semibold"><Link href={href} prefetch={false} className="underline decoration-1 underline-offset-4 hover:decoration-2">{name}</Link></h3>
                     <p className="text-muted-foreground text-sm leading-relaxed">{text}</p>
                     <ul className="divide-y pt-2 text-sm">{gets.map((g) => <li key={g} className="py-2">{g}</li>)}</ul>
                   </div>
@@ -171,47 +183,21 @@ export default function Home() {
             </div>
           </section>
 
-          <section aria-labelledby="questions" className="grid gap-8 lg:grid-cols-[2fr_3fr] lg:gap-16">
-            <Heading id="questions" title="Questions" />
-            <div className="divide-y border-y">
-              {QUESTIONS.map(([question, answer]) => (
-                <details key={question} className="group">
-                  <summary className="flex list-none items-center justify-between gap-4 py-4 font-medium">
-                    {question}
-                    <Plus aria-hidden className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-45" />
-                  </summary>
-                  <p className="text-muted-foreground max-w-prose pb-5 leading-relaxed">{answer}</p>
-                </details>
-              ))}
+          <section aria-labelledby="take" className="bg-secondary/60 grid items-center gap-8 overflow-hidden rounded-xl border px-6 pt-8 sm:px-12 sm:pt-12 md:grid-cols-[1fr_auto] md:gap-16">
+            <div className="space-y-6 md:pb-12">
+              <Heading id="take" title="Take it with you">Someone hands you cash at the match. Write it down before you both forget. Put {SITE_NAME} on the home screen of your Android phone or iPhone, with no store account.</Heading>
+              <Button asChild size="lg"><Link href="/install" prefetch={false}>Install it on your phone <ArrowRight aria-hidden /></Link></Button>
             </div>
+            <Phone className="mx-auto -mb-16 h-72 md:mr-8" />
           </section>
+
+          <Questions items={QUESTIONS} />
         </div>
 
-        <section aria-labelledby="start" className="stage text-foreground relative overflow-hidden">
-          <Mark className="absolute top-1/2 -right-16 h-[28rem] -translate-y-1/2 opacity-15 max-md:hidden" />
-          <div className="relative mx-auto max-w-6xl space-y-8 px-4 py-20 sm:px-8 sm:py-28">
-            <h2 id="start" className="max-w-xl text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">Try it with your own group.</h2>
-            <Button asChild size="lg"><Link href="/register" prefetch={false}>Create an account <ArrowRight aria-hidden /></Link></Button>
-          </div>
-        </section>
+        <Start><Mark className="absolute top-1/2 -right-16 h-[28rem] -translate-y-1/2 opacity-15 max-md:hidden" /></Start>
       </main>
-      <footer className="text-muted-foreground mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 py-6 text-sm sm:px-8">
-        <p>{SITE_NAME} keeps records. It does not hold money, and it is not a bank or an investment adviser.</p>
-        <p className="flex gap-6">
-          <Link href="/support" prefetch={false} className="text-foreground font-medium underline-offset-4 hover:underline">Buy me a coffee</Link>
-          <a href={SOURCE_URL} rel="noopener" className="text-foreground font-medium underline-offset-4 hover:underline">Source code (AGPL-3.0)</a>
-        </p>
-      </footer>
+      <SiteFooter />
     </>
-  );
-}
-
-function Heading({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
-  return (
-    <div className="max-w-2xl space-y-3">
-      <h2 id={id} className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h2>
-      {children && <p className="text-muted-foreground text-lg leading-relaxed">{children}</p>}
-    </div>
   );
 }
 

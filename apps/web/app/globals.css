@@ -269,3 +269,13 @@
     break-inside: avoid;
   }
 }
+
+/* Bangla letters have signs above and below them, so headings need more room between lines, and letters are never pulled together. Outside the layers, so it wins from the sizes on the elements. */
+:lang(bn) {
+  letter-spacing: 0;
+}
+h1:lang(bn),
+h2:lang(bn),
+h3:lang(bn) {
+  line-height: 1.35;
+}
